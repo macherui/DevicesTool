@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -47,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -64,6 +68,55 @@ enum class PartitionSection {
 
     /** 备份。 */
     BACKUP,
+}
+
+/**
+ * 备份列表的「过滤后视图」（**纯数据 + 纯函数，无 Android / Compose 依赖**）。
+ *
+ * @property visible 过滤后仍然显示的分区（顺序与入参一致，空查询 = 原样全量）
+ * @property selection 已勾选集合（**原样带过来：过滤只影响显示，永远不改它**）
+ * @property selectableForAll 「全选（当前 N 项）」会并入的分区 = 当前可见里还没勾的那些
+ */
+data class BackupPartitionView(
+    val visible: List<String>,
+    val selection: Set<String>,
+    val selectableForAll: List<String>,
+) {
+    /** 当前显示几个（「全选（当前 N 项）」里的 N）。 */
+    val visibleCount: Int get() = visible.size
+
+    /** 过滤后没有任何分区（页面显示「没有匹配的分区」）。 */
+    val isEmpty: Boolean get() = visible.isEmpty()
+}
+
+/**
+ * 备份分区列表的搜索（纯逻辑，单测直接打这几个函数）。
+ *
+ * 三条约定，也是这组用例的断言点：
+ *  1. **忽略大小写**的子串匹配（system 能搜到 system_a / SYSTEM_B）；
+ *  2. **空查询 = 不过滤**（返回原列表，顺序不变）；
+ *  3. **过滤不改变已选集合**——[view] 把 selection 原样带出，
+ *     所以「搜 vendor 时勾的 system_a」在清空搜索后仍然是勾着的；
+ *     「全选」只并入 [BackupPartitionView.selectableForAll]（当前可见且未勾选的）。
+ */
+object PartitionSearch {
+
+    /** 过滤：空查询原样返回，否则按忽略大小写的子串匹配。 */
+    fun filter(partitions: List<String>, query: String): List<String> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return partitions
+        return partitions.filter { it.contains(trimmed, ignoreCase = true) }
+    }
+
+    /** 过滤 + 算出「全选」的候选（当前可见且尚未勾选的分区）。 */
+    fun view(partitions: List<String>, query: String, selection: Set<String>): BackupPartitionView {
+        val visible = filter(partitions, query)
+        return BackupPartitionView(
+            visible = visible,
+            selection = selection,
+            selectableForAll = visible.filterNot { selection.contains(it) },
+        )
+    }
 }
 
 /**
@@ -105,6 +158,8 @@ fun PartitionScreen(
     onCancelBackup: () -> Unit,
     onCopyBackupPath: () -> Unit = {},
     onOpenBackupFolder: () -> Unit = {},
+    /** 备份列表搜索框的初值（截图 / 单测用；生产为空串）。 */
+    initialSearchQuery: String = "",
     // —— 分段 ——
     initialSection: PartitionSection = PartitionSection.FLASH,
 ) {
@@ -161,6 +216,7 @@ fun PartitionScreen(
                     onCancelBackup = onCancelBackup,
                     onCopyPath = onCopyBackupPath,
                     onOpenFolder = onOpenBackupFolder,
+                    initialSearchQuery = initialSearchQuery,
                 )
             }
 
@@ -272,8 +328,15 @@ private fun BackupSection(
     onCancelBackup: () -> Unit,
     onCopyPath: () -> Unit,
     onOpenFolder: () -> Unit,
+    initialSearchQuery: String = "",
 ) {
     val running = state.running
+    // ———— v2.7：搜索框只影响显示 ————
+    // TextFieldState 由本段自己持有：切到「刷写」再切回来，搜索条件随之清空；
+    // 已勾选集合由调用方（MainScreen）持有，过滤永远不碰它。
+    val searchState = rememberTextFieldState(initialSearchQuery)
+    val query = searchState.text.toString()
+    val view = PartitionSearch.view(partitions, query, selection)
     SmallTitle(text = stringResource(R.string.backup_section_partitions))
     AppCard(modifier = Modifier.nextCard()) {
         Column(Modifier.fillMaxWidth()) {
@@ -306,10 +369,19 @@ private fun BackupSection(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
+                // 文案把作用范围写出来：只作用于「当前过滤结果」里的 N 项
                 TextButton(
-                    text = stringResource(R.string.backup_select_all),
-                    onClick = onSelectAll,
-                    enabled = !running && partitions.isNotEmpty(),
+                    text = stringResource(R.string.backup_select_all_filtered, view.visibleCount),
+                    onClick = {
+                        if (query.isBlank()) {
+                            // 没有过滤条件：还是原来那条路（一次性把整份分区列表并入已选集合）
+                            onSelectAll()
+                        } else {
+                            // 有过滤条件：只补「当前可见且未勾选」的那些，已选的其它分区不受影响
+                            view.selectableForAll.forEach(onTogglePartition)
+                        }
+                    },
+                    enabled = !running && view.visibleCount > 0,
                 )
             }
             Row(
@@ -352,22 +424,71 @@ private fun BackupSection(
         modifier = Modifier.nextCard(),
     )
 
-    // 分区多选：官方 CheckboxPreference（点哪儿都能勾），列表来自与刷写段同一份 partitions
+    // 分区多选：官方 CheckboxPreference（点哪儿都能勾），列表来自与刷写段同一份 partitions。
+    // v2.7：搜索框和列表放在同一张卡里——整页是 pageColumn 里的单个 item，
+    // 所以搜索框天然跟着列表一起滚，不会被固定在顶部压住内容。
     if (partitions.isNotEmpty()) {
         SmallTitle(text = stringResource(R.string.backup_pick_list_title))
-        AppCard(modifier = Modifier.nextCard()) {
+        AppCard(modifier = Modifier.nextCard().testTag(BACKUP_LIST_CARD_TAG)) {
             Column(Modifier.fillMaxWidth()) {
-                partitions.forEach { partition ->
-                    CheckboxPreference(
-                        partition,
-                        selection.contains(partition),
-                        { checked ->
-                            // 备份进行中不允许改选择（改也没用，本次已经在按旧选择读了）
-                            if (!running && checked != selection.contains(partition)) {
-                                onTogglePartition(partition)
-                            }
-                        },
+                // 搜索框：输入即过滤（忽略大小写）；有内容时右侧出现「清除」
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextField(
+                        state = searchState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        enabled = !running,
+                        label = stringResource(R.string.backup_search_hint),
+                        useLabelAsPlaceholder = true,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (query.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            text = stringResource(R.string.backup_search_clear),
+                            onClick = { searchState.edit { replace(0, length, "") } },
+                            enabled = !running,
+                        )
+                    }
+                }
+                if (query.isNotBlank()) {
+                    Text(
+                        // 计数与总数在调用点拼成一个参数（资源里只留一个占位符，
+                        // 与 backup_selected_count 同一套写法，见 RomLoginErrorTextTest 的约定）
+                        text = stringResource(
+                            R.string.backup_search_count,
+                            view.visibleCount.toString() + " / " + partitions.size,
+                        ),
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp),
+                    )
+                }
+                if (view.isEmpty) {
+                    // 过滤后一个都不剩：明确说「没有匹配的分区」，不留一片空白
+                    Text(
+                        text = stringResource(R.string.backup_search_empty),
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                } else {
+                    view.visible.forEach { partition ->
+                        CheckboxPreference(
+                            partition,
+                            selection.contains(partition),
+                            { checked ->
+                                // 备份进行中不允许改选择（改也没用，本次已经在按旧选择读了）
+                                if (!running && checked != selection.contains(partition)) {
+                                    onTogglePartition(partition)
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -702,6 +823,9 @@ private fun PrimaryActionButton(
         Text(text, fontSize = 16.sp)
     }
 }
+
+/** 备份分区列表卡（搜索框 + 勾选列表）的 testTag：截图测试先滚到它再单独截图。 */
+internal const val BACKUP_LIST_CARD_TAG: String = "partition-backup-list-card"
 
 /** 分区页的安全提示卡（低强调，用于提醒高风险操作的注意事项）。 */
 @Composable

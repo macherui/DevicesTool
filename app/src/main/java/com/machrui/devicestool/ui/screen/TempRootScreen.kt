@@ -38,12 +38,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.machrui.devicestool.R
 import com.machrui.devicestool.logging.AppLog
 import com.machrui.devicestool.temproot.AndroidDeviceFacts
 import com.machrui.devicestool.temproot.DeviceFacts
 import com.machrui.devicestool.temproot.ExecutionChannel
 import com.machrui.devicestool.temproot.ShizukuBridge
+import com.machrui.devicestool.temproot.ShizukuInstaller
 import com.machrui.devicestool.temproot.ShizukuStatus
 import com.machrui.devicestool.temproot.TempRootChainSource
 import com.machrui.devicestool.temproot.TempRootChannelDecision
@@ -154,11 +158,21 @@ fun TempRootScreen(
     // 初值先给「未安装」（fail-closed）：binder 事务不进主线程，状态在 IO 上读回来再刷新。
     var shizukuStatus by remember { mutableStateOf<ShizukuStatus>(ShizukuStatus.NotInstalled) }
     var allowInApp by remember { mutableStateOf(false) }
+    // v2.7：内置安装器。installedShizukuVersion = null 表示「设备上没装」，
+    // 空串表示「装了但读不到 versionName」，两者在 UI 上要区分开。
+    var installedShizukuVersion by remember { mutableStateOf<String?>(null) }
+    var shizukuInstallBusy by remember { mutableStateOf(false) }
+    var shizukuInstallNotice by remember { mutableStateOf<String?>(null) }
 
     /** 重新读一次 Shizuku 状态：pingBinder / checkSelfPermission 都是 binder 事务，一律放 IO。 */
     fun refreshShizuku() {
         scope.launch {
-            shizukuStatus = withContext(Dispatchers.IO) { readShizukuStatus() }
+            // 一次 IO 往返同时读「状态」和「已装版本」：PackageManager 查询也不该在主线程
+            val (status, version) = withContext(Dispatchers.IO) {
+                readShizukuStatus() to ShizukuInstaller.installedVersion(context)
+            }
+            shizukuStatus = status
+            installedShizukuVersion = version
         }
     }
     LaunchedEffect(Unit) { refreshShizuku() }
@@ -204,6 +218,18 @@ fun TempRootScreen(
         }
     }
 
+    // 从「系统安装器」或「安装未知应用」开关页回到本页时刷新一次：
+    // 装完立刻就能看到「已安装 13.6.0」，不用用户再手动点刷新。
+    val lifecycleOwner = context as? LifecycleOwner
+    DisposableEffect(lifecycleOwner) {
+        if (lifecycleOwner == null) return@DisposableEffect onDispose { }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshShizuku()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     /** 发起授权：Shizuku 用自己的弹窗，结果经 observePermission 回来。 */
     fun requestShizuku() {
         if (!ShizukuBridge.requestPermission()) {
@@ -235,6 +261,83 @@ fun TempRootScreen(
                 },
             ),
         )
+    }
+
+    /**
+     * v2.7：内置安装器 —— asset → cache → FileProvider → 系统安装器。
+     *
+     * 顺序是硬的：先导出并校验（2.5 MB，IO 线程），再判「安装未知应用」权限，
+     * 最后才交给系统安装器。任一步失败都只在卡片里写一行原因，不弹窗、不循环重试。
+     */
+    fun installBundledShizuku() {
+        if (shizukuInstallBusy) return
+        shizukuInstallBusy = true
+        shizukuInstallNotice = null
+        scope.launch {
+            val exported = withContext(Dispatchers.IO) {
+                runCatching { ShizukuInstaller.exportApk(context) }
+            }
+            shizukuInstallBusy = false
+            val apk = exported.getOrNull()
+            if (apk == null) {
+                val text = context.getString(
+                    R.string.temproot_shizuku_install_failed,
+                    ShizukuInstaller.describe(exported.exceptionOrNull()),
+                )
+                shizukuInstallNotice = text
+                onMessage(text)
+                return@launch
+            }
+            // 没开「安装未知应用」：先跳系统开关页；用户回到本页时 ON_RESUME 会再刷新一次状态
+            if (!ShizukuInstaller.hasInstallPermission(context)) {
+                val opened = runCatching {
+                    context.startActivity(ShizukuInstaller.unknownSourcesIntent(context))
+                }.isSuccess
+                val text = context.getString(
+                    if (opened) {
+                        R.string.temproot_shizuku_install_permission
+                    } else {
+                        R.string.temproot_shizuku_open_failed
+                    },
+                )
+                shizukuInstallNotice = text
+                onMessage(text)
+                return@launch
+            }
+            // ACTION_VIEW 优先，ACTION_INSTALL_PACKAGE 兜底（与 updater/ApkUpdater.kt 同一套）
+            val intents = runCatching { ShizukuInstaller.installIntents(context, apk) }.getOrNull()
+            var started = false
+            if (intents != null) {
+                for (intent in intents) {
+                    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (runCatching { context.startActivity(intent) }.isSuccess) {
+                        started = true
+                        break
+                    }
+                }
+            }
+            val text = context.getString(
+                if (started) {
+                    R.string.temproot_shizuku_install_started
+                } else {
+                    R.string.temproot_shizuku_open_failed
+                },
+            )
+            shizukuInstallNotice = text
+            onMessage(text)
+            // 系统安装器接管后立刻刷一次：多数机器上这里仍是「未安装」，
+            // 真正变「已安装」是在用户装完回到本页时（ON_RESUME 再刷一次）
+            refreshShizuku()
+        }
+    }
+
+    /** 打开 Shizuku 项目主页（第三方来源说明那一行点它）。 */
+    fun openShizukuProject() {
+        val intent = ShizukuInstaller.projectIntent()
+        if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isFailure) {
+            onMessage(context.getString(R.string.temproot_shizuku_open_failed))
+        }
     }
 
     /** 当前生效的链路来源：用户选的优先，否则按「内置 / 已导入」自动选。 */
@@ -395,6 +498,13 @@ fun TempRootScreen(
         onRequestShizukuPermission = { requestShizuku() },
         onOpenShizuku = { openShizuku() },
         onRefreshShizuku = { refreshShizuku() },
+        bundledShizukuVersion = ShizukuInstaller.bundledVersion(),
+        bundledShizukuSize = ShizukuInstaller.bundledSizeLabel(),
+        installedShizukuVersion = installedShizukuVersion,
+        shizukuInstallBusy = shizukuInstallBusy,
+        shizukuInstallNotice = shizukuInstallNotice,
+        onInstallShizuku = { installBundledShizuku() },
+        onOpenShizukuProject = { openShizukuProject() },
     )
 }
 
@@ -438,6 +548,14 @@ fun TempRootPage(
     onRequestShizukuPermission: () -> Unit = {},
     onOpenShizuku: () -> Unit = {},
     onRefreshShizuku: () -> Unit = {},
+    // ———— v2.7：内置 Shizuku 安装器（同样全部带默认值，截图 / 单测不必传）————
+    bundledShizukuVersion: String = ShizukuInstaller.bundledVersion(),
+    bundledShizukuSize: String = ShizukuInstaller.bundledSizeLabel(),
+    installedShizukuVersion: String? = null,
+    shizukuInstallBusy: Boolean = false,
+    shizukuInstallNotice: String? = null,
+    onInstallShizuku: () -> Unit = {},
+    onOpenShizukuProject: () -> Unit = {},
 ) {
     val entry = match.entryOrNull
     val readiness = entry?.let { TempRootPacks.readiness(it, packs) }
@@ -678,6 +796,17 @@ fun TempRootPage(
                             color = MiuixTheme.colorScheme.error,
                         )
                     }
+                    // ———— v2.7：内置 Shizuku 安装器 ————
+                    // 没装的人不必先去商店 / 网页找包：assets 里就是官方 13.6.0，点一下走系统安装器。
+                    ShizukuInstallBlock(
+                        bundledVersion = bundledShizukuVersion,
+                        bundledSize = bundledShizukuSize,
+                        installedVersion = installedShizukuVersion,
+                        busy = shizukuInstallBusy,
+                        notice = shizukuInstallNotice,
+                        onInstall = onInstallShizuku,
+                        onOpenProject = onOpenShizukuProject,
+                    )
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // 已授权 → 直接「打开 Shizuku」看授权列表；没安装 → 也跳应用商店；
@@ -1084,6 +1213,103 @@ private fun failureText(reason: TempRootFailureReason): Int = when (reason) {
 
 /** 「执行通道」卡的测试标记（截图用例按它裁图，别改字符串）。 */
 internal const val CHANNEL_CARD_TAG: String = "temproot-channel-card"
+
+/**
+ * 内置 Shizuku 安装块（画在「执行通道」卡内部）。
+ *
+ * 三种呈现：
+ *  - 没装：「内置 Shizuku 13.6.0 · 2.5 MB」+「安装 Shizuku」；
+ *  - 装了、不比内置旧：「已安装 13.6.0」，不给按钮；
+ *  - 装了、比内置旧：「已安装 13.5.0」+「可更新到 13.6.0」+「更新 Shizuku」。
+ *
+ * 说明行写明第三方来源（Apache-2.0 / Rikka），点它（或下面那行链接）打开项目主页——
+ * 本应用只负责把官方包装上去，权限与运行状态都归 Shizuku 自己。
+ */
+@Composable
+private fun ShizukuInstallBlock(
+    bundledVersion: String,
+    bundledSize: String,
+    installedVersion: String?,
+    busy: Boolean,
+    notice: String?,
+    onInstall: () -> Unit,
+    onOpenProject: () -> Unit,
+) {
+    val updateAvailable = ShizukuInstaller.shouldOfferUpdate(installedVersion, bundledVersion)
+    Spacer(Modifier.height(10.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                // 版本与体积在调用点拼成一个参数（资源里只留一个占位符）
+                text = stringResource(
+                    R.string.temproot_shizuku_bundled,
+                    bundledVersion + " · " + bundledSize,
+                ),
+                style = SettingsText.summary(),
+                color = MiuixTheme.colorScheme.onSurfaceContainer,
+            )
+            // 装了才显示「已安装 x.y.z」：读不到 versionName（少见）时只说「已安装」
+            if (installedVersion != null) {
+                Text(
+                    text = if (installedVersion.isBlank()) {
+                        stringResource(R.string.temproot_shizuku_installed)
+                    } else {
+                        stringResource(R.string.temproot_shizuku_installed_version, installedVersion)
+                    },
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            if (updateAvailable) {
+                Text(
+                    text = stringResource(R.string.temproot_shizuku_update_available, bundledVersion),
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
+        }
+        if (installedVersion == null || updateAvailable) {
+            TextButton(
+                text = stringResource(
+                    if (installedVersion == null) {
+                        R.string.temproot_shizuku_install
+                    } else {
+                        R.string.temproot_shizuku_update
+                    },
+                ),
+                onClick = onInstall,
+                enabled = !busy,
+            )
+        }
+    }
+    Text(
+        text = stringResource(R.string.temproot_shizuku_license),
+        style = SettingsText.summary(),
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenProject() },
+    )
+    Text(
+        text = ShizukuInstaller.PROJECT_URL,
+        style = SettingsText.summary(),
+        color = MiuixTheme.colorScheme.primary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onOpenProject() },
+    )
+    if (notice != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = notice,
+            style = SettingsText.summary(),
+            color = MiuixTheme.colorScheme.primary,
+        )
+    }
+}
 
 /** Shizuku 状态 → 文案。 */
 private fun shizukuStatusText(status: ShizukuStatus): Int = when (status) {

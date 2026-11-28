@@ -85,6 +85,32 @@
     不通过就报 `ShizukuUnavailable` 并停手 —— **不会**偷偷改成「应用内执行」把失败原因糊成
     「permission denied」。授权弹窗由 Shizuku 自己弹出，本应用无法绕过；不授权就完全不执行。
 
+### 内置第三方 APK：Shizuku（v2.7 内追加）
+
+链路包**不内置**（见上一节），但 Shizuku manager 是内置的 —— 这是本仓库唯一随 APK 分发的第三方
+安卓应用安装包。原因：没装 Shizuku 的设备上「执行通道」整卡不可用，而商店版本滞后 / 非 GMS 设备
+没有商店。为此把**官方原包**原样打进 assets：
+
+| 项 | 值 |
+|---|---|
+| 上游 | <https://github.com/RikkaApps/Shizuku>（Rikka，Apache-2.0） |
+| 版本 | v13.6.0（versionCode 1086，versionName `13.6.0.r1086.2650830c`） |
+| 包名 | `moe.shizuku.privileged.api` |
+| 资产路径 | `app/src/main/assets/shizuku/shizuku-v13.6.0.apk` |
+| 字节数 | 2,571,773 |
+| sha256 | `6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f` |
+
+- **原样未修改**：不重签名、不二次压缩、不注入 dex。导出到 `cacheDir/shizuku/` 时逐字节复核大小与
+  sha256（`temproot/ShizukuInstaller.kt`），不符就报错**并删除该文件**，不会把「来历不明」的包
+  交给系统安装器；
+- **只暴露一个子目录**：`res/xml/file_paths.xml` 里只新增 `<cache-path name="shizuku" path="shizuku/" />`，
+  与既有的 `updates/` 并列；没有 `files-path` / `external-*` / `root-path`（有单测守着这条边界）；
+- **只负责安装**：`ACTION_VIEW` + `application/vnd.android.package-archive` 交系统安装器；未授予
+  「安装未知应用」时先跳 `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`，绝不循环弹安装器。
+  装完之后的启动（ADB）、授权、binder 生命周期全部由 Shizuku 自己管理，本应用只读状态；
+- **换版本要三处同步**：`ShizukuInstaller` 的 `ASSET_NAME` / `EXPECTED_BYTES` / `EXPECTED_SHA256`
+  与本文表格、`README.md` 的致谢表；不一致时导出会直接失败（有单测覆盖）。
+
 ## 与漏洞报告相关的说明
 
 「临时 Root」失败、机型不支持、内核不匹配都属于**使用问题**（见上一节「非安全问题」），

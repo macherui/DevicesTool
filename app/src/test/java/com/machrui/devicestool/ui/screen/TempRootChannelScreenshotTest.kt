@@ -55,7 +55,16 @@ class TempRootChannelScreenshotTest {
         abi = "arm64-v8a",
     )
 
-    private fun setPage(status: ShizukuStatus, allowInApp: Boolean = false) {
+    /**
+     * @param installedVersion 内置安装器看到的「设备上已装版本」：未安装必然是 null，
+     *        其它三态默认「已装 13.6.0」（能跑起来就一定装了 manager）
+     */
+    private fun setPage(
+        status: ShizukuStatus,
+        allowInApp: Boolean = false,
+        installedVersion: String? = if (status is ShizukuStatus.NotInstalled) null else "13.6.0",
+        installNotice: String? = null,
+    ) {
         composeRule.setContent {
             DevicesToolTheme {
                 // 官方弹窗要 Scaffold 的 popupHost 才画得出来（与 MainScreen 的层级一致）
@@ -76,6 +85,8 @@ class TempRootChannelScreenshotTest {
                         onBack = {},
                         shizukuStatus = status,
                         allowInAppFallback = allowInApp,
+                        installedShizukuVersion = installedVersion,
+                        shizukuInstallNotice = installNotice,
                     )
                 }
             }
@@ -124,6 +135,40 @@ class TempRootChannelScreenshotTest {
         composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
     }
 
+    // ———— v2.7：内置 Shizuku 安装器 ————
+
+    /** 没装 Shizuku：卡片里直接给「内置 13.6.0 · 2.5 MB」+「安装 Shizuku」，不必去商店。 */
+    @Test
+    fun installerOffersBundledInstallWhenMissing() {
+        setPage(ShizukuStatus.NotInstalled)
+        composeRule.onNodeWithText("Bundled Shizuku 13.6.0 · 2.5 MB").assertExists()
+        composeRule.onNodeWithText("Install Shizuku").assertExists()
+        composeRule.onNodeWithText("Shizuku is a third-party open-source app", substring = true).assertExists()
+        composeRule.onNodeWithText("https://github.com/RikkaApps/Shizuku").assertExists()
+        // 已安装 / 可更新的两行此时都不该出现
+        composeRule.onNodeWithText("Installed", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Can update to", substring = true).assertDoesNotExist()
+    }
+
+    /** 装了 13.5.2：显示「已安装 13.5.2」+「可更新到 13.6.0」，按钮变成「更新 Shizuku」。 */
+    @Test
+    fun installerOffersUpdateWhenInstalledVersionIsOlder() {
+        setPage(ShizukuStatus.Authorized, installedVersion = "13.5.2")
+        composeRule.onNodeWithText("Installed 13.5.2").assertExists()
+        composeRule.onNodeWithText("Can update to 13.6.0").assertExists()
+        composeRule.onNodeWithText("Update Shizuku").assertExists()
+        composeRule.onNodeWithText("Install Shizuku").assertDoesNotExist()
+    }
+
+    /** 已是最新（13.6.0）：只显示「已安装 13.6.0」，没有安装 / 更新按钮。 */
+    @Test
+    fun installerShowsInstalledVersionWithoutButtonsWhenUpToDate() {
+        setPage(ShizukuStatus.Authorized, installedVersion = "13.6.0")
+        composeRule.onNodeWithText("Installed 13.6.0").assertExists()
+        composeRule.onNodeWithText("Install Shizuku").assertDoesNotExist()
+        composeRule.onNodeWithText("Update Shizuku").assertDoesNotExist()
+    }
+
     // ———— 三张截图 ————
 
     /**
@@ -160,5 +205,19 @@ class TempRootChannelScreenshotTest {
     fun shizukuAuthorizedScreenshot() {
         setPage(ShizukuStatus.Authorized)
         captureChannelCard("95-temproot-shizuku-authorized")
+    }
+
+    /** v2.7：未安装 + 内置安装按钮（就是需求里那张「执行通道卡（未安装显示内置安装按钮）」）。 */
+    @Test
+    fun shizukuBundledInstallerScreenshot() {
+        setPage(ShizukuStatus.NotInstalled)
+        captureChannelCard("96-temproot-shizuku-installer")
+    }
+
+    /** v2.7：装了更旧版本 → 「已安装 13.5.2」+「可更新到 13.6.0」+「更新 Shizuku」。 */
+    @Test
+    fun shizukuBundledInstallerUpdateScreenshot() {
+        setPage(ShizukuStatus.Authorized, installedVersion = "13.5.2")
+        captureChannelCard("97-temproot-shizuku-installer-update")
     }
 }

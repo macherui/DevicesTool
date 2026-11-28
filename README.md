@@ -153,6 +153,13 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - **Shizuku 依赖**：`dev.rikka.shizuku:api` + `dev.rikka.shizuku:provider` **13.1.5**（合计约 32 KB），
   清单里注册 `rikka.shizuku.ShizukuProvider`（`authorities=${applicationId}.shizuku`，
   权限 `android.permission.INTERACT_ACROSS_USERS_FULL`，只有 shell / root 身份的 Shizuku 调得进来）。
+- **内置 Shizuku 安装器（v2.7 内追加）**：把官方 manager **v13.6.0** 的 APK 原样打进
+  `app/src/main/assets/shizuku/shizuku-v13.6.0.apk`（2,571,773 字节，sha256 `6e273ab0…b7b790f`，
+  未重签名 / 未重压缩），执行通道卡里直接给「安装 Shizuku / 更新 Shizuku」，不必先去商店：
+  导出到 `cacheDir/shizuku/`（逐字节校验大小与 sha256）→ FileProvider（只暴露这一个子目录）→
+  `ACTION_VIEW` + `application/vnd.android.package-archive` 交系统安装器（`ACTION_INSTALL_PACKAGE` 兜底）；
+  没开「安装未知应用」时先跳系统开关页。实现见 `temproot/ShizukuInstaller.kt`，来源与合规说明见
+  [SECURITY.md](SECURITY.md)。
 
 ### 外观：主题与自定义背景
 
@@ -298,8 +305,11 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | [tiann/KernelSU](https://github.com/tiann/KernelSU) | MIUIX 交互实践（日志跟随、非打断式重启入口） | GPL-3.0 |
 | [libxzr/HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher) | 刷写流程与分区处理参考 | GPL-3.0 |
 | [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3) | AnyKernel3 内核包格式 | 见上游仓库 |
+| [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | **内置安装包**：官方 v13.6.0 原包（`assets/shizuku/shizuku-v13.6.0.apk`，未修改） | Apache-2.0 |
 
 > 以上只做**思路参考**（协议行为、交互范式、包格式），本仓库不包含它们的源码。
+> 唯一例外是**二进制**：Shizuku manager v13.6.0 的官方 APK 原样内置在 `assets/shizuku/`（Apache-2.0，
+> 不重签名、不修改），用于「没装 Shizuku 的设备一键安装」，详见 [SECURITY.md](SECURITY.md)。
 > 例外：`app/src/main/java/com/machrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
 > 效果衍生自 HyperNavBar 与 MIUIX（均为 Apache-2.0），经 HyperMusicCover 适配；这些文件头部保留
 > 原协议的 Apache-2.0 声明（`SPDX-License-Identifier: Apache-2.0`）。

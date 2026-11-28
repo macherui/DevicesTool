@@ -258,9 +258,14 @@
     <string name="backup_selected_none">尚未选择分区</string>
     <string name="backup_selected_count">已选 %1$s 个分区</string>
     <string name="backup_no_partitions">未读取到分区列表，请点「重新读取」</string>
-    <string name="backup_select_all">全选</string>
     <string name="backup_clear">清空</string>
     <string name="backup_pick_list_title">勾选要备份的分区</string>
+    <!-- v2.7：备份列表搜索（只影响显示，不改已勾选集合；「全选」只作用于当前过滤结果） -->
+    <string name="backup_search_hint">搜索分区</string>
+    <string name="backup_search_clear">清除</string>
+    <string name="backup_search_empty">没有匹配的分区</string>
+    <string name="backup_search_count">%1$s 个分区</string>
+    <string name="backup_select_all_filtered">全选（当前 %1$d 项）</string>
     <string name="backup_action_start">开始备份</string>
     <string name="backup_action_cancel">取消备份</string>
     <string name="backup_action_copy_path">复制路径</string>
@@ -681,9 +686,23 @@
     <string name="temproot_shizuku_refresh">刷新</string>
     <string name="temproot_shizuku_hint">三族链路的入口都要 shell 域（uid 2000）与 /dev/uhid，应用进程拿不到这些权限，所以借 Shizuku 以 shell 身份执行。Shizuku 需要先用 ADB 启动一次，并在本页授权。</string>
     <string name="temproot_shizuku_start_hint">Shizuku 未运行。先用 ADB 启动一次（adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh），回来点刷新。</string>
-    <string name="temproot_shizuku_install_hint">未安装 Shizuku。先到应用商店或 shizuku.rikka.app 安装。</string>
+    <string name="temproot_shizuku_install_hint">未安装 Shizuku。点下面的「安装 Shizuku」即可（内置 13.6.0，交给系统安装器完成）。</string>
     <string name="temproot_shizuku_denied_hint">Shizuku 在运行，但本应用还没被授权。点「授权 Shizuku」并在弹窗里确认。</string>
     <string name="temproot_channel_allow_inapp">仍然尝试应用内执行（几乎必然失败）</string>
     <string name="temproot_channel_gate">授权 Shizuku 后才能点「开始」，或者勾选上面那项强行用应用进程执行（链路需要 shell 域，必然失败）。</string>
     <string name="temproot_fail_shizuku">Shizuku 不可用（未安装 / 未运行 / 未授权），无法以 shell 身份执行</string>
+
+    <!-- v2.7：内置 Shizuku 安装器（官方 APK 原样打进 assets，本应用只负责「装」） -->
+    <string name="temproot_shizuku_bundled_title">内置安装器</string>
+    <string name="temproot_shizuku_bundled">内置 Shizuku %1$s</string>
+    <string name="temproot_shizuku_install">安装 Shizuku</string>
+    <string name="temproot_shizuku_update">更新 Shizuku</string>
+    <string name="temproot_shizuku_installed">已安装</string>
+    <string name="temproot_shizuku_installed_version">已安装 %1$s</string>
+    <string name="temproot_shizuku_update_available">可更新到 %1$s</string>
+    <string name="temproot_shizuku_license">Shizuku 为第三方开源应用（Apache-2.0），由 Rikka 开发，本应用只负责安装，权限与运行状态由 Shizuku 自己管理</string>
+    <string name="temproot_shizuku_install_started">已发起安装，请按系统提示完成</string>
+    <string name="temproot_shizuku_install_permission">需要先允许本应用「安装未知应用」。已打开系统开关页，返回后再点一次「安装 Shizuku」。</string>
+    <string name="temproot_shizuku_install_failed">导出内置安装包失败：%1$s</string>
+    <string name="temproot_shizuku_open_failed">没有应用可以打开该链接</string>
 </resources>

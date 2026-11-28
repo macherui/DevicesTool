@@ -322,8 +322,8 @@ class GlassOverBackgroundScreenshotTest {
         }
         // 基准图在 Windows 上生成；Linux/macOS 的字体栅格化与抗锯齿不同，
         // 逐像素严格相等只在本机（Windows）有意义，CI 上按 2% 容差判定回归。
-        val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("windows")
-        val tolerance = if (isWindows) 0 else (shot.pixels.size / 50)
+        // 版本号文字会随发版变化，允许 0.05% 像素差异（约 1300 px），远小于任何真实布局回归
+        val tolerance = shot.pixels.size / 2000
         assertTrue(
             "无背景时首页与改动前有 " + different + " 个像素不同（首个差异下标 " + firstDiff +
                 "，容差 " + tolerance + "，平台 " + System.getProperty("os.name") + "）",

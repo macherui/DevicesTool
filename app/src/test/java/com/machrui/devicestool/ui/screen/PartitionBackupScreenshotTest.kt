@@ -5,7 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.machrui.devicestool.flash.BackupErrorKind
 import com.machrui.devicestool.flash.BackupProgress
@@ -46,6 +49,32 @@ class PartitionBackupScreenshotTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
     }
+
+    /** 只截一张卡（先滚到它）：搜索框与过滤结果都在「勾选要备份的分区」那张卡里。 */
+    private fun captureNode(tag: String, name: String) {
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        val node = composeRule.onNodeWithTag(tag)
+        node.performScrollTo()
+        composeRule.waitForIdle()
+        val bitmap = node.captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
+    }
+
+    /** 真机形态的分区表（a/b 槽位成对、20 个）：搜索要在它上面筛出结果。 */
+    private fun manyPartitions(): List<String> = listOf(
+        "boot_a", "boot_b",
+        "dtbo_a", "dtbo_b",
+        "init_boot_a", "init_boot_b",
+        "vendor_boot_a", "vendor_boot_b",
+        "system_a", "system_b",
+        "system_ext_a", "system_ext_b",
+        "vendor_a", "vendor_b",
+        "product_a", "product_b",
+        "super", "userdata", "metadata", "persist",
+    )
 
     private fun partitions(): List<String> = listOf(
         "boot",
@@ -258,6 +287,88 @@ class PartitionBackupScreenshotTest {
             }
         }
         capture("74-partition-backup-error")
+    }
+
+    /**
+     * 分区页「备份」段：搜索框里有内容 + 过滤结果（v2.7）。
+     *
+     * 输入 system 之后只剩 system_*（4 项），计数行写「4 of 20 partitions」；
+     * 已勾选集合里的 vendor_a 仍勾着（只是被过滤掉了）——过滤只影响显示。
+     */
+    @Test
+    fun partitionBackupSectionSearchFilter() {
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = manyPartitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "",
+                    running = false,
+                    selectedPartition = "boot_a",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(),
+                    backupSelection = setOf("system_a", "vendor_a"),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.BACKUP,
+                    initialSearchQuery = "system",
+                )
+            }
+        }
+        composeRule.onNodeWithText("4 / 20 partitions").assertExists()
+        composeRule.onNodeWithText("system_a").assertExists()
+        composeRule.onNodeWithText("vendor_a").assertDoesNotExist()
+        captureNode(BACKUP_LIST_CARD_TAG, "77-partition-backup-search")
+    }
+
+    /** 分区页「备份」段：搜索没有匹配 → 列表位置显示「没有匹配的分区」，不清空勾选。 */
+    @Test
+    fun partitionBackupSectionSearchNoMatch() {
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = manyPartitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "",
+                    running = false,
+                    selectedPartition = "boot_a",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(),
+                    backupSelection = setOf("system_a"),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.BACKUP,
+                    initialSearchQuery = "zzz",
+                )
+            }
+        }
+        composeRule.onNodeWithText("No matching partition").assertExists()
+        composeRule.onNodeWithText("0 / 20 partitions").assertExists()
+        captureNode(BACKUP_LIST_CARD_TAG, "78-partition-backup-search-empty")
     }
 
     /** AK3 内核页：选中了非 zip → 页面给出「请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写」。 */
