@@ -4,7 +4,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 刷机脚本（flash_auto.sh）的**纯 JVM 核心**：扫描镜像、按目标机分区表生成脚本、文件名与槽位解析。
+ * 刷机脚本（flashing.sh）的**纯 JVM 核心**：扫描镜像、按目标机分区表生成脚本、文件名与槽位解析。
  *
  * 这一层刻意不碰任何 Android API（只用 [File] 与字符串），所以能在纯 JVM 单测里直接跑
  * （见 FlashScriptTest）。SAF 目录授权、脚本落盘与执行在 [FlashScriptRunner] / FlashingViewModel 里。
@@ -16,7 +16,7 @@ import java.util.Locale
 object FlashScript {
 
     /** 生成的文件名（固定名，方便用户重复生成时覆盖旧的）。 */
-    const val FILE_NAME: String = "flash_auto.sh"
+    const val FILE_NAME: String = "flashing.sh"
 
     /** 本机分区的块设备目录。 */
     const val BY_NAME_DIR: String = "/dev/block/by-name"
@@ -170,7 +170,7 @@ object FlashScript {
     }
 
     /**
-     * 生成 `flash_auto.sh`。
+     * 生成 `flashing.sh`。
      *
      * @param images [scanReport] 的结果（已经丢掉不认识的镜像）
      * @param partitionTable 目标机分区表（生成时再校验一次，防止调用方传错）
@@ -399,7 +399,7 @@ data class ScriptOptions(
  * 因此截图测试可以直接把「扫到 12 个镜像」「已生成到 /sdcard/…」喂进来。
  */
 data class FlashScriptUiState(
-    /** 已选脚本的文件名（用户选的 .sh，或刚生成的 flash_auto.sh）。 */
+    /** 已选脚本的文件名（用户选的 .sh，或刚生成的 flashing.sh）。 */
     val scriptName: String? = null,
     /** 脚本正文（逐行分派 / 整份 root shell 二选一，见 [FlashScript.isLineModeScript]）。 */
     val scriptText: String? = null,

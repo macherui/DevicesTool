@@ -295,7 +295,7 @@ class FlashingViewModel(private val repository: FlasherRepository) : ViewModel()
         }
     }
 
-    /** 按当前目录与选项生成 flash_auto.sh，并写回目录（失败回退到应用外部目录）。 */
+    /** 按当前目录与选项生成 flashing.sh，并写回目录（失败回退到应用外部目录）。 */
     fun generateScript() {
         if (_scriptState.value.generating || _scriptState.value.running) return
         val treeUri = scriptTreeUri
@@ -336,7 +336,7 @@ class FlashingViewModel(private val repository: FlasherRepository) : ViewModel()
         }
     }
 
-    /** 执行当前脚本（用户选的 .sh，或刚生成的 flash_auto.sh）。 */
+    /** 执行当前脚本（用户选的 .sh，或刚生成的 flashing.sh）。 */
     fun runScript() {
         val state = _scriptState.value
         val script = state.scriptText ?: return

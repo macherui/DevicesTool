@@ -204,7 +204,7 @@
     <string name="fastboot_controls_section">Target control</string>
     <string name="root_check_failed_title">Root check failed</string>
 
-    <!-- USB flashing → flash script (v2.4): run a .sh, or generate flash_auto.sh from a folder of .img -->
+    <!-- USB flashing → flash script (v2.4): run a .sh, or generate flashing.sh from a folder of .img -->
     <string name="fastboot_script_section">Flash script</string>
     <string name="fastboot_script_subtitle">Pick a .sh script and run it through the root shell; output is echoed line by line.</string>
     <string name="fastboot_script_none">No script selected</string>
@@ -216,7 +216,7 @@
     <string name="fastboot_script_target_local">This device (root dd)</string>
     <string name="fastboot_script_target_fastboot">Another device (fastboot)</string>
     <string name="fastboot_gen_section">Generate flash script</string>
-    <string name="fastboot_gen_subtitle">Scan a folder for *.img, match them against the target partition table and write flash_auto.sh.</string>
+    <string name="fastboot_gen_subtitle">Scan a folder for *.img, match them against the target partition table and write flashing.sh.</string>
     <string name="fastboot_gen_dir_none">No folder selected</string>
     <string name="fastboot_gen_pick_dir">Tap to pick a folder with *.img</string>
     <string name="fastboot_gen_dir_count">%1$d image(s) can be written</string>
@@ -570,4 +570,59 @@
     <string name="rom_xms_prio">Priority</string>
     <string name="rom_xms_packages">Install packages</string>
     <string name="rom_xms_packages_empty">The server returned no package details.</string>
+    <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
+    <string name="temproot_title">Temporary root (experimental)</string>
+    <string name="temproot_subtitle">Optional advanced feature · only runs after a second confirmation</string>
+    <string name="temproot_risk_title">⚠ Risk</string>
+    <string name="temproot_risk_body">Temporary elevation exploits a kernel vulnerability. Use it only on a device you own: it may fail, reboot the device, or leave the system unstable. What you get is a temporary root, and a reboot removes it.</string>
+    <string name="temproot_compliance">Optional advanced feature built on the public CVE-2026-99491. Own devices only, at your own risk — including any distribution-channel policy risk. No data is collected and nothing is uploaded.</string>
+    <string name="temproot_section_device">Device and compatibility</string>
+    <string name="temproot_label_kernel">Kernel (uname -r)</string>
+    <string name="temproot_label_build">Build id</string>
+    <string name="temproot_label_device">Model (ro.product.device)</string>
+    <string name="temproot_label_platform">Platform (ro.board.platform)</string>
+    <string name="temproot_label_env">Page size / ABI</string>
+    <string name="temproot_label_match">Compatibility</string>
+    <string name="temproot_match_supported">Supported</string>
+    <string name="temproot_match_unsupported">Not supported</string>
+    <string name="temproot_reason_empty_kernel">Cannot read the kernel release (uname -r is empty)</string>
+    <string name="temproot_reason_unknown_kernel">This kernel build is not in the built-in profile table</string>
+    <string name="temproot_reason_device_mismatch">Kernel matched, but the model does not</string>
+    <string name="temproot_reason_platform_mismatch">Kernel matched, but the platform does not</string>
+    <string name="temproot_reason_no_binary">Kernel matched, but this app ships no binary for it (the repository has source only, it needs an NDK build)</string>
+    <string name="temproot_reason_page_size">Page size is not 4 KiB, the chain does not apply</string>
+    <string name="temproot_reason_abi">Not an arm64 device, the chain does not apply</string>
+    <string name="temproot_unsupported_hint">This device is not supported, so the button stays disabled — the binary would refuse to run on an unknown release anyway. Do not try to bypass this with --force.</string>
+    <string name="temproot_section_action">Run</string>
+    <string name="temproot_action_start">Start (needs confirmation)</string>
+    <string name="temproot_state_idle">Not run yet. Nothing executes until you tap Start and confirm.</string>
+    <string name="temproot_state_checking">Checking device facts…</string>
+    <string name="temproot_state_running">Running — this can take a while (up to 180 s).</string>
+    <string name="temproot_state_succeeded">Success: su -c id returns uid=0 (temporary root, removed by a reboot).</string>
+    <string name="temproot_fail_unsupported">Device not supported</string>
+    <string name="temproot_fail_missing_asset">The binary for this profile is missing from the APK</string>
+    <string name="temproot_fail_stage">Could not export the binary</string>
+    <string name="temproot_fail_process">Could not start the process</string>
+    <string name="temproot_fail_timeout">Timed out (180 s) and was killed</string>
+    <string name="temproot_fail_precheck">The binary refused to run (its own pre-check failed)</string>
+    <string name="temproot_fail_exit">Failed (non-zero exit code)</string>
+    <string name="temproot_fail_root">Finished, but there is no root (su -c id is not uid=0)</string>
+    <string name="temproot_fail_shell">Requires the shell domain (uid 2000), a normal app cannot finish this</string>
+    <string name="temproot_fail_already_root">The device already has root, so this run was skipped</string>
+    <string name="temproot_shell_note_title">Why running inside the app usually stops at “shell domain required”</string>
+    <string name="temproot_shell_note">Every entry of this chain lives in the shell domain (uid 2000): /dev/uhid and kmem/rss_stat/trigger are only granted to shell. A normal app process (untrusted_app) has no such access, so an in-app run usually ends with “shell domain required”. What this page does is tell you up front whether the device matches, whether the binary is intact, and exactly which step failed; to actually run it, execute the same command from adb shell (or from an already-rooted terminal).</string>
+    <string name="temproot_section_log">Log</string>
+    <string name="temproot_log_hint">Live output (also tagged temproot in the app log).</string>
+    <string name="temproot_log_empty">No output yet.</string>
+    <string name="temproot_action_copy">Copy</string>
+    <string name="temproot_copied">Copied to clipboard</string>
+    <string name="temproot_confirm_title">Run temporary elevation?</string>
+    <string name="temproot_confirm_summary">Read every line below before you continue.</string>
+    <string name="temproot_confirm_risk_1">It triggers a kernel vulnerability (CVE-2026-99491): the device may reboot, the kernel may panic, or the system may become unstable.</string>
+    <string name="temproot_confirm_risk_2">Only on a device you own. You take every consequence.</string>
+    <string name="temproot_confirm_risk_3">The result is a temporary root. A reboot removes it; nothing is persisted.</string>
+    <string name="temproot_confirm_risk_4">A KernelSU-family manager must already be installed (it provides ksud / libksud.so), otherwise the last step fails.</string>
+    <string name="temproot_confirm_risk_5">A failure never flashes a partition: this feature is fully decoupled from the flashing flow.</string>
+    <string name="temproot_confirm_cancel">Cancel</string>
+    <string name="temproot_confirm_action">I understand, start</string>
 </resources>

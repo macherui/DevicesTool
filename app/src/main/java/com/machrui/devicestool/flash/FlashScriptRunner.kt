@@ -123,7 +123,7 @@ class FlashScriptRunner(
     fun writeScript(treeUri: Uri?, fileName: String, content: String): String {
         if (treeUri != null) {
             // 同名文件已存在时**直接覆盖**：DocumentsContract.createDocument 遇到重名会自动改名
-            // （flash_auto (1).sh），而界面显示的是固定名，用户会找不到真正写进去的那个文件。
+            // （flashing (1).sh），而界面显示的是固定名，用户会找不到真正写进去的那个文件。
             val existing = runCatching { DocumentFile.fromTreeUri(context, treeUri)?.findFile(fileName) }
                 .getOrNull()
                 ?.takeIf { it.isFile }

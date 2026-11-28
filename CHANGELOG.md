@@ -1,5 +1,76 @@
 # 更新日志
 
+## v2.6（未发布）
+
+> 版本号由发布流程统一修改，本段先记录功能。既有 566 例单测全部保持全绿。
+
+### 新增
+
+- **「临时 Root」（可选高级功能，CVE-2026-99491）**：功能页「工具」组新增入口 → 整页
+  `ui/screen/TempRootScreen.kt`（走 `PageScaffold`：风险卡 → 设备与兼容性卡 → 操作卡 → 说明卡 → 日志卡），
+  新增 `temproot/` 包：
+  - `TempRootProfile.kt`：读 `uname -r` / `ro.build.id` / `ro.product.device` / `ro.board.platform` /
+    页大小 / ABI，与内置 profile 表比对，给出 `Supported(profile)` / `Unsupported(reason)`。表里三个内核
+    release 原样抄自 CVE 仓库（`pyb110-61821` 6.18.21 / `vermeer-515178` 5.15.178 / `pd2505-61258` 6.12.58）；
+    先查 arm64 + 4 KiB 页（与 `vuln_precheck.h` 同一套硬条件），再按 release **精确匹配**，最后核机型 / 平台；
+  - `TempRootAssets.kt`：把 `assets/temproot/<profileId>/{exp,profile.json}` 导到
+    `filesDir/temproot/<profileId>/`，入口 `setExecutable` + 兜底 `chmod 755`；每次都重写，
+    并拒绝**全零内容**（panic 重启后 `/data/local/tmp` 会出现同尺寸空文件，exec 会静默失败）；
+  - `TempRootRunner.kt`：argv 构造（`--mode=real_cred --profile=… --workdir=…`）、进程执行
+    （双线程读流 + 180s 超时强杀）、`su -c id` 结论判定与失败分类（自检拒绝 / shell 域 / 超时 /
+    退出码 / 无 root / 起不来 / 已有 root）；
+  - `TempRootState.kt`：Idle / Checking / Running / Succeeded / Failed(reason) 状态机，
+    Running 期间拒绝重入（同一 boot 只打一发）；失败后可重试，Running 期间不许 reset；
+  - 日志：执行输出逐行进页面日志卡（可复制）与 `AppLog`（tag `temproot`），
+    格式 `[stdout]` / `[stderr]` / `[app]`。
+- **打包的二进制只有一条链路**：`tools/realcred/exp`（2,299,064 字节，ELF64 aarch64 EXEC，
+  静态：无 `PT_INTERP`、`readelf -d` 无 `NEEDED`）+ `pyb110-61821-cve99491-profile.json`
+  （3,420 字节），合计约 2.3 MB。5.15.178 与 6.12.58 在仓库里只有源码（需要 NDK 自编；`k61821w` 还硬编码
+  依赖 `/data/local/tmp/{hold,capdump}`），因此只留在 profile 表里，用于给出精确的「不支持」结论。
+
+### 变更
+
+- **二次确认**：点「开始（需二次确认）」→ 官方 `AppDialog` 逐条列出风险与后果 → 才执行；
+  **绝不自动运行**，进页面只做只读的设备事实比对；
+- **安全边界**：不支持的机型按钮禁用并显示具体原因；执行前若 `su -c id` 已是 `uid=0` 直接跳过；
+  失败只在本页报告，**不参与** `flashBlockReason`（与刷写流程完全解耦）；不采集、不上传任何数据；
+- `README.md` / `SECURITY.md` 增加合规说明：可选高级功能、利用公开漏洞 CVE-2026-99491、仅限自有设备、
+  含 GPL-2.0-only 的第三方预编译二进制、分发渠道政策风险自负。
+
+### 测试
+
+- 新增纯 JVM 单测 45 例：profile 命中 / 未知内核 / 机型与平台不匹配 / 无二进制 / 页大小 / ABI、
+  asset 导出与 chmod（临时目录 + 假 source）、命令构造与 POSIX 转义、状态机流转、失败分类、日志格式；
+- 新增截图用例 6 例（不支持态 / 支持态 / 二次确认弹窗 / 中文不支持态），
+  产物 `app/build/screenshots/86-temproot-unsupported.png`、`87-temproot-supported.png`、
+  `88-temproot-confirm.png`、`89-temproot-zh-unsupported.png`。
+
+## v2.5（2026-11-28）
+
+### 修复
+
+- **启动图标构图偏心**：`scripts/gen_launcher_icons.py` 原先按「手机 + MI + 扳手」**全部墨迹**的外接框归一化并居中，
+  扳手在右下伸出把外接框拉长，于是视觉主体（手机轮廓）被挤到偏左偏上，看起来是歪的。现在改为：
+  - **按手机轮廓居中**：对白色像素做「逐行最左 / 逐行最右 / 逐列最上 / 逐列最下」投影，取每条投影里
+    **最长的一段连续常值**（= 手机那条直边；扳手是斜的，既没有长直边也不与任何边对齐），四条直边围出手机外框，
+    以它的中心对齐画布中心；
+  - **先定缩放再居中**：所有墨迹到手机中心的最远半径 ≤ 安全圆半径（66dp 圆）的 0.95；扳手允许溢出手机矩形
+    （本来就在右下），但仍在安全圆内，任何形状的遮罩都不会切角；
+  - 启发式找不到可靠直边时回退到「墨迹外接框居中」，并在日志里说明；
+  - 新增 `--centering-preview` 出「旧居中 / 新居中」并排对比图（含 72dp 圆形遮罩画中画），
+    预览见 `app/build/screenshots/icon-centering.png`。
+  192px 档实测：手机左右留白 **62 / 62 px**（旧版 54 / 70 px，差 16 px）。
+- **OOBE 欢迎页 / 关于页的 logo 还是旧图**：`drawable/ic_about_logo.png` 换成与启动图标同一套构图
+  （同款橙色渐变圆角方块 + 居中的白色手机 / MI / 扳手，512×512），欢迎页与关于页共用同一份引用，代码无需改动。
+
+### 变更
+
+- **生成的刷机脚本文件名统一为 `flashing.sh`**：文件名常量、SAF 覆盖写入、日志与提示文案、脚本注释头、
+  单测断言、README / 本日志全部同步；旧文件名已从代码、资源与文档里彻底移除（全仓 grep 0 命中）。
+- 图标母图入库（`scripts/icon_source.png`，108dp artwork 432×432）：脚本不再依赖外部设计稿，
+  同一张母图重跑两次所有输出 sha256 一致。
+- 版本号 2.4 → **2.5**（versionCode 10）。
+
 ## v2.4（2026-11-28）
 
 ### 新增
@@ -7,7 +78,7 @@
 - **「USB 线刷」支持刷机脚本**（对齐 C-to-C 手机对手机刷机脚本那套能力）：
   - **选择刷机脚本**：选 `.sh` →「执行脚本」以 root 执行并逐行回显；App 生成的脚本（带 `# DevicesTool:line-mode`）
     逐行分派，`fastboot` 行走内置 USB 客户端、其余行走 root shell，某行非 0 退出即停；
-  - **生成刷机脚本**：`OpenDocumentTree` 选镜像目录 → 按目标机分区表匹配 `*.img` → 生成 `flash_auto.sh`
+  - **生成刷机脚本**：`OpenDocumentTree` 选镜像目录 → 按目标机分区表匹配 `*.img` → 生成 `flashing.sh`
     （跳过 `mi_` / 清数据 / 切换槽位 a·b / 重启 四个选项，外加「目标：本机 dd / 通过 fastboot 的另一台机」）；
     匹配不到分区的镜像不写入，生成后显示保存路径并可一键执行；
   - **脚本日志**面板：生成与执行的输出逐行追加，可清空；

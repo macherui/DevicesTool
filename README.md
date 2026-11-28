@@ -1,13 +1,14 @@
 # Devices Tool
 
-Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写（含刷机脚本）/ 终端 / 官方 ROM 查询**。
+Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写（含刷机脚本）/ 终端 / 官方 ROM 查询**；
+另有可选的**「临时 Root」**（CVE-2026-99491，仅限自有设备，见 [SECURITY.md](SECURITY.md)）。
 界面用 Kotlin + Jetpack Compose + [MIUIX](https://github.com/compose-miuix-ui/miuix) 构建，遵循 MIUI 设计语言；
 刷写引擎是 Rust 写的 `rustflash`，经 `su` 以 root 直接写分区块设备；未打包引擎时自动回退到 `su dd`，功能不受影响。
 
 | 项 | 值 |
 |---|---|
 | 包名 | `com.machrui.devicestool` |
-| 版本 | 2.4（versionCode 9） |
+| 版本 | 2.5（versionCode 10） |
 | 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
 | 界面库 | MIUIX **0.9.5-rc02**（Compose Multiplatform 1.13.0 / Kotlin 2.4.21） |
 | 构建 | AGP 9.2.0 · Gradle 9.4.1 · JDK 17 · compileSdk 37.2 |
@@ -69,7 +70,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
   走 root shell，某一行非 0 退出即停；
 - **生成刷机脚本**：`OpenDocumentTree` 选一个放 `*.img` 的目录（扫描走 `DocumentFile`，不需要存储权限），
   按**目标机分区表**（优先 `fastboot getvar all`；目标机不在 fastboot 模式时回退本机 `/dev/block/by-name`）
-  匹配 `<partition>.img` / `<partition>_a.img` / `<partition>_b.img`，生成 `flash_auto.sh` 写回该目录
+  匹配 `<partition>.img` / `<partition>_a.img` / `<partition>_b.img`，生成 `flashing.sh` 写回该目录
   （`DocumentsContract.createDocument`，失败回退应用外部目录），页面上显示完整保存路径；
 - 选项：**跳过 mi_**（默认开）、**清数据**（格式化 userdata，默认关）、**切换槽位**（不切 / a / b）、
   **重启**（默认关）、**目标**（本机 root dd / 通过 fastboot 的另一台机）；
@@ -103,6 +104,20 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 - 需要 root，写入后立即生效：开发者选项总开关、USB 调试、无线调试（`adb_wifi_enabled`）；
 - 每项都显示当前值，写入后回读确认；另有「重启 adbd」让改过的 USB 调试开关真正生效。
+
+### 临时 Root（v2.6 新增，可选高级功能）
+
+- 功能页「工具」组新增入口；**默认不执行**，每次都要点「开始」并二次确认；
+- **兼容性门禁**：按 `uname -r` 精确比对内置 profile 表（三个原样抄自 CVE 仓库的内核构建），
+  再核对机型 / 平台 / 4 KiB 页 / arm64；不匹配就显示具体原因并**禁用按钮**；
+- **只打包了一条链路**：OnePlus PYB110（6.18.21）的 `tools/realcred/exp`（2,299,064 字节，静态 aarch64）
+  + 它的 `profile.json`（3,420 字节），合计约 2.3 MB；另外两个内核构建仓库里只有源码（需 NDK 自编），
+  所以只保留在 profile 表里用于给出精确的「不支持」结论；
+- **执行力与限制**：链路入口在 **shell 域（uid 2000）**，普通应用进程没有 `/dev/uhid` / tracefs 授权，
+  应用内执行通常会停在「需要 shell 域」；页面会写清这条限制，并把失败卡在哪一步讲明白；
+- 执行输出逐行进页面日志卡（可复制）与 `AppLog`（tag `temproot`），180 秒超时强杀；
+  结束后以 `su -c id` 是否 `uid=0` 出结论；**失败不接任何刷写流程**（不参与 `flashBlockReason`）；
+- **不采集、不上传任何数据**；仅在自有设备上使用，见 [SECURITY.md](SECURITY.md)。
 
 ### 外观：主题与自定义背景
 
@@ -211,7 +226,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | `scripts/setup_toolchain.sh` | 一键安装隔离工具链（JDK 17 / SDK / NDK / Rust），幂等 |
 | `scripts/build.sh` | 生成 `local.properties` → 构建 Rust 引擎 → Gradle 打包 |
 | `scripts/deploy.sh` | `adb wait-for-device` + 安装 + 可选启动 / 跟随日志 |
-| `scripts/gen_launcher_icons.py` | 由矢量几何生成各密度启动图标位图（Pillow） |
+| `scripts/gen_launcher_icons.py` | 由母图生成各密度启动图标位图 + 欢迎/关于页 512px logo；按**手机轮廓**居中（Pillow） |
 | `build_rust.sh` | 单独交叉编译 `rustflash` |
 
 > `setup_toolchain.sh` 目前面向 **Windows + Git Bash**（下载 Windows 版 JDK / cmdline-tools）；
@@ -229,6 +244,9 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 5. 本软件按 GPL-3.0「**无任何担保**」提供，作者不对数据丢失、设备损坏或保修失效承担责任。
    继续使用即表示你理解并自担风险。
 6. ROM 查询依赖小米官方接口，接口随时可能变动；请遵守接口与账号的使用条款，不要高频请求。
+7. **「临时 Root」是可选的漏洞利用功能**（CVE-2026-99491）：仅限自有设备，可能造成内核 panic /
+   重启 / 系统不稳定；成功后是临时 root，重启失效；失败与刷写流程完全解耦。它包含 GPL-2.0-only 的
+   第三方预编译二进制，分发渠道政策与合规风险由分发者自负。详见 [SECURITY.md](SECURITY.md)。
 
 ## 致谢
 

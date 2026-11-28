@@ -204,7 +204,7 @@
     <string name="fastboot_controls_section">目标机控制</string>
     <string name="root_check_failed_title">root 检测失败</string>
 
-    <!-- USB 线刷页的「刷机脚本」（v2.4）：执行 .sh，或按目录里的镜像生成 flash_auto.sh -->
+    <!-- USB 线刷页的「刷机脚本」（v2.4）：执行 .sh，或按目录里的镜像生成 flashing.sh -->
     <string name="fastboot_script_section">刷机脚本</string>
     <string name="fastboot_script_subtitle">选择一个 .sh 脚本，用 root shell 执行；输出逐行回显到下方日志。</string>
     <string name="fastboot_script_none">尚未选择脚本</string>
@@ -216,7 +216,7 @@
     <string name="fastboot_script_target_local">本机（root dd）</string>
     <string name="fastboot_script_target_fastboot">通过 fastboot 的另一台机</string>
     <string name="fastboot_gen_section">生成刷机脚本</string>
-    <string name="fastboot_gen_subtitle">选择一个放有 *.img 的目录，按目标机分区表匹配后生成 flash_auto.sh。</string>
+    <string name="fastboot_gen_subtitle">选择一个放有 *.img 的目录，按目标机分区表匹配后生成 flashing.sh。</string>
     <string name="fastboot_gen_dir_none">尚未选择目录</string>
     <string name="fastboot_gen_pick_dir">点击选择存放 *.img 的目录</string>
     <string name="fastboot_gen_dir_count">可写入 %1$d 个镜像</string>
@@ -570,4 +570,59 @@
     <string name="rom_xms_prio">优先级</string>
     <string name="rom_xms_packages">安装包</string>
     <string name="rom_xms_packages_empty">服务端没有下发安装包明细。</string>
+    <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
+    <string name="temproot_title">临时 Root（实验性）</string>
+    <string name="temproot_subtitle">可选高级功能 · 实验性 · 需 shell 域且内核匹配 · 每次都要二次确认</string>
+    <string name="temproot_risk_title">⚠ 风险提示</string>
+    <string name="temproot_risk_body">临时提权会利用系统漏洞，仅在你自己的设备上使用；可能失败、重启或造成不稳定；成功后为临时 root，重启失效。</string>
+    <string name="temproot_compliance">本功能为可选高级功能，利用公开漏洞（CVE-2026-99491），仅限自有设备；分发渠道政策风险自负。不采集、不上传任何数据。</string>
+    <string name="temproot_section_device">设备与兼容性</string>
+    <string name="temproot_label_kernel">内核版本（uname -r）</string>
+    <string name="temproot_label_build">系统版本（ro.build.id）</string>
+    <string name="temproot_label_device">机型（ro.product.device）</string>
+    <string name="temproot_label_platform">平台（ro.board.platform）</string>
+    <string name="temproot_label_env">页大小 / ABI</string>
+    <string name="temproot_label_match">兼容性</string>
+    <string name="temproot_match_supported">支持</string>
+    <string name="temproot_match_unsupported">不支持</string>
+    <string name="temproot_reason_empty_kernel">读不到内核版本（uname -r 为空）</string>
+    <string name="temproot_reason_unknown_kernel">该内核构建不在内置支持列表内</string>
+    <string name="temproot_reason_device_mismatch">内核命中，但机型对不上</string>
+    <string name="temproot_reason_platform_mismatch">内核命中，但平台对不上</string>
+    <string name="temproot_reason_no_binary">内核命中，但本包未内置对应二进制（仓库只有源码，需自行用 NDK 编译）</string>
+    <string name="temproot_reason_page_size">页大小不是 4 KiB，链路不适用</string>
+    <string name="temproot_reason_abi">不是 arm64 设备，链路不适用</string>
+    <string name="temproot_unsupported_hint">当前设备不受支持，按钮已禁用——二进制自己也会在未知内核上拒绝运行。不要尝试用 --force 绕过。</string>
+    <string name="temproot_section_action">操作</string>
+    <string name="temproot_action_start">开始（需二次确认）</string>
+    <string name="temproot_state_idle">未执行。点「开始」并二次确认之前，不会运行任何东西。</string>
+    <string name="temproot_state_checking">正在检查设备信息…</string>
+    <string name="temproot_state_running">正在执行——可能要等一会儿（上限 180 秒）。</string>
+    <string name="temproot_state_succeeded">成功：su -c id 返回 uid=0（临时 root，重启失效）。</string>
+    <string name="temproot_fail_unsupported">设备不受支持</string>
+    <string name="temproot_fail_missing_asset">安装包内缺少该机型的二进制</string>
+    <string name="temproot_fail_stage">导出二进制失败</string>
+    <string name="temproot_fail_process">无法启动进程</string>
+    <string name="temproot_fail_timeout">执行超时（180 秒）已强制结束</string>
+    <string name="temproot_fail_precheck">二进制自检未通过，主动拒绝执行</string>
+    <string name="temproot_fail_exit">执行失败（退出码非 0）</string>
+    <string name="temproot_fail_root">执行结束，但没有拿到 root（su -c id 不是 uid=0）</string>
+    <string name="temproot_fail_shell">需要 shell 域（uid 2000），普通应用身份无法完成</string>
+    <string name="temproot_fail_already_root">设备已存在 root，本次已跳过</string>
+    <string name="temproot_shell_note_title">为什么应用内执行多半会停在「需要 shell 域」</string>
+    <string name="temproot_shell_note">这条链路的入口全部在 shell 域（uid 2000）：/dev/uhid 与 kmem/rss_stat/trigger 只对 shell 授权。普通应用进程（untrusted_app）没有这些权限，因此直接在应用内执行通常以「需要 shell 域」结束。本页的价值是：在打之前就把设备是否匹配、二进制是否完整、失败卡在哪一步讲清楚；真要执行，请把同一条命令放到 adb shell（或已 root 的终端）里跑。</string>
+    <string name="temproot_section_log">日志</string>
+    <string name="temproot_log_hint">实时输出（同时进应用日志，tag temproot）。</string>
+    <string name="temproot_log_empty">还没有输出。</string>
+    <string name="temproot_action_copy">复制</string>
+    <string name="temproot_copied">已复制到剪贴板</string>
+    <string name="temproot_confirm_title">确认执行临时提权？</string>
+    <string name="temproot_confirm_summary">请逐条读完下面的风险与后果再继续。</string>
+    <string name="temproot_confirm_risk_1">会触发内核漏洞（CVE-2026-99491）：可能重启、内核崩溃（panic）或系统不稳定。</string>
+    <string name="temproot_confirm_risk_2">仅在你自己拥有的设备上使用，一切后果自负。</string>
+    <string name="temproot_confirm_risk_3">拿到的是临时 root：重启即失效，不会持久化。</string>
+    <string name="temproot_confirm_risk_4">设备上需已安装 KernelSU 系管理器（提供 ksud / libksud.so），否则最后一步会失败。</string>
+    <string name="temproot_confirm_risk_5">失败不会刷写任何分区：本功能与刷写流程完全解耦。</string>
+    <string name="temproot_confirm_cancel">取消</string>
+    <string name="temproot_confirm_action">我已了解风险，开始</string>
 </resources>

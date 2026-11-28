@@ -73,7 +73,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * v2.4 起这一页还提供「刷机脚本」两件事（对应目标机刷机脚本那套能力）：
  *  - **刷机脚本**：选一个 `.sh`，点「执行脚本」以 root 身份执行，输出逐行回显；
- *  - **生成刷机脚本**：选一个放 `*.img` 的目录，按目标机分区表生成 `flash_auto.sh`
+ *  - **生成刷机脚本**：选一个放 `*.img` 的目录，按目标机分区表生成 `flashing.sh`
  *    （跳过 `mi_` / 清数据 / 切换槽位 / 重启可选，「目标」可选本机 dd 或 fastboot 另一台机），
  *    生成后显示保存路径，并可一键「执行刚生成的脚本」。
  *
@@ -94,7 +94,7 @@ fun FastbootScreen(
      * 的轮询会一直占着测试时钟，页面就没法等 idle。
      */
     usbPollingEnabled: Boolean = true,
-    // —— 刷机脚本（v2.4）：执行 .sh / 按目录里的镜像生成 flash_auto.sh ——
+    // —— 刷机脚本（v2.4）：执行 .sh / 按目录里的镜像生成 flashing.sh ——
     scriptState: FlashScriptUiState = FlashScriptUiState(),
     onPickScript: () -> Unit = {},
     onRunScript: () -> Unit = {},
@@ -424,7 +424,7 @@ fun FastbootScreen(
             }
         }
 
-        // ———— 生成刷机脚本：目录 → 分区匹配 → flash_auto.sh ————
+        // ———— 生成刷机脚本：目录 → 分区匹配 → flashing.sh ————
         SmallTitle(text = stringResource(R.string.fastboot_gen_section))
         AppCard(modifier = Modifier.nextCard()) {
             Column(Modifier.fillMaxWidth()) {

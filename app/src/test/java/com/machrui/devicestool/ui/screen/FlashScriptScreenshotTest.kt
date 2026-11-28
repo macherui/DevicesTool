@@ -192,14 +192,14 @@ class FlashScriptScreenshotTest {
             ImgEntry("mi_modem.img", "mi_modem", null, "/storage/emulated/0/flash/mi_modem.img"),
         )
         val state = FlashScriptUiState(
-            scriptName = "flash_auto.sh",
+            scriptName = "flashing.sh",
             scriptText = "# DevicesTool:line-mode" + "\n",
             directoryName = "flash",
             images = images,
             options = ScriptOptions(skipMiImages = true, eraseData = true, slot = "b", reboot = true, target = ScriptTarget.FASTBOOT),
-            generatedPath = "/storage/emulated/0/flash/flash_auto.sh",
+            generatedPath = "/storage/emulated/0/flash/flashing.sh",
             log = "[flashscript] 扫描 flash：4 个可写入镜像（mi_ 1 / 未知分区 0 / 非镜像 1 已忽略）" + "\n" +
-                "[flashscript] 生成 flash_auto.sh → /storage/emulated/0/flash/flash_auto.sh" +
+                "[flashscript] 生成 flashing.sh → /storage/emulated/0/flash/flashing.sh" +
                 "（34 行，目标=另一台机（fastboot），跳过 mi_=开｜清数据=开｜切换槽位=b｜重启=开）",
         )
         composeRule.setContent {
@@ -217,7 +217,7 @@ class FlashScriptScreenshotTest {
         assertTrue(
             "没有显示脚本保存路径",
             composeRule
-                .onAllNodesWithText("/storage/emulated/0/flash/flash_auto.sh", substring = true)
+                .onAllNodesWithText("/storage/emulated/0/flash/flashing.sh", substring = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty(),
         )

@@ -224,10 +224,10 @@ class FlashScriptTest {
 
     // —————————————————————————— 上下文 ——————————————————————————
 
-    /** 文件名固定 flash_auto.sh；槽位解析只认末尾 _a / _b。 */
+    /** 文件名固定 flashing.sh；槽位解析只认末尾 _a / _b。 */
     @Test
     fun fileNameAndSlotParsing() {
-        assertEquals("flash_auto.sh", FlashScript.scriptFileName())
+        assertEquals("flashing.sh", FlashScript.scriptFileName())
         assertEquals("a", FlashScript.parseSlot("boot_a"))
         assertEquals("b", FlashScript.parseSlot("vendor_boot_b"))
         assertNull(FlashScript.parseSlot("boot"))
@@ -281,13 +281,13 @@ class FlashScriptTest {
         assertTrue(scan.contains("非镜像 1"))
 
         val script = FlashScript.buildScript(listOf(entry("boot.img", "boot")), table, ScriptOptions())
-        val generated = FlashScript.formatGenerateLog("/sdcard/flash/flash_auto.sh", script, ScriptOptions())
-        assertTrue(generated.startsWith("[flashscript] 生成 flash_auto.sh → /sdcard/flash/flash_auto.sh"))
+        val generated = FlashScript.formatGenerateLog("/sdcard/flash/flashing.sh", script, ScriptOptions())
+        assertTrue(generated.startsWith("[flashscript] 生成 flashing.sh → /sdcard/flash/flashing.sh"))
         assertTrue(generated.contains("目标=本机（root dd）"))
         assertTrue(generated.contains("行"))
 
-        val run = FlashScript.formatRunLog("flash_auto.sh", 12)
-        assertTrue(run.startsWith("[flashscript] 执行 flash_auto.sh"))
+        val run = FlashScript.formatRunLog("flashing.sh", 12)
+        assertTrue(run.startsWith("[flashscript] 执行 flashing.sh"))
         assertTrue(run.contains("12 行"))
     }
 

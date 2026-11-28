@@ -94,6 +94,7 @@ import com.machrui.devicestool.ui.screen.Ak3KernelScreen
 import com.machrui.devicestool.ui.screen.PartitionScreen
 import com.machrui.devicestool.ui.screen.RomLoginDialog
 import com.machrui.devicestool.ui.screen.RomQueryScreen
+import com.machrui.devicestool.ui.screen.TempRootScreen
 import com.machrui.devicestool.ui.screen.TerminalScreen
 import com.machrui.devicestool.logging.AppLog
 import com.machrui.devicestool.logging.LogLevel
@@ -930,6 +931,8 @@ fun MainScreen(
                                 onOpenRomQuery = { openFeature(5) },
                                 // 7 = 开发者选项（从设置页搬过来的那一页）
                                 onOpenDeveloperOptions = { openFeature(7) },
+                                // 8 = 临时 Root（可选高级功能，默认不跑，每次都要二次确认）
+                                onOpenTempRoot = { openFeature(8) },
                             )
 
                             else -> SettingsScreen(
@@ -1207,6 +1210,24 @@ fun MainScreen(
                                     // 三个开关要 root 才能写：把启动时检测到的 root 状态透传下去，
                                     // 没授权时整块禁用（但当前值照常显示，读不需要 root）。
                                     rootAvailable = rootState == com.machrui.devicestool.flash.RootUiState.Granted,
+                                    bottomPadding = bottomPadding,
+                                    onMessage = { text ->
+                                        scope.launch { snackbarHostState.showSnackbar(text) }
+                                    },
+                                )
+                            }
+
+                            // 8 = 临时 Root（可选高级功能）：与其它功能页同一套覆盖层 /
+                            // 预测性返回 / 一镜到底规则。页内不自动执行任何东西，
+                            // 失败结论只留在这一页，不参与刷写门禁（见 TempRootScreen 注释）。
+                            8 -> FeatureWindow(
+                                onDismiss = { closeFeature(8) },
+                                predictiveBackEnabled = overlayMomentumBackEnabled,
+                                backEnabled = !overlayClosing,
+                                predictiveBackMaxProgress = predictiveBackMaxProgress,
+                            ) {
+                                TempRootScreen(
+                                    onBack = { closeFeature(8) },
                                     bottomPadding = bottomPadding,
                                     onMessage = { text ->
                                         scope.launch { snackbarHostState.showSnackbar(text) }
