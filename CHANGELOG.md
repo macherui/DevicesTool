@@ -1,5 +1,38 @@
 # 更新日志
 
+## v2.4（2026-11-28）
+
+### 新增
+
+- **「USB 线刷」支持刷机脚本**（对齐 C-to-C 手机对手机刷机脚本那套能力）：
+  - **选择刷机脚本**：选 `.sh` →「执行脚本」以 root 执行并逐行回显；App 生成的脚本（带 `# DevicesTool:line-mode`）
+    逐行分派，`fastboot` 行走内置 USB 客户端、其余行走 root shell，某行非 0 退出即停；
+  - **生成刷机脚本**：`OpenDocumentTree` 选镜像目录 → 按目标机分区表匹配 `*.img` → 生成 `flash_auto.sh`
+    （跳过 `mi_` / 清数据 / 切换槽位 a·b / 重启 四个选项，外加「目标：本机 dd / 通过 fastboot 的另一台机」）；
+    匹配不到分区的镜像不写入，生成后显示保存路径并可一键执行；
+  - **脚本日志**面板：生成与执行的输出逐行追加，可清空；
+  - 新增纯 JVM 核心 `flash/FlashScript.kt`：`scanImages` / `buildScript` / `scriptFileName` / `parseSlot`，
+    以及 SAF document id → 文件系统路径、`fastboot getvar all` 分区表解析。
+
+### 变更
+
+- **「分区刷写」改名为「分区刷写/备份」**：底栏 / 功能页入口（`tab_partition`）、分区页标题
+  （`partition_page_title`）、入口副标题（`subtitle_partition`）统一改名，英文为 “Partition flash / backup”；
+  USB 线刷页副标题同时补上「也可执行或生成刷机脚本」。
+- **备份 zip 里的 `README.txt` 全文中文化**：原始镜像说明、写回方式（本应用「分区刷写/备份」页 / fastboot / dd）、
+  每个分区的块设备路径与 MD5、三种校验方法（`md5sum` / Termux / `certutil -hashfile`）、备份时间与设备信息，
+  以及「写回错误分区可能无法开机」的警告；`manifest.json` 增加中文说明字段 `note`（key 仍为英文）。
+- 版本号 2.3 → **2.4**（versionCode 9）。
+
+### 测试
+
+- 新增纯 JVM 单测：镜像扫描（大小写 / `_a`·`_b` 槽位 / 跳过 `mi_` / 未知分区丢弃 / 真目录扫描）、
+  脚本生成（dd 与 fastboot 两种目标 / 清数据 / 切换槽位 / 重启 / mi_ 选项 / 空目录）、文件名与槽位解析、
+  SAF 路径映射、line-mode 标记、日志行格式、`getvar all` 解析、shell 转义；
+- 更新备份单测：中文 README 的关键要素（原始镜像 / 写回 / 路径与 MD5 / 校验方法 / 时间与设备信息 / 警告）；
+- 新增截图用例（zh-rCN）：分区页标题「分区刷写/备份」、USB 线刷页「刷机脚本 + 生成刷机脚本」两张卡
+  （空态与生成后两种形态）。
+
 ## v2.3（2026-11-28）
 
 ### 新增

@@ -127,16 +127,58 @@ class PartitionBackupTest {
         }
     }
 
-    /** README 要说明「原始镜像 + 怎么刷回去 + 怎么校验 md5」。 */
+    /**
+     * README 现在是**全中文**，并必须包含这几件事：
+     * 原始镜像说明 / 写回方式 / 每个分区的块设备路径与 MD5 / 三种校验方法 / 备份时间与设备信息 / 警告。
+     */
     @Test
-    fun readmeExplainsRawImageAndMd5() {
-        val readme = PartitionBackupArchive.buildReadme(listOf(source("boot", ByteArray(4))))
-        assertTrue(readme.contains("raw"))
-        assertTrue(readme.contains("boot.img"))
-        assertTrue(readme.contains("/dev/block/by-name/boot"))
+    fun readmeIsChineseAndExplainsRawImageAndMd5() {
+        val entries = listOf(
+            PartitionBackupArchive.EntryMeta(
+                partition = "boot",
+                file = "boot.img",
+                bytes = 4,
+                md5 = "c0ffee00000000000000000000000000",
+                devicePath = "/dev/block/by-name/boot",
+            ),
+            PartitionBackupArchive.EntryMeta(
+                partition = "dtbo",
+                file = "dtbo.img",
+                bytes = 2,
+                md5 = "deadbeef000000000000000000000000",
+                devicePath = "/dev/block/by-name/dtbo",
+            ),
+        )
+        val readme = PartitionBackupArchive.buildReadme(meta(), entries)
+
+        // 1) 这是原始镜像 + 可以用「分区刷写/备份」页写回
+        assertTrue("README 没说明这是原始镜像", readme.contains("原始镜像"))
+        assertTrue("README 没指向「分区刷写/备份」页", readme.contains("分区刷写/备份"))
+        // 2) 两种补充写回方式
+        assertTrue(readme.contains("fastboot flash"))
+        assertTrue(readme.contains("dd if="))
+        // 3) 每个分区都要有文件名、块设备路径与 MD5
+        for (entry in entries) {
+            assertTrue("缺少文件名 " + entry.file, readme.contains(entry.file))
+            assertTrue("缺少块设备路径 " + entry.devicePath, readme.contains(entry.devicePath))
+            assertTrue("缺少 MD5 " + entry.md5, readme.contains(entry.md5))
+        }
+        // 4) 校验方法：md5sum / Termux / certutil -hashfile
         assertTrue(readme.contains("md5sum"))
+        assertTrue(readme.contains("Termux"))
+        assertTrue(readme.contains("certutil -hashfile"))
+        // 5) 备份时间与设备信息
+        assertTrue(readme.contains("2025-01-02T03:04:05+08:00"))
+        assertTrue(readme.contains("marble"))
+        assertTrue(readme.contains("2211133C"))
+        // 6) 警告：写回错误分区可能开不了机
+        assertTrue(readme.contains("警告"))
+        assertTrue(readme.contains("无法开机"))
         assertTrue(readme.contains("manifest.json"))
-        assertTrue(readme.contains("Partitions -> Flash"))
+        // 7) 旧的英文说明不能残留
+        assertFalse("README 还留着英文原稿", readme.contains("raw partition backup"))
+        assertFalse("README 还留着英文写回步骤", readme.contains("Partitions -> Flash"))
+        assertFalse(readme.contains("Write an image back"))
     }
 
     /** 文件名：DevicesTool-backup-<yyyyMMdd-HHmmss>.zip，时间取给定时区。 */

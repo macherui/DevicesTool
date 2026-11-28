@@ -1,13 +1,13 @@
 # Devices Tool
 
-Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写 / 终端 / 官方 ROM 查询**。
+Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写（含刷机脚本）/ 终端 / 官方 ROM 查询**。
 界面用 Kotlin + Jetpack Compose + [MIUIX](https://github.com/compose-miuix-ui/miuix) 构建，遵循 MIUI 设计语言；
 刷写引擎是 Rust 写的 `rustflash`，经 `su` 以 root 直接写分区块设备；未打包引擎时自动回退到 `su dd`，功能不受影响。
 
 | 项 | 值 |
 |---|---|
 | 包名 | `com.machrui.devicestool` |
-| 版本 | 2.3（versionCode 8） |
+| 版本 | 2.4（versionCode 9） |
 | 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
 | 界面库 | MIUIX **0.9.5-rc02**（Compose Multiplatform 1.13.0 / Kotlin 2.4.21） |
 | 构建 | AGP 9.2.0 · Gradle 9.4.1 · JDK 17 · compileSdk 37.2 |
@@ -15,7 +15,7 @@ Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷�
 
 ## 功能
 
-### 分区：刷写
+### 分区刷写/备份：刷写
 
 - 输入任意分区名（`boot` / `dtbo` / `system` / `init_boot` …）或从探测到的分区列表里直接选；
 - 自动读取 `/dev/block/by-name` 得到真实分区表，**输入不在列表里的分区会醒目标红**，避免误刷；
@@ -24,7 +24,7 @@ Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷�
 - **刷写后校验**（开关，默认开启）：写完回读分区与镜像逐块比对，不一致直接报错且不提示重启；
 - 刷写过程与失败原因实时输出（本地化文案），成功后右下角出现重启 FAB（非打断式弹窗）。
 
-### 分区：备份（v2.3 新增）
+### 分区刷写/备份：备份（v2.3 新增）
 
 「分区」页用官方分段控件分「刷写」「备份」两段，两段共用同一份分区列表（切换分段不丢已选分区）。
 
@@ -33,7 +33,9 @@ Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷�
 - 分区大小先问 `blockdev --getsize64`，失败退回 `/proc/partitions`，都读不到就按「未知」处理（进度条转不定长）；
 - 每个选中分区在 zip 里是一个 `<partition>.img`（逐字节原始镜像），打包时用 `MessageDigest` 同步算 MD5；
 - `manifest.json`：设备代号 / 型号 / Android 版本 / 构建指纹 / ISO 8601 备份时间 / 每个分区的 name、字节数、MD5、
-  来源设备路径 / 应用版本；`README.txt`：说明这是原始镜像、如何用「分区刷写」写回、如何校验 MD5；
+  来源设备路径 / 应用版本 + 中文说明字段 `note`；`README.txt`（全中文）：说明这是原始镜像、如何用「分区刷写/备份」页写回、
+  每个分区的块设备路径与 MD5、三种校验方法（`md5sum` / Termux / `certutil -hashfile`）、备份时间与设备信息、
+  以及「写回错误分区可能无法开机」的警告；
 - **落盘走 root 管道**：`su -c "mkdir -p /sdcard/DevicesTool/Backups"` + `su -c "cat > <zip>"`，绕开分区存储的限制；
   管道不可用（无 root / 被 SELinux 拦住）时**回退**到 `getExternalFilesDir("backups")`，页面上同时显示
   **实际保存路径**与**回退原因**；
@@ -43,7 +45,7 @@ Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷�
 ### AK3 内核（AnyKernel3）
 
 - 独立入口只收 **`.zip`**（系统选择器按 MIME 过滤 zip；选到非 zip 会直接提示
-  「请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写」）；
+  「请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用「分区刷写/备份」」）；
 - 裸镜像（`boot.img` / `dtbo.img` …）一律走「分区 → 刷写」，本页不再提供 img 选择、也没有直接写分区的逻辑；
 - 流程：解压（带 zip slip 防护）→ 校验 `anykernel.sh` 与内核镜像 → 解析脚本 `DEVICE` 与
   `getprop ro.product.device` 比对 → 探测 busybox（Magisk / KernelSU 自带）→ 以 root 执行脚本，
@@ -56,6 +58,23 @@ Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷�
 - 纯 Kotlin 实现的 **fastboot 协议客户端**（USB bulk transfer，不依赖 adb / fastboot 二进制、不需要 PC）：
   工具机作 USB Host，经 OTG / C-to-C 线连目标机的 bootloader，直接 `getvar` / `download` / `flash`；
 - 适合「手里只有一台安卓机」时救砖 / 刷分区。终端、ROM 查询、USB 刷写都不需要本机 root。
+
+### 刷机脚本（v2.4 新增）
+
+「USB 线刷」页新增两张卡，把「整包镜像目录 → 一键刷机」这条链路搬进手机：
+
+- **选择刷机脚本**：选一个 `.sh`，点「执行脚本」以 root 执行，stdout / stderr **逐行回显**到页面日志；
+  App 自己生成的脚本（带 `# DevicesTool:line-mode` 标记）改为**逐行分派**——`fastboot ...` 走内置 USB
+  fastboot 客户端（C-to-C 场景不需要 fastboot 二进制），其它行（`dd` / `mkfs.ext4` / `bootctl` / `reboot`）
+  走 root shell，某一行非 0 退出即停；
+- **生成刷机脚本**：`OpenDocumentTree` 选一个放 `*.img` 的目录（扫描走 `DocumentFile`，不需要存储权限），
+  按**目标机分区表**（优先 `fastboot getvar all`；目标机不在 fastboot 模式时回退本机 `/dev/block/by-name`）
+  匹配 `<partition>.img` / `<partition>_a.img` / `<partition>_b.img`，生成 `flash_auto.sh` 写回该目录
+  （`DocumentsContract.createDocument`，失败回退应用外部目录），页面上显示完整保存路径；
+- 选项：**跳过 mi_**（默认开）、**清数据**（格式化 userdata，默认关）、**切换槽位**（不切 / a / b）、
+  **重启**（默认关）、**目标**（本机 root dd / 通过 fastboot 的另一台机）；
+- 匹配不到分区的镜像**一律不写入**；生成后提示保存路径，并可一键「执行刚生成的脚本」；
+- 日志面板显示脚本生成与执行的输出，可随时清空。
 
 ### 终端
 

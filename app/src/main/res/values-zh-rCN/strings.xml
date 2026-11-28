@@ -5,7 +5,7 @@
     <!-- 导航 -->
     <string name="tab_home">主页</string>
     <string name="tab_features">功能</string>
-    <string name="tab_partition">分区刷写</string>
+    <string name="tab_partition">分区刷写/备份</string>
     <string name="tab_kernel">AK3 内核</string>
     <string name="tab_settings">设置</string>
     <string name="tab_terminal">终端</string>
@@ -140,7 +140,7 @@
     <!-- 头部副标题 -->
     <string name="subtitle_home">运行状态与设备信息</string>
     <string name="subtitle_features">刷写与工具</string>
-    <string name="subtitle_partition">选择目标分区与镜像后开始刷写</string>
+    <string name="subtitle_partition">选择目标分区刷写，或备份到 zip</string>
     <string name="subtitle_kernel">刷入 AnyKernel3 内核包</string>
     <string name="subtitle_settings">外观与行为设置</string>
 
@@ -188,7 +188,7 @@
     <string name="fastboot_not_xiaomi_title">设备不受支持</string>
     <string name="fastboot_not_xiaomi_desc">USB 线刷仅支持小米 / Redmi / POCO 机型。</string>
     <string name="fastboot_title">USB 线刷</string>
-    <string name="fastboot_subtitle">通过 C-to-C 数据线刷写另一台设备。请先将目标机进入 bootloader（fastboot）模式。</string>
+    <string name="fastboot_subtitle">通过 C-to-C 数据线刷写另一台设备（目标机需在 bootloader 模式），也可执行或生成刷机脚本。</string>
     <string name="fastboot_device_section">目标设备</string>
     <string name="fastboot_no_device">未检测到目标设备</string>
     <string name="fastboot_no_device_hint">用 C-to-C 线连接，目标机需处于 bootloader（fastboot）模式</string>
@@ -204,7 +204,43 @@
     <string name="fastboot_controls_section">目标机控制</string>
     <string name="root_check_failed_title">root 检测失败</string>
 
-    <!-- 分区刷写 -->
+    <!-- USB 线刷页的「刷机脚本」（v2.4）：执行 .sh，或按目录里的镜像生成 flash_auto.sh -->
+    <string name="fastboot_script_section">刷机脚本</string>
+    <string name="fastboot_script_subtitle">选择一个 .sh 脚本，用 root shell 执行；输出逐行回显到下方日志。</string>
+    <string name="fastboot_script_none">尚未选择脚本</string>
+    <string name="fastboot_script_pick">点击选择 .sh 刷机脚本</string>
+    <string name="fastboot_script_run">执行脚本</string>
+    <string name="fastboot_script_running">执行中…</string>
+    <string name="fastboot_script_run_generated">执行刚生成的脚本</string>
+    <string name="fastboot_script_target">目标</string>
+    <string name="fastboot_script_target_local">本机（root dd）</string>
+    <string name="fastboot_script_target_fastboot">通过 fastboot 的另一台机</string>
+    <string name="fastboot_gen_section">生成刷机脚本</string>
+    <string name="fastboot_gen_subtitle">选择一个放有 *.img 的目录，按目标机分区表匹配后生成 flash_auto.sh。</string>
+    <string name="fastboot_gen_dir_none">尚未选择目录</string>
+    <string name="fastboot_gen_pick_dir">点击选择存放 *.img 的目录</string>
+    <string name="fastboot_gen_dir_count">可写入 %1$d 个镜像</string>
+    <string name="fastboot_gen_dir_empty">该目录里还没有 .img 镜像</string>
+    <string name="fastboot_gen_skip_mi">跳过 mi_</string>
+    <string name="fastboot_gen_skip_mi_summary">忽略 mi_*.img（小米私有镜像：modem、校准数据等）</string>
+    <string name="fastboot_gen_erase_data">清数据</string>
+    <string name="fastboot_gen_erase_data_summary">刷完后格式化 userdata（mkfs.ext4 / fastboot -w）</string>
+    <string name="fastboot_gen_slot">切换槽位</string>
+    <string name="fastboot_gen_slot_summary">写入 _a / _b 分区，并把选中的槽位设为活动槽</string>
+    <string name="fastboot_gen_slot_none">不切换</string>
+    <string name="fastboot_gen_slot_a">槽位 a</string>
+    <string name="fastboot_gen_slot_b">槽位 b</string>
+    <string name="fastboot_gen_reboot">重启</string>
+    <string name="fastboot_gen_reboot_summary">刷完后重启目标机</string>
+    <string name="fastboot_gen_action">生成刷机脚本</string>
+    <string name="fastboot_gen_generating">正在生成…</string>
+    <string name="fastboot_gen_done">已保存到 %1$s</string>
+    <string name="fastboot_gen_empty">没有可写入的镜像：文件名需为 &lt;分区&gt;.img</string>
+    <string name="fastboot_script_log_title">脚本日志</string>
+    <string name="fastboot_script_log_empty">暂无输出</string>
+    <string name="fastboot_script_log_clear">清空</string>
+
+    <!-- 分区刷写/备份 -->
     <string name="partition_field_label">目标分区</string>
     <string name="partition_picker_title">选择分区</string>
     <string name="partition_picker_loading">正在读取分区列表…</string>
@@ -212,7 +248,7 @@
     <string name="partition_picker_empty">未能读取分区列表，请点「重新读取」重试。</string>
     <string name="partition_picker_reload">重新读取</string>
     <string name="partition_unknown_warning">该分区不在探测到的列表中，刷写前请务必确认名称正确。</string>
-    <string name="partition_page_title">分区</string>
+    <string name="partition_page_title">分区刷写/备份</string>
     <string name="partition_section_flash">刷写</string>
     <string name="partition_section_backup">备份</string>
 
@@ -272,7 +308,7 @@
     <string name="ak3_page_title">AK3 内核</string>
     <string name="ak3_section_package">内核包</string>
     <string name="ak3_pick_title">选择 AnyKernel3 .zip 压缩包</string>
-    <string name="ak3_reject_not_zip">请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写</string>
+    <string name="ak3_reject_not_zip">请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用「分区刷写/备份」</string>
     <string name="ak3_action_flash">刷入内核</string>
     <string name="ak3_section_checks">刷入前的校验</string>
     <string name="ak3_check_script">压缩包里必须有 anykernel.sh</string>

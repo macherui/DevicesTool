@@ -5,7 +5,9 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -28,7 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.machrui.devicestool.R
+import com.machrui.devicestool.flash.FlashScriptUiState
+import com.machrui.devicestool.flash.ScriptTarget
 import com.machrui.devicestool.flash.UsbFastbootClient
+import com.machrui.devicestool.ui.component.MiuixDropdown
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.machrui.devicestool.ui.util.AppCard
@@ -57,11 +63,22 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * USB 线刷（C-to-C）：本机作为 USB Host，直连处于 bootloader 模式的目标机，
  * 以 fastboot 协议刷写分区。无需 PC，无需 adb / fastboot 二进制。
+ *
+ * v2.4 起这一页还提供「刷机脚本」两件事（对应目标机刷机脚本那套能力）：
+ *  - **刷机脚本**：选一个 `.sh`，点「执行脚本」以 root 身份执行，输出逐行回显；
+ *  - **生成刷机脚本**：选一个放 `*.img` 的目录，按目标机分区表生成 `flash_auto.sh`
+ *    （跳过 `mi_` / 清数据 / 切换槽位 / 重启可选，「目标」可选本机 dd 或 fastboot 另一台机），
+ *    生成后显示保存路径，并可一键「执行刚生成的脚本」。
+ *
+ * 页面只用现成组件（[AppCard] / 官方 [Button] / [SwitchPreference] / [MiuixDropdown]），
+ * 不新增任何手写动画。
  */
 @Composable
 fun FastbootScreen(
@@ -70,6 +87,26 @@ fun FastbootScreen(
     imageUri: android.net.Uri?,
     imageName: String?,
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
+     * 是否轮询 USB 上的目标机。
+     *
+     * 界面上永远是 true；截图测试里关掉——那边没有真机，`while (true) { delay(1s) }`
+     * 的轮询会一直占着测试时钟，页面就没法等 idle。
+     */
+    usbPollingEnabled: Boolean = true,
+    // —— 刷机脚本（v2.4）：执行 .sh / 按目录里的镜像生成 flash_auto.sh ——
+    scriptState: FlashScriptUiState = FlashScriptUiState(),
+    onPickScript: () -> Unit = {},
+    onRunScript: () -> Unit = {},
+    onRunGenerated: () -> Unit = {},
+    onClearScriptLog: () -> Unit = {},
+    onPickImageDirectory: () -> Unit = {},
+    onToggleSkipMi: () -> Unit = {},
+    onToggleEraseData: () -> Unit = {},
+    onSlotChange: (String?) -> Unit = {},
+    onToggleReboot: () -> Unit = {},
+    onTargetChange: (ScriptTarget) -> Unit = {},
+    onGenerateScript: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -85,8 +122,24 @@ fun FastbootScreen(
     val partitionState = rememberTextFieldState()
     val partition = partitionState.text.toString()
 
+    // 刷机脚本的两个下拉：槽位（不切换 / a / b）与目标（本机 dd / fastboot 另一台机）。
+    // 选项文本在这里取好，onSelect 里只做「文本 → 值」的映射（Composable 调用不能进 lambda）。
+    val slotA = stringResource(R.string.fastboot_gen_slot_a)
+    val slotB = stringResource(R.string.fastboot_gen_slot_b)
+    val slotItems = listOf(stringResource(R.string.fastboot_gen_slot_none), slotA, slotB)
+    val slotIndex = when (scriptState.options.slot) {
+        "a" -> 1
+        "b" -> 2
+        else -> 0
+    }
+    val slotSummary = slotItems[slotIndex]
+    val targetFastboot = stringResource(R.string.fastboot_script_target_fastboot)
+    val targetItems = listOf(stringResource(R.string.fastboot_script_target_local), targetFastboot)
+    val targetIndex = if (scriptState.options.target == ScriptTarget.FASTBOOT) 1 else 0
+
     // 轮询目标设备（插入 C2C 线、目标机进 bootloader 后出现）
-    LaunchedEffect(Unit) {
+    LaunchedEffect(usbPollingEnabled) {
+        if (!usbPollingEnabled) return@LaunchedEffect
         while (true) {
             val found = usbManager.deviceList.values.firstOrNull { UsbFastbootClient.isFastbootDevice(it) }
             device = found
@@ -315,6 +368,203 @@ fun FastbootScreen(
                         text = stringResource(R.string.fastboot_reboot_target_bootloader),
                         fontSize = 14.sp,
                         maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        // ———— 刷机脚本：选一个 .sh 执行（root shell，逐行回显） ————
+        SmallTitle(text = stringResource(R.string.fastboot_script_section))
+        AppCard(modifier = Modifier.nextCard()) {
+            Column(Modifier.fillMaxWidth()) {
+                SettingRow(
+                    title = scriptState.scriptName ?: stringResource(R.string.fastboot_script_none),
+                    summary = stringResource(R.string.fastboot_script_subtitle),
+                    onClick = onPickScript,
+                )
+                RowDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Button(
+                        onClick = onRunScript,
+                        enabled = scriptState.canRun,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.weight(1f).height(44.dp),
+                    ) {
+                        Text(
+                            text = if (scriptState.running) {
+                                stringResource(R.string.fastboot_script_running)
+                            } else {
+                                stringResource(R.string.fastboot_script_run)
+                            },
+                            color = MiuixTheme.colorScheme.onPrimary,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    // 刚生成的脚本也在这张卡里执行：不用再回到系统选择器里翻一遍目录
+                    if (scriptState.generatedPath != null) {
+                        Button(
+                            onClick = onRunGenerated,
+                            enabled = scriptState.canRun,
+                            modifier = Modifier.weight(1f).height(44.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.fastboot_script_run_generated),
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ———— 生成刷机脚本：目录 → 分区匹配 → flash_auto.sh ————
+        SmallTitle(text = stringResource(R.string.fastboot_gen_section))
+        AppCard(modifier = Modifier.nextCard()) {
+            Column(Modifier.fillMaxWidth()) {
+                SettingRow(
+                    title = scriptState.directoryName ?: stringResource(R.string.fastboot_gen_dir_none),
+                    summary = when {
+                        scriptState.images.isNotEmpty() -> stringResource(
+                            R.string.fastboot_gen_dir_count,
+                            scriptState.writableCount,
+                        )
+                        scriptState.directoryName != null -> stringResource(R.string.fastboot_gen_dir_empty)
+                        else -> stringResource(R.string.fastboot_gen_subtitle)
+                    },
+                    onClick = onPickImageDirectory,
+                )
+                RowDivider()
+                SwitchPreference(
+                    checked = scriptState.options.skipMiImages,
+                    onCheckedChange = { onToggleSkipMi() },
+                    title = stringResource(R.string.fastboot_gen_skip_mi),
+                    summary = stringResource(R.string.fastboot_gen_skip_mi_summary),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    enabled = !scriptState.generating && !scriptState.running,
+                )
+                RowDivider()
+                SwitchPreference(
+                    checked = scriptState.options.eraseData,
+                    onCheckedChange = { onToggleEraseData() },
+                    title = stringResource(R.string.fastboot_gen_erase_data),
+                    summary = stringResource(R.string.fastboot_gen_erase_data_summary),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    enabled = !scriptState.generating && !scriptState.running,
+                )
+                RowDivider()
+                MiuixDropdown(
+                    title = stringResource(R.string.fastboot_gen_slot),
+                    summary = slotSummary,
+                    items = slotItems,
+                    selectedIndex = slotIndex,
+                    enabled = !scriptState.generating && !scriptState.running,
+                    onSelect = { text ->
+                        onSlotChange(
+                            when (text) {
+                                slotA -> "a"
+                                slotB -> "b"
+                                else -> null
+                            },
+                        )
+                    },
+                )
+                RowDivider()
+                SwitchPreference(
+                    checked = scriptState.options.reboot,
+                    onCheckedChange = { onToggleReboot() },
+                    title = stringResource(R.string.fastboot_gen_reboot),
+                    summary = stringResource(R.string.fastboot_gen_reboot_summary),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    enabled = !scriptState.generating && !scriptState.running,
+                )
+                RowDivider()
+                // 目标：本机 dd，还是通过 fastboot 刷另一台机（C-to-C 的典型场景）
+                MiuixDropdown(
+                    title = stringResource(R.string.fastboot_script_target),
+                    summary = targetItems[targetIndex],
+                    items = targetItems,
+                    selectedIndex = targetIndex,
+                    enabled = !scriptState.generating && !scriptState.running,
+                    onSelect = { text ->
+                        onTargetChange(
+                            if (text == targetFastboot) ScriptTarget.FASTBOOT else ScriptTarget.LOCAL,
+                        )
+                    },
+                )
+                // 生成后把完整保存路径显示出来（Scoped Storage 下用户很难自己找到）
+                if (scriptState.generatedPath != null) {
+                    RowDivider()
+                    InfoRow(
+                        stringResource(R.string.backup_path_label),
+                        scriptState.generatedPath,
+                    )
+                }
+            }
+        }
+
+        Button(
+            onClick = onGenerateScript,
+            enabled = !scriptState.generating && !scriptState.running,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+            modifier = Modifier.nextCard().fillMaxWidth().height(48.dp),
+        ) {
+            Text(
+                text = if (scriptState.generating) {
+                    stringResource(R.string.fastboot_gen_generating)
+                } else {
+                    stringResource(R.string.fastboot_gen_action)
+                },
+                color = MiuixTheme.colorScheme.onPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        // ———— 脚本日志：生成与执行的输出（可清空） ————
+        SmallTitle(text = stringResource(R.string.fastboot_script_log_title))
+        AppCard(modifier = Modifier.nextCard()) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // 标题已经在卡外的 SmallTitle 上，这一行只放「空态提示 + 清空」
+                    Text(
+                        text = if (scriptState.log.isBlank()) {
+                            stringResource(R.string.fastboot_script_log_empty)
+                        } else {
+                            ""
+                        },
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.fastboot_script_log_clear),
+                        onClick = onClearScriptLog,
+                        enabled = scriptState.log.isNotBlank() && !scriptState.running,
+                    )
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 240.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                ) {
+                    Text(
+                        text = scriptState.log,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                 }
             }

@@ -5,7 +5,7 @@
     <!-- Navigation -->
     <string name="tab_home">Home</string>
     <string name="tab_features">Features</string>
-    <string name="tab_partition">Partitions</string>
+    <string name="tab_partition">Partition flash / backup</string>
     <string name="tab_kernel">AK3 kernel</string>
     <string name="tab_settings">Settings</string>
     <string name="tab_terminal">Terminal</string>
@@ -140,7 +140,7 @@
     <!-- Header subtitles -->
     <string name="subtitle_home">Status and device information</string>
     <string name="subtitle_features">Flashing and tools</string>
-    <string name="subtitle_partition">Pick a target partition and an image</string>
+    <string name="subtitle_partition">Pick a target partition to flash, or back it up to a zip</string>
     <string name="subtitle_kernel">Flash an AnyKernel3 kernel package</string>
     <string name="subtitle_settings">Appearance and behaviour</string>
 
@@ -188,7 +188,7 @@
     <string name="fastboot_not_xiaomi_title">Unsupported device</string>
     <string name="fastboot_not_xiaomi_desc">USB flashing is only available on Xiaomi / Redmi / POCO devices.</string>
     <string name="fastboot_title">USB Flashing</string>
-    <string name="fastboot_subtitle">Flash another device over a C-to-C cable. Put the target device into bootloader mode first.</string>
+    <string name="fastboot_subtitle">Flash another device over a C-to-C cable (target in bootloader mode), or run and generate a flash script.</string>
     <string name="fastboot_device_section">Target device</string>
     <string name="fastboot_no_device">No target device</string>
     <string name="fastboot_no_device_hint">Connect via C-to-C cable, target in bootloader (fastboot) mode</string>
@@ -204,6 +204,42 @@
     <string name="fastboot_controls_section">Target control</string>
     <string name="root_check_failed_title">Root check failed</string>
 
+    <!-- USB flashing → flash script (v2.4): run a .sh, or generate flash_auto.sh from a folder of .img -->
+    <string name="fastboot_script_section">Flash script</string>
+    <string name="fastboot_script_subtitle">Pick a .sh script and run it through the root shell; output is echoed line by line.</string>
+    <string name="fastboot_script_none">No script selected</string>
+    <string name="fastboot_script_pick">Tap to pick a .sh script</string>
+    <string name="fastboot_script_run">Run script</string>
+    <string name="fastboot_script_running">Running…</string>
+    <string name="fastboot_script_run_generated">Run the generated script</string>
+    <string name="fastboot_script_target">Target</string>
+    <string name="fastboot_script_target_local">This device (root dd)</string>
+    <string name="fastboot_script_target_fastboot">Another device (fastboot)</string>
+    <string name="fastboot_gen_section">Generate flash script</string>
+    <string name="fastboot_gen_subtitle">Scan a folder for *.img, match them against the target partition table and write flash_auto.sh.</string>
+    <string name="fastboot_gen_dir_none">No folder selected</string>
+    <string name="fastboot_gen_pick_dir">Tap to pick a folder with *.img</string>
+    <string name="fastboot_gen_dir_count">%1$d image(s) can be written</string>
+    <string name="fastboot_gen_dir_empty">No .img in this folder yet</string>
+    <string name="fastboot_gen_skip_mi">Skip mi_ images</string>
+    <string name="fastboot_gen_skip_mi_summary">Ignore mi_*.img (Xiaomi private blobs: modem, calibration …)</string>
+    <string name="fastboot_gen_erase_data">Erase data</string>
+    <string name="fastboot_gen_erase_data_summary">Format userdata after flashing (mkfs.ext4, or fastboot -w)</string>
+    <string name="fastboot_gen_slot">Switch slot</string>
+    <string name="fastboot_gen_slot_summary">Write the _a / _b partitions and mark the chosen slot active</string>
+    <string name="fastboot_gen_slot_none">No</string>
+    <string name="fastboot_gen_slot_a">Slot a</string>
+    <string name="fastboot_gen_slot_b">Slot b</string>
+    <string name="fastboot_gen_reboot">Reboot</string>
+    <string name="fastboot_gen_reboot_summary">Reboot the target after flashing</string>
+    <string name="fastboot_gen_action">Generate flash script</string>
+    <string name="fastboot_gen_generating">Generating…</string>
+    <string name="fastboot_gen_done">Saved to %1$s</string>
+    <string name="fastboot_gen_empty">No matching .img: file names must be &lt;partition&gt;.img</string>
+    <string name="fastboot_script_log_title">Script log</string>
+    <string name="fastboot_script_log_empty">No output yet</string>
+    <string name="fastboot_script_log_clear">Clear</string>
+
     <!-- Partition tab -->
     <string name="partition_field_label">Target partition</string>
     <string name="partition_picker_title">Select partition</string>
@@ -212,7 +248,7 @@
     <string name="partition_picker_empty">Could not read the partition list. Tap Reload to try again.</string>
     <string name="partition_picker_reload">Reload</string>
     <string name="partition_unknown_warning">This partition is not in the detected list. Double-check the name before flashing.</string>
-    <string name="partition_page_title">Partitions</string>
+    <string name="partition_page_title">Partition flash / backup</string>
     <string name="partition_section_flash">Flash</string>
     <string name="partition_section_backup">Backup</string>
 
@@ -272,7 +308,7 @@
     <string name="ak3_page_title">AnyKernel3 kernel</string>
     <string name="ak3_section_package">Kernel package</string>
     <string name="ak3_pick_title">Choose an AnyKernel3 .zip</string>
-    <string name="ak3_reject_not_zip">Pick the AnyKernel3 .zip package — to flash a raw image, use Partitions.</string>
+    <string name="ak3_reject_not_zip">Pick the AnyKernel3 .zip package — to flash a raw image, use Partition flash / backup.</string>
     <string name="ak3_action_flash">Flash kernel</string>
     <string name="ak3_section_checks">Checks before flashing</string>
     <string name="ak3_check_script">anykernel.sh must exist inside the package</string>

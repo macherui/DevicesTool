@@ -160,7 +160,7 @@ class AppBackgroundScreenshotTest {
         setMainContent(settingsStore(background = true))
         waitForBackgroundImage()
         openTab("Features")
-        composeRule.onAllNodesWithText("Partitions").onFirst().performClick()
+        composeRule.onAllNodesWithText("Partition flash / backup").onFirst().performClick()
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(1_600)
         waitForBackgroundImage()

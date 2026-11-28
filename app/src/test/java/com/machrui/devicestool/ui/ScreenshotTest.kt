@@ -133,7 +133,7 @@ class ScreenshotTest {
     }
 
     /**
-     * 从「功能」页的入口行进入功能页（分区刷写 / 内核·Dtbo / USB 刷写 / 终端 / ROM 查询）。
+     * 从「功能」页的入口行进入功能页（分区刷写/备份 / AK3 内核 / USB 刷写 / 终端 / ROM 查询）。
      *
      * 入口已经不在主页：先点底栏第二项「功能」，再点那一行。
      */
@@ -197,7 +197,7 @@ class ScreenshotTest {
     @Test
     fun partitionTab() {
         setMainContent()
-        openFeatureFromFeaturesTab("Partitions")
+        openFeatureFromFeaturesTab("Partition flash / backup")
         capture("03-partition")
     }
 
@@ -311,7 +311,7 @@ class ScreenshotTest {
     }
 
     /**
-     * 一镜到底：**从「功能」页**「分区刷写」那一行点下去后，页面从那一行连续长成整页。
+     * 一镜到底：**从「功能」页**「分区刷写/备份」那一行点下去后，页面从那一行连续长成整页。
      *
      * 这里只在动画中途截一张（不推进到 1200ms），用来核对起点确实是那一行的矩形
      * ——入口搬到功能页之后，这条链路必须和原来在主页时一模一样。
@@ -323,7 +323,7 @@ class ScreenshotTest {
         // 关掉自动推进：否则 captureToImage 内部会 waitForIdle，把动画直接跑完，
         // 只能拍到终点。手动推进时钟才能看到「从那一行长成整页」的中间帧。
         composeRule.mainClock.autoAdvance = false
-        composeRule.onAllNodesWithText("Partitions").onFirst().performClick()
+        composeRule.onAllNodesWithText("Partition flash / backup").onFirst().performClick()
         composeRule.mainClock.advanceTimeByFrame()
         // 240ms：页面已经长到接近整屏但还没落定，边界、缩放和模糊都还看得出来，
         // 比 120ms 那种「刚起步、还很糊」的帧更能说明「从那一行长成整页」。

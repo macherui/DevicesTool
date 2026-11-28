@@ -1,17 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  启动图标底色：浅灰白，和「关于」页的浅色底同一个调子（#F3F6FC）。
-
-  之前是深蓝 #18233A + 白色米兔；底色翻过来之后兔子改成同款深蓝实心
-  （见 ic_launcher_foreground.xml），红围巾保持 MIUI 红，闪电仍是真镂空，
-  镂空里透出的就是这层浅底——深色兔子 + 浅色闪电，浅底上对比度足够。
+  启动图标底色：与母图同调的线性渐变（左上 #FFB100 → 右下 #FF4D00）。
+  由 scripts/gen_launcher_icons.py 生成，改配色请改脚本里的 GRADIENT_START / GRADIENT_END。
+  自适应图标只显示画布中央 72/108 的遮罩区域，渐变铺满 108×108 整块画布即可。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFF3F6FC"
-        android:pathData="M0,0h108v108h-108z" />
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item
+                    android:offset="0.0"
+                    android:color="#FFB100" />
+                <item
+                    android:offset="1.0"
+                    android:color="#FF4D00" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

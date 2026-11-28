@@ -361,6 +361,8 @@ fun MainScreen(
     // 备份状态（进度 / 结果 / 失败）与 AK3 失败分类
     val backupState by viewModel.backupState.collectAsState()
     val ak3Failure by viewModel.ak3Failure.collectAsState()
+    // 刷机脚本（USB 线刷页）：脚本内容 / 选项 / 扫描结果 / 日志都在 ViewModel 里
+    val scriptState by viewModel.scriptState.collectAsState()
 
     // 预测性返回的手势进度上限：设置里的百分比（10..100）→ 0.1f..1f（与 HyperChanger 同一映射）
     val predictiveBackMaxProgress =
@@ -535,6 +537,12 @@ fun MainScreen(
     val folderFallbackText = stringResource(R.string.snack_backup_folder_unsupported)
     val reloadFailedText = stringResource(R.string.partition_picker_empty)
 
+    // 生成刷机脚本后：把保存路径弹一次（页面里也有「保存路径」一行，「执行刚生成的脚本」按钮在卡片里）
+    LaunchedEffect(scriptState.generatedPath) {
+        val path = scriptState.generatedPath ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(context.getString(R.string.fastboot_gen_done, path))
+    }
+
     // 刷写结束（成功 / 失败）都通过 Snackbar 提示，不再额外弹窗打断
     LaunchedEffect(flashState.step, flashState.error) {
         when {
@@ -596,6 +604,21 @@ fun MainScreen(
             ak3Uri = uri
             ak3Rejected = false
         }
+    }
+
+    // —— 刷机脚本（v2.4）：选 .sh / 选镜像目录 ——
+    // .sh 用 OpenDocument 全类型：部分文件管理器把脚本报成 application/octet-stream，
+    // 限定 text/x-sh 会让用户在系统选择器里根本看不到文件。
+    val scriptPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) viewModel.importScript(uri)
+    }
+    // 镜像目录用 OpenDocumentTree（SAF 目录授权）：扫描走 DocumentFile，不要求任何存储权限
+    val scriptDirPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) viewModel.pickScriptDirectory(uri)
     }
 
     // 异步解析所选镜像的文件名与大小
@@ -1080,6 +1103,29 @@ fun MainScreen(
                                     imageName = fastbootInfo?.name,
                                     // 底栏现在常驻且画在覆盖层之上：页面自己要让出底栏那块高度
                                     bottomPadding = bottomPadding,
+                                    // —— 刷机脚本（v2.4）——
+                                    scriptState = scriptState,
+                                    onPickScript = { scriptPicker.launch(arrayOf("*/*")) },
+                                    onRunScript = { viewModel.runScript() },
+                                    onRunGenerated = { viewModel.runScript() },
+                                    onClearScriptLog = { viewModel.clearScriptLog() },
+                                    onPickImageDirectory = { scriptDirPicker.launch(null) },
+                                    onToggleSkipMi = {
+                                        viewModel.updateScriptOptions { it.copy(skipMiImages = !it.skipMiImages) }
+                                    },
+                                    onToggleEraseData = {
+                                        viewModel.updateScriptOptions { it.copy(eraseData = !it.eraseData) }
+                                    },
+                                    onSlotChange = { slot ->
+                                        viewModel.updateScriptOptions { it.copy(slot = slot) }
+                                    },
+                                    onToggleReboot = {
+                                        viewModel.updateScriptOptions { it.copy(reboot = !it.reboot) }
+                                    },
+                                    onTargetChange = { target ->
+                                        viewModel.updateScriptOptions { it.copy(target = target) }
+                                    },
+                                    onGenerateScript = { viewModel.generateScript() },
                                 )
                             }
 

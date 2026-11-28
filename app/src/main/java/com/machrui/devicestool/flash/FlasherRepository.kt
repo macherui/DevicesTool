@@ -14,7 +14,10 @@ import java.util.concurrent.TimeUnit
  * 分区刷写优先使用随包分发的原生 Rust 引擎（rustflash，经 su 以 root 身份运行），
  * 若 assets 中未打包引擎，则自动回退到 `su dd` 方案。
  */
-class FlasherRepository(private val context: Context) {
+class FlasherRepository(
+    /** 应用上下文：刷机脚本的 SAF 读写与 root shell 执行要用（[com.machrui.devicestool.flash.FlashScriptRunner]）。 */
+    internal val context: Context,
+) {
 
     /** AK3（AnyKernel3）压缩包刷入器：解压 / 校验 / 以 root 执行 anykernel.sh。 */
     private val ak3Flasher = Ak3Flasher(context)

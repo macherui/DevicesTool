@@ -262,7 +262,7 @@ object PartitionBackupArchive {
             zip.write(buildManifestJson(meta, entries).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(README_NAME))
-            zip.write(buildReadme(sources).toByteArray(Charsets.UTF_8))
+            zip.write(buildReadme(meta, entries).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             zip.finish()
             zip.flush()
@@ -293,6 +293,8 @@ object PartitionBackupArchive {
         sb.append("  },\n")
         sb.append("  \"backupTime\": ").append(jsonString(meta.backupTimeIso)).append(",\n")
         sb.append("  \"format\": \"zip/raw-partition-images\",\n")
+        // 中文说明字段（key 保持英文，值中文化）：manifest.json 是给人和脚本一起看的
+        sb.append("  \"note\": \"原始分区镜像备份：每个 .img 应写回同名分区，步骤与校验方法见 README.txt\",\n")
         sb.append("  \"totalBytes\": ").append(entries.sumOf { it.bytes }).append(",\n")
         sb.append("  \"partitions\": [\n")
         entries.forEachIndexed { index, entry ->
@@ -311,27 +313,51 @@ object PartitionBackupArchive {
         return sb.toString()
     }
 
-    /** README.txt：一句话说明这是什么、怎么刷回去、怎么校验 md5。 */
-    fun buildReadme(sources: List<Source>): String = buildString {
-        appendLine("Devices Tool - raw partition backup")
+    /**
+     * README.txt：**全中文**说明——这是什么、怎么写回去、每个分区的块设备路径与 MD5、
+     * 怎么校验、备份时间与设备信息，以及「写错分区可能开不了机」的警告。
+     *
+     * @param meta 备份时间与设备信息（与 manifest.json 同源）
+     * @param entries 每个分区的文件名 / 字节数 / MD5 / 来源块设备路径
+     */
+    fun buildReadme(meta: ManifestMeta, entries: List<EntryMeta>): String = buildString {
+        appendLine("Devices Tool · 分区备份（原始分区镜像）")
+        appendLine("============================================================")
         appendLine()
-        appendLine("This archive contains 1:1 raw images of Android block devices. Nothing was")
-        appendLine("converted, patched or re-packed: each .img is a byte-for-byte dump.")
+        appendLine("这是从本机分区逐字节读取出来的**原始镜像**：没有转换、没有修改、没有重新打包，")
+        appendLine("每个 .img 都与设备上那块分区的内容完全一致。需要时可以按下面的方式写回对应分区。")
         appendLine()
-        appendLine("Contents:")
-        sources.forEach { source ->
-            appendLine("  " + imgName(source.partition) + "  <-  raw dump of " + source.devicePath)
+        appendLine("写回方式：")
+        appendLine("  1) 本应用：「分区刷写/备份」页 →「刷写」→ 选择目标分区与 .img →「开始刷写」")
+        appendLine("  2) fastboot：fastboot flash <分区> <分区>.img（目标机需进入 bootloader 模式）")
+        appendLine("  3) root shell：dd if=<分区>.img of=/dev/block/by-name/<分区> bs=1M")
+        appendLine()
+        appendLine("备份时间：" + meta.backupTimeIso)
+        appendLine("设备信息：" + meta.deviceModel + "（代号 " + meta.deviceCodename + "）")
+        appendLine("            Android " + meta.androidVersion + "（SDK " + meta.sdkInt + "）")
+        appendLine("            构建指纹 " + meta.buildFingerprint)
+        appendLine("应用版本：" + meta.appVersion)
+        appendLine()
+        appendLine("分区清单（文件名 → 块设备路径 / 字节数 / MD5）：")
+        entries.forEach { entry ->
+            appendLine("  " + entry.file)
+            appendLine("      块设备：" + entry.devicePath)
+            appendLine("      大小：" + entry.bytes + " 字节（" + formatBytes(entry.bytes) + "）")
+            appendLine("      MD5：" + entry.md5)
         }
-        appendLine("  manifest.json  - device info, byte counts and MD5 of every image")
+        appendLine("  manifest.json")
+        appendLine("      机器可读的同一份信息（设备信息、每个镜像的字节数与 MD5）")
+        appendLine("  README.txt")
+        appendLine("      本说明文件")
         appendLine()
-        appendLine("Write an image back:")
-        appendLine("  Devices Tool -> Partitions -> Flash -> pick the .img -> Start flashing")
-        appendLine("  (fastboot: fastboot flash <partition> <partition>.img)")
+        appendLine("校验 MD5（与上面列出的值对比，不一致说明镜像损坏或备份不完整）：")
+        appendLine("  Linux / macOS：md5sum <分区>.img")
+        appendLine("  Windows：      certutil -hashfile <分区>.img MD5")
+        appendLine("  Android / Termux：md5sum /sdcard/DevicesTool/Backups/<分区>.img")
         appendLine()
-        appendLine("Verify MD5 (compare with manifest.json):")
-        appendLine("  Linux/macOS:  md5sum <partition>.img")
-        appendLine("  Windows:      certutil -hashfile <partition>.img MD5")
-        appendLine("  Android:      md5sum /sdcard/DevicesTool/Backups/<partition>.img")
+        appendLine("警告：")
+        appendLine("  - 写回错误的分区、或把别机型的镜像写进本机，都可能导致设备无法开机；")
+        appendLine("  - 刷写前请确认分区名与镜像一一对应，并保证电量充足、重要数据已另行备份。")
     }
 
     /**

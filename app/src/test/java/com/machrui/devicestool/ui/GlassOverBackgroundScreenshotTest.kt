@@ -264,7 +264,7 @@ class GlassOverBackgroundScreenshotTest {
         capture("62-settings-glass-bar")
 
         composeRule.onAllNodesWithText("Features").onFirst().performClick()
-        composeRule.onAllNodesWithText("Partitions").onFirst().performClick()
+        composeRule.onAllNodesWithText("Partition flash / backup").onFirst().performClick()
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(1_600)
         capture("63-feature-glass-bar")
