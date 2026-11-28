@@ -28,7 +28,8 @@ class StringPlaceholderAuditTest(private val name: String) {
 
         /** 从 [projectRoot] 开始向上找模块根（含 src/main/res/values/strings.xml 的目录）。 */
         private fun moduleRoot(): File {
-            var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+            // System.getProperty 的静态类型是 String?（Java 互操作），这里显式要求非空
+            var dir: File? = File(requireNotNull(System.getProperty("user.dir"))).absoluteFile
             while (dir != null) {
                 if (File(dir, "src/main/res/values/strings.xml").isFile) return dir
                 dir = dir.parentFile

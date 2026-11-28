@@ -315,13 +315,14 @@ class RomQueryViewModel(context: Context) : ViewModel() {
                 (result.state is RomQueryState.Success || result.state is RomQueryState.Empty) &&
                 result.authResult != 1
             if (needsRefresh) {
-                val refreshed = withContext(Dispatchers.IO) { loginClient.refresh(loginSnapshot!!) }
+                // needsRefresh 已经蕴含 loginSnapshot != null（K2 智能转换），不再写 !!
+                val refreshed = withContext(Dispatchers.IO) { loginClient.refresh(loginSnapshot) }
                 if (refreshed != null) {
                     sessionStore.save(refreshed)
                     _loginState.value = RomLoginState.LoggedIn(refreshed)
                     result = withContext(Dispatchers.IO) { RomApi.query(snapshot, _devices.value, refreshed) }
                 } else {
-                    val expired = loginSnapshot!!.copy(authResult = "3")
+                    val expired = loginSnapshot.copy(authResult = "3")
                     sessionStore.save(expired)
                     _loginState.value = RomLoginState.Expired(expired)
                     _state.value = result.state

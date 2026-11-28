@@ -215,6 +215,18 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 > 对应实现（`com.mahcrui.devicestool.romquery` / `updater`）基于公开协议用 `HttpURLConnection` +
 > `org.json` 重写；其许可以上游仓库为准（本次整理环境无外网，未能离线核对它的 LICENSE 文件）。
 
+## 第三方代码来源（精确清单）
+
+本仓库中**确实包含衍生代码**的只有下面三处，其余致谢项均为纯思路参考、不含其源码：
+
+| 目录 | 来源 | 说明 |
+|---|---|---|
+| `app/src/main/.../ui/component/miuix/effect/` | HyperNavBar → HyperMusicCover → 本项目 | OS2/OS3 背景碎形着色器（AGSL），文件头保留 `SPDX-License-Identifier: Apache-2.0` |
+| `app/src/main/.../ui/welcome/` + `res/raw/glow.glsl` | HyperMusicCover | 欢迎页流动光效与凝聚动画，按 Apache-2.0 兼容方式移植 |
+| `app/src/main/.../ui/util/SeamlessNavigation.kt`、`MomentumPredictiveBack.kt` | HyperChanger | 一镜到底转场与动量预测性返回，逐段移植后按本项目结构改写 |
+
+如果你认为上述某一处与上游许可证不符，请开 issue 指出，我们会**立即调整或移除**。
+
 ## 许可证
 
 本项目（含 `rust-flash/` Rust 引擎）以 **GNU General Public License v3.0** 发布，全文见 [LICENSE](LICENSE)。
@@ -229,3 +241,4 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 - [docs/toolchain.md](docs/toolchain.md) —— 工具链目录、构建流程、刷写实现原理、二次确认交互、常见问题
 - [docs/miuix-0.9.5-migration.md](docs/miuix-0.9.5-migration.md) —— MIUIX 0.9.5 升级的破坏性变更与迁移记录
 - [CONTRIBUTING.md](CONTRIBUTING.md) —— 提 issue / 代码风格 / PR 前必须跑的命令
+- [SECURITY.md](SECURITY.md) —— 安全问题的上报方式、已知设计取舍（root、凭据存储、AnyKernel3 脚本执行）

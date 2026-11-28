@@ -151,7 +151,14 @@ object ApkUpdater {
         }
     }
 
-    /** 交给系统安装器；必要时先申请「安装未知应用」开关。 */
+    /**
+     * 交给系统安装器；必要时先申请「安装未知应用」开关。
+     *
+     * 兜底保留 [Intent.ACTION_INSTALL_PACKAGE]（已废弃）：个别 ROM 的 APK 处理者只认这个
+     * action，删掉会让那些机器上「下载完点安装」直接没反应。常规路径仍是 ACTION_VIEW，
+     * 所以行为不变，只按编译器要求标注抑制（不是新增用法）。
+     */
+    @Suppress("DEPRECATION")
     private fun install(context: Context, file: File): InstallOutcome {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()

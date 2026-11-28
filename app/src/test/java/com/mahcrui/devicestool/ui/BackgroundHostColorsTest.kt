@@ -3,7 +3,7 @@ package com.mahcrui.devicestool.ui
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.mahcrui.devicestool.data.LocalSettingsStore
 import com.mahcrui.devicestool.data.SettingsStore
@@ -82,7 +82,7 @@ class BackgroundHostColorsTest {
         )
         assertEquals("内容子树拿到的配色必须是同一份（背景 alpha 不能被改成 0）", outerScheme, innerScheme)
         assertEquals("surface 不能被压暗", 1f, innerScheme!!.surface.alpha, 0f)
-        assertEquals("background 不能变透明", 1f, innerScheme!!.background.alpha, 0f)
+        assertEquals("background 不能变透明", 1f, innerScheme.background.alpha, 0f)
     }
 
     /** 开 Monet + 自定义背景：子树里的配色 / Monet 判定与外层一致（动态取色不再失效）。 */

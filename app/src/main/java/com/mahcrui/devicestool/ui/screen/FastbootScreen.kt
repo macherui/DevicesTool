@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +81,9 @@ fun FastbootScreen(
     var deviceInfo by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var log by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
-    var partition by remember { mutableStateOf("") }
+    // 分区名输入框迁到 MIUIX 的状态版 TextField（String 版已废弃）：文本与插入点都在 state 里
+    val partitionState = rememberTextFieldState()
+    val partition = partitionState.text.toString()
 
     // 轮询目标设备（插入 C2C 线、目标机进 bootloader 后出现）
     LaunchedEffect(Unit) {
@@ -236,9 +240,8 @@ fun FastbootScreen(
             ) {
                 // 输入框的 label 已经是「目标分区」，不再额外叠一行同名文字
                 TextField(
-                    value = partition,
-                    onValueChange = { partition = it },
-                    singleLine = true,
+                    state = partitionState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     enabled = !running,
                     label = stringResource(R.string.fastboot_target_partition),
                     useLabelAsPlaceholder = true,

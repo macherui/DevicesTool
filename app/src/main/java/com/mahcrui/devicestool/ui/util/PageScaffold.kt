@@ -193,8 +193,9 @@ private fun PageScaffoldOs3(
         // 这里用安全取值而不是 backdrop!! —— 空指针会让整页闪退。
         Box(
             modifier = if (blurActive) {
-                // blurActive 已经蕴含 backdrop != null，这里仍用安全调用（不写 !!）
-                backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier
+                // blurActive 已经蕴含 backdrop != null（K2 会做智能转换），直接取用：
+                // 既不必 ?. 也不必 !!（旧的安全调用已被编译器判成「多余」）。
+                Modifier.layerBackdrop(backdrop)
             } else {
                 Modifier
             },

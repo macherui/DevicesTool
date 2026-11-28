@@ -354,6 +354,15 @@ internal object RomLoginTags {
  * @param maxLength 长度上限；超出部分直接截掉，不做任何字符过滤
  * @param testTag 测试标签（截图 / 输入回归用例按标签定位，不依赖文案）
  */
+// 为什么这里保留 String / TextFieldValue 版输入框、只抑制告警（而不是迁到 TextFieldState）：
+//  1. 密码框的掩码目前只能靠 VisualTransformation / PasswordVisualTransformation 提供。Compose 推荐的
+//     BasicSecureTextField 不发布 EditableText 的掩码文本，而 RomLoginInputCursorTest 的 5 条用例正是用
+//     「掩码个数 + TextSelectionRange」钉住「每输入一个字符都追加在末尾」的（断言不许改）。
+//  2. 本组件的 reportedText / fieldValue 回灌闸门是为线上那个「输入一个字符光标前移」的 bug 修的。
+//     TextFieldState 能天然省掉这层状态机，但组合态（中文 IME）与自动填充回灌在 Robolectric 下无法
+//     证明等价——宁可保留已被用例验证的实现，也不引入未验证的输入行为。
+//  3. 账号框与密码框必须一起换（同一个弹窗里不能两套实现），所以整组保留。
+@Suppress("DEPRECATION")
 @Composable
 private fun RomTextField(
     label: String,

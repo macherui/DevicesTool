@@ -127,7 +127,6 @@ object RomDeviceInfo {
         val decoded = decode(device, info.incremental)
         val fallbackName = device?.name
             ?: info.marketName.ifBlank { info.model }
-            ?: ""
         return Fill(
             codeName = codeName,
             deviceName = fallbackName.ifBlank { current.deviceName },

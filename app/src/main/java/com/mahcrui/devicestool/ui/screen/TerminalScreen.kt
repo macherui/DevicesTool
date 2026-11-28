@@ -27,6 +27,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -39,7 +43,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -329,7 +332,10 @@ fun TerminalScreen(
     val lines = remember(seedLines) {
         mutableStateListOf<TerminalLine>().apply { seedLines?.let(::addAll) }
     }
-    var input by rememberSaveable { mutableStateOf("") }
+    // 输入行改用 TextFieldState（Compose 1.13 起 String 版 BasicTextField 已废弃）：
+    // 文本与插入点都在这一个状态里，状态自带 saver，旋转后内容仍在（等价于原来的 rememberSaveable）。
+    val inputState = rememberTextFieldState()
+    val input = inputState.text.toString()
     var running by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
@@ -353,11 +359,11 @@ fun TerminalScreen(
         if (cmd.isEmpty()) return
         if (cmd == "clear" || cmd == "cls") {
             lines.clear()
-            input = ""
+            inputState.clearText()
             return
         }
         lines.add(TerminalLine("$ " + cmd, TerminalLine.Kind.Command))
-        input = ""
+        inputState.clearText()
         running = true
         // 终端 → 日志页：命令原文先记一行，之后每行输出实时记一行（tag = terminal，Info）。
         // 日志页看到的是 AppLog 脱敏后的内容；终端页仍然显示原文。
@@ -507,7 +513,7 @@ fun TerminalScreen(
             items(QuickCommands, key = { it }) { command ->
                 TextButton(
                     text = command,
-                    onClick = { input = command },
+                    onClick = { inputState.setTextAndPlaceCursorAtEnd(command) },
                     enabled = !running,
                     modifier = Modifier.semantics {
                         contentDescription = context.getString(R.string.terminal_quick_fill, command)
@@ -549,9 +555,8 @@ fun TerminalScreen(
                         )
                     }
                     BasicTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        singleLine = true,
+                        state = inputState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = TextStyle(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp,

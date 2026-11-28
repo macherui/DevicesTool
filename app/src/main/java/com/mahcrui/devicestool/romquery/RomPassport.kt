@@ -818,8 +818,10 @@ internal data class RomAuth2Verdict(
         get() {
             val status = meta?.status?.takeIf { it > 0 }
             if (status == null) return rawSnippet.ifEmpty { serverMessage }
+            // status 非空即蕴含 meta 非空（status 就是 meta.status），这里直接取字段；
+            // contentType 的 ifBlank 已经兜住空串，不再叠一层 ?:。
             val head = "HTTP " + status + " · " +
-                (meta?.contentType?.ifBlank { "unknown content-type" } ?: "unknown content-type")
+                meta.contentType.ifBlank { "unknown content-type" }
             // 长 token（context / identity_session 一类）在弹窗与报告里一律打码
             val tail = RomPassport.redactLongTokens(rawSnippet).ifEmpty { bodyState() }
             return if (tail.isEmpty()) head else head + " · " + tail
@@ -865,6 +867,9 @@ internal data class TwoFactorOptions(
  */
 internal object RomJson {
 
+    // 解析结果的静态类型是 Any?（对象 / 数组 / 标量都可能），这里按调用契约把它当对象用。
+    // Map 的泛型参数在运行时被擦除，Kotlin 检查不了键值类型，只能显式抑制这条告警。
+    @Suppress("UNCHECKED_CAST")
     fun parseObject(text: String): Map<String, Any?>? = parse(text) as? Map<String, Any?>
 
     fun parse(text: String): Any? = runCatching { Parser(text).readTop() }.getOrNull()

@@ -323,9 +323,14 @@ class RomLoginClient internal constructor(
         } else {
             null
         }
-        val retryWon = crossed != null &&
-            (crossed.verdict.kind == RomAuth2Kind.Success || crossed.verdict.kind == RomAuth2Kind.TwoFactor)
-        val used = if (retryWon && crossed != null) crossed else first
+        // 换 sid 的那一跳只在 first 是「服务端拒绝」时才有值；它的结局决定要不要采用它。
+        // 不要写成 `retryWon && crossed != null`：retryWon 本身已蕴含 crossed != null，
+        // 编译器会把后半段判成恒真（旧写法就是那条 w: Condition is always 'true'）。
+        val used = crossed?.takeIf { retry ->
+            retry.verdict.kind == RomAuth2Kind.Success || retry.verdict.kind == RomAuth2Kind.TwoFactor
+        } ?: first
+        // 采用的就是换 sid 那次（不是 first 这个对象）时，说明这次重试赢了
+        val retryWon = used !== first
         val usedGlobal = if (retryWon) !global else global
         val verdict = used.verdict
         // 这一跳（哪怕结局是「要两步验证」）下发的 ssecurity 先收好：两跳之间不能把值丢掉

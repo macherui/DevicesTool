@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.mahcrui.devicestool.ui.component.LocalGlassBackdrop
 import com.mahcrui.devicestool.ui.component.LocalHasCustomBackground
 import com.mahcrui.devicestool.ui.theme.DevicesToolTheme
