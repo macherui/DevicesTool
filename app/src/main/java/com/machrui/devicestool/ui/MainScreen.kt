@@ -2,6 +2,7 @@ package com.machrui.devicestool.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -90,6 +90,8 @@ import com.machrui.devicestool.updater.UpdateMessageDialog
 import com.machrui.devicestool.updater.UpdateNotesDialog
 import com.machrui.devicestool.updater.UpdateProgressDialog
 import com.machrui.devicestool.updater.UpdateUiState
+import com.machrui.devicestool.ui.screen.Ak3KernelScreen
+import com.machrui.devicestool.ui.screen.PartitionScreen
 import com.machrui.devicestool.ui.screen.RomLoginDialog
 import com.machrui.devicestool.ui.screen.RomQueryScreen
 import com.machrui.devicestool.ui.screen.TerminalScreen
@@ -105,8 +107,6 @@ import com.machrui.devicestool.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -114,14 +114,12 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -129,7 +127,6 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import com.machrui.devicestool.ui.theme.isInDarkTheme
-import com.machrui.devicestool.ui.component.MiuixDropdown
 import com.machrui.devicestool.ui.util.AppCard
 import com.machrui.devicestool.ui.util.FeatureWindow
 import com.machrui.devicestool.ui.util.AppDialog
@@ -196,6 +193,14 @@ private data class PendingFlash(
 private data class NavEntry(val icon: ImageVector, val label: Int)
 
 /**
+ * AK3 选择器只列 zip。
+ *
+ * 有的文件管理器把 zip 报成 x-zip-compressed，两个都写上；即便被当成 octet-stream 漏进来，
+ * 选完还会再校验一次文件头（见 FlasherRepository.isAk3Archive），不会误刷 img。
+ */
+private val Ak3MimeTypes = arrayOf("application/zip", "application/x-zip-compressed")
+
+/**
  * 底部导航的三个标签，顺序即页面下标（0 主页 / 1 功能 / 2 设置，见 [MainTabs]）。
  *
  * 玻璃胶囊的宽度只由 `items.size` 决定（3 * 84dp + 16dp = 268dp），
@@ -246,10 +251,10 @@ internal object MainTabs {
  * 主界面：底部导航三个标签（主页 / 功能 / 设置）。
  *
  *  - 主页：root / Bootloader 状态卡 + 设备信息；
- *  - 功能：分区刷写 / 内核·Dtbo / USB 刷写 / 终端 / ROM 查询五个入口（[FeaturesScreen]）；
+ *  - 功能：分区（刷写 / 备份）/ AK3 内核 / USB 刷写 / 终端 / ROM 查询五个入口（[FeaturesScreen]）；
  *  - 设置：外观、界面、日志、开发者选项。
  *
- * 功能页（分区刷写 / 内核·Dtbo / USB 刷写 / 终端 / ROM 查询 / 日志）叠在上面这三页**之上**，
+ * 功能页（分区 / AK3 内核 / USB 刷写 / 终端 / ROM 查询 / 日志）叠在上面这三页**之上**，
  * 走「一镜到底」进出；页面顶部为 MIUI 风格大标题（含副标题，随滚动收起），
  * 刷写成功后右下角提供非打断式重启 FAB。
  */
@@ -271,7 +276,7 @@ fun MainScreen(
     val seamless = rememberSeamlessNavigation()
 
     // —— 功能页覆盖层 ——
-    // 分区 / 内核·Dtbo / USB 刷写 / 终端 / ROM 查询 / 日志不再是 AnimatedContent 的分支，
+    // 分区 / AK3 内核 / USB 刷写 / 终端 / ROM 查询 / 日志不再是 AnimatedContent 的分支，
     // 而是叠在底栏页（主页 / 功能 / 设置）**之上**的一层
     // （与 HyperChanger 1.2.2 MainActivity 的页面栈 + AnimatedVisibility 同一结构）：
     // 两层同时可见，下层页一直保持组合（滚动位置不丢），关闭时上层缩回源行、
@@ -353,6 +358,9 @@ fun MainScreen(
     val bootloaderInfo by viewModel.bootloader.collectAsState()
     val privilegeNotice by viewModel.privilegeNotice.collectAsState()
     val hasRustEngine by viewModel.hasRustEngine.collectAsState()
+    // 备份状态（进度 / 结果 / 失败）与 AK3 失败分类
+    val backupState by viewModel.backupState.collectAsState()
+    val ak3Failure by viewModel.ak3Failure.collectAsState()
 
     // 预测性返回的手势进度上限：设置里的百分比（10..100）→ 0.1f..1f（与 HyperChanger 同一映射）
     val predictiveBackMaxProgress =
@@ -507,11 +515,14 @@ fun MainScreen(
         }
     }
 
-    // AK3 的明确失败原因（缺 busybox / 设备不匹配 / 超时 …）：弹一次 Snackbar 后清空
+    // AK3 的明确失败原因（缺 busybox / 设备不匹配 / 超时 …）：弹一次 Snackbar 后清空。
+    // 原文同时留在 ak3FailureMessage 里：AK3 页要用它显示「分类 + 具体原因」。
     val ak3Notice by viewModel.ak3Notice.collectAsState()
+    var ak3FailureMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ak3Notice) {
         val text = ak3Notice
         if (!text.isNullOrBlank()) {
+            ak3FailureMessage = text
             snackbarHostState.showSnackbar(text)
             viewModel.clearAk3Notice()
         }
@@ -520,6 +531,8 @@ fun MainScreen(
     val flashSuccessText = stringResource(R.string.snack_flash_success)
     val flashErrorText = flashState.error?.let { stringResource(it.messageRes()) }
     val logCopiedText = stringResource(R.string.snack_log_copied)
+    val backupPathCopiedText = stringResource(R.string.snack_backup_path_copied)
+    val folderFallbackText = stringResource(R.string.snack_backup_folder_unsupported)
     val reloadFailedText = stringResource(R.string.partition_picker_empty)
 
     // 刷写结束（成功 / 失败）都通过 Snackbar 提示，不再额外弹窗打断
@@ -544,10 +557,17 @@ fun MainScreen(
     var partitionName by remember { mutableStateOf("") }
     var partitionUri by remember { mutableStateOf<Uri?>(null) }
     var partitionInfo by remember { mutableStateOf<ImageInfo?>(null) }
-    var bootUri by remember { mutableStateOf<Uri?>(null) }
-    var bootInfo by remember { mutableStateOf<ImageInfo?>(null) }
-    var dtboUri by remember { mutableStateOf<Uri?>(null) }
-    var dtboInfo by remember { mutableStateOf<ImageInfo?>(null) }
+
+    // —— AK3 页 ——
+    // 这一页只接受 AnyKernel3 的 .zip：选中后先确认「真的是 zip」，不是就当场拒绝并在页面上
+    // 给出「请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写」。
+    var ak3Uri by remember { mutableStateOf<Uri?>(null) }
+    var ak3Info by remember { mutableStateOf<ImageInfo?>(null) }
+    var ak3Rejected by remember { mutableStateOf(false) }
+
+    // —— 备份段 ——
+    // 与「刷写」段共用同一份 partitions 列表；选中的分区在切换分段时保留
+    var backupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     var pendingTarget by remember { mutableStateOf("") }
 
@@ -563,10 +583,18 @@ fun MainScreen(
         if (uri != null) {
             when (pendingTarget) {
                 "partition" -> partitionUri = uri
-                "boot" -> bootUri = uri
-                "dtbo" -> dtboUri = uri
                 "fastboot" -> fastbootUri = uri
             }
+        }
+    }
+
+    // AK3 专用选择器：MIME 只列 zip，用户在系统选择器里根本看不到 img
+    val ak3Picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            ak3Uri = uri
+            ak3Rejected = false
         }
     }
 
@@ -574,19 +602,61 @@ fun MainScreen(
     LaunchedEffect(partitionUri) {
         partitionInfo = partitionUri?.let { viewModel.queryImageInfo(it) }
     }
-    LaunchedEffect(bootUri) {
-        bootInfo = bootUri?.let { viewModel.queryImageInfo(it) }
-    }
-    LaunchedEffect(dtboUri) {
-        dtboInfo = dtboUri?.let { viewModel.queryImageInfo(it) }
-    }
     LaunchedEffect(fastbootUri) {
         fastbootInfo = fastbootUri?.let { viewModel.queryImageInfo(it) }
+    }
+    // AK3：解析名字 / 大小，并确认真的是 zip（扩展名或文件头）
+    LaunchedEffect(ak3Uri) {
+        val uri = ak3Uri
+        if (uri == null) {
+            ak3Info = null
+            ak3Rejected = false
+        } else {
+            ak3Info = viewModel.queryImageInfo(uri)
+            ak3Rejected = !viewModel.isAk3Archive(uri)
+        }
     }
 
     fun pickFor(target: String) {
         pendingTarget = target
         imagePicker.launch(arrayOf("*/*"))
+    }
+
+    /**
+     * 「打开所在目录」：尽量直接把文件管理器定位到 zip 所在目录。
+     *
+     * 不用 file:// URI（API 24+ 会 FileUriExposedException），改用系统外部存储文档 URI；
+     * 打不开（没有对应文件管理器 / 目录不在主存储）就退回「复制路径」，并把提示交给 Snackbar。
+     */
+    fun openBackupFolder(path: String?) {
+        val folder = path?.substringBeforeLast('/').orEmpty()
+        if (folder.isEmpty()) return
+        val relative = folder
+            .removePrefix("/sdcard/")
+            .removePrefix("/storage/emulated/0/")
+            .takeIf { it != folder }
+        val opened = if (relative != null) {
+            val documentId = "primary:" + relative
+            val uri = Uri.parse(
+                "content://com.android.externalstorage.documents/document/" +
+                    Uri.encode(documentId),
+            )
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "vnd.android.document/directory")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                )
+            }.isSuccess
+        } else {
+            false
+        }
+        if (!opened) {
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("backup-path", path))
+            scope.launch { snackbarHostState.showSnackbar(folderFallbackText) }
+        }
     }
 
     /**
@@ -608,8 +678,6 @@ fun MainScreen(
         pendingConfirm = PendingFlash(partition = partition, uri = uri, imageInfo = info)
     }
 
-    val scrollBehavior = MiuixScrollBehavior()
-    val scrollBehaviorKernel = MiuixScrollBehavior()
 
     // 内容层采样源：OS4 玻璃底栏 / OS3 悬浮液态玻璃底栏都从这里采样。
     // 内部检查 RuntimeShader 能力（API < 33 返回 null，界面自动退回不透明表面）。
@@ -863,7 +931,7 @@ fun MainScreen(
             // 都会在交接那一帧变化），而底栏现在只有一个常驻实例、画在覆盖层之上（见 bottomBar 槽），
             // 交接本身不存在了，也就不需要副本。
 
-            // ———— 上层：功能页覆盖层（分区 / 内核·Dtbo / USB 刷写 / 终端） ————
+            // ———— 上层：功能页覆盖层（分区 / AK3 内核 / USB 刷写 / 终端） ————
             // 与参考一致：进出场都用 AnimatedVisibility 叠在上层；有无缝记录时进入 / 退出都不再叠
             // 第二段动画——那一页正由 SeamlessPageFrame 从行矩形长成整屏、或缩回源行。
             AnimatedVisibility(
@@ -904,32 +972,63 @@ fun MainScreen(
                                 backEnabled = !overlayClosing,
                                 predictiveBackMaxProgress = predictiveBackMaxProgress,
                             ) {
-                                PartitionTab(
+                                // 「分区」页：刷写 / 备份两个分段共用这一份 partitions 与已选分区
+                                PartitionScreen(
                                     onBack = { closeFeature(1) },
-                                    flashState = flashState,
-                                    log = log,
-                                    running = running,
-                                    scrollBehavior = scrollBehavior,
-                                    topPadding = topPadding,
-                                    bottomPadding = bottomPadding,
-                                    selectedPartition = partitionName,
-                                    partitionUri = partitionUri,
-                                    partitionInfo = partitionInfo,
                                     partitions = partitions,
                                     partitionsLoading = partitionsLoading,
-                                    onSelectPartition = { selected -> partitionName = selected },
                                     onReloadPartitions = {
                                         reloadRequested = true
                                         viewModel.loadPartitions()
                                     },
+                                    bottomPadding = bottomPadding,
                                     onCopyLog = {
                                         scope.launch { snackbarHostState.showSnackbar(logCopiedText) }
                                     },
+                                    flashState = flashState,
+                                    log = log,
+                                    running = running,
+                                    selectedPartition = partitionName,
+                                    onSelectPartition = { selected -> partitionName = selected },
+                                    imageUri = partitionUri,
+                                    imageInfo = partitionInfo,
                                     onPickImage = { pickFor("partition") },
                                     verifyAfterFlash = verifyAfterFlash,
                                     onVerifyChange = { verifyAfterFlash = it },
                                     onRequestFlash = {
                                         requestFlash(partitionName.trim(), partitionUri, partitionInfo)
+                                    },
+                                    backupState = backupState,
+                                    backupSelection = backupSelection,
+                                    onToggleBackupPartition = { partition ->
+                                        backupSelection = if (backupSelection.contains(partition)) {
+                                            backupSelection - partition
+                                        } else {
+                                            backupSelection + partition
+                                        }
+                                    },
+                                    onSelectAllPartitions = { backupSelection = partitions.toSet() },
+                                    onClearBackupSelection = { backupSelection = emptySet() },
+                                    onStartBackup = {
+                                        viewModel.clearBackupState()
+                                        viewModel.startBackup(backupSelection.toList())
+                                    },
+                                    onCancelBackup = { viewModel.cancelBackup() },
+                                    onCopyBackupPath = {
+                                        val path = backupState.result?.displayPath
+                                        if (!path.isNullOrEmpty()) {
+                                            val clipboard =
+                                                context.getSystemService(ClipboardManager::class.java)
+                                            clipboard?.setPrimaryClip(
+                                                ClipData.newPlainText("backup-path", path),
+                                            )
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(backupPathCopiedText)
+                                            }
+                                        }
+                                    },
+                                    onOpenBackupFolder = {
+                                        openBackupFolder(backupState.result?.displayPath)
                                     },
                                 )
                             }
@@ -943,27 +1042,25 @@ fun MainScreen(
                                 backEnabled = !overlayClosing,
                                 predictiveBackMaxProgress = predictiveBackMaxProgress,
                             ) {
-                                KernelDtboTab(
+                                // 这一页只做 AK3：没有 img 选择、也没有直接写分区的入口
+                                Ak3KernelScreen(
                                     onBack = { closeFeature(2) },
-                                    flashState = flashState,
                                     log = log,
                                     running = running,
-                                    scrollBehavior = scrollBehaviorKernel,
-                                    topPadding = topPadding,
+                                    flashState = flashState,
                                     bottomPadding = bottomPadding,
-                                    bootUri = bootUri,
-                                    bootInfo = bootInfo,
-                                    dtboUri = dtboUri,
-                                    dtboInfo = dtboInfo,
-                                    onPickBoot = { pickFor("boot") },
-                                    onPickDtbo = { pickFor("dtbo") },
-                                    verifyAfterFlash = verifyAfterFlash,
-                                    onVerifyChange = { verifyAfterFlash = it },
+                                    archiveInfo = ak3Info,
+                                    rejected = ak3Rejected,
+                                    ak3Failure = ak3Failure,
+                                    ak3Notice = ak3FailureMessage,
+                                    onPickArchive = { ak3Picker.launch(Ak3MimeTypes) },
+                                    onRequestFlash = {
+                                        val uri = ak3Uri
+                                        if (uri != null && !ak3Rejected) viewModel.flashAk3Package(uri)
+                                    },
                                     onCopyLog = {
                                         scope.launch { snackbarHostState.showSnackbar(logCopiedText) }
                                     },
-                                    onRequestBoot = { requestFlash("boot", bootUri, bootInfo) },
-                                    onRequestDtbo = { requestFlash("dtbo", dtboUri, dtboInfo) },
                                 )
                             }
 
@@ -1374,302 +1471,6 @@ private fun OverlayPage(
     }
 }
 
-/**
- * 内容区骨架：上方为可滚动的主体；底部日志面板仅在「有输出 / 正在刷写 / 有错误」时出现，
- * 空闲时不占空间，避免内容区被无谓压缩而出现硬切边。
- */
-@Composable
-private fun TabScaffold(
-    onBack: (() -> Unit)? = null,
-    log: String,
-    running: Boolean,
-    step: FlashStep,
-    error: FlashError?,
-    bottomPadding: Dp,
-    title: String,
-    subtitle: String = "",
-    onCopyLog: () -> Unit = {},
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
-) {
-    val showLog = running || log.isNotBlank() || error != null
-
-    PageScaffold(
-        title = title,
-        subtitle = subtitle,
-        extraBottomPadding = bottomPadding,
-        onBack = onBack,
-    ) {
-        pageColumn {
-            content()
-            if (showLog) {
-                SmallTitle(text = stringResource(R.string.log_title))
-                AppCard(modifier = Modifier.nextCard()) {
-                    FlashLog(
-                        log = log,
-                        running = running,
-                        step = step,
-                        error = error,
-                        onCopyLog = onCopyLog,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-/** 分区刷写标签页（internal：截图测试可直接喂分区列表驱动选择器）。 */
-@Composable
-internal fun PartitionTab(
-    flashState: FlashUiState,
-    log: String,
-    running: Boolean,
-    scrollBehavior: ScrollBehavior,
-    topPadding: Dp,
-    bottomPadding: Dp,
-    selectedPartition: String,
-    onSelectPartition: (String) -> Unit,
-    partitionUri: Uri?,
-    partitionInfo: ImageInfo?,
-    partitions: List<String>,
-    onPickImage: () -> Unit,
-    verifyAfterFlash: Boolean,
-    onVerifyChange: (Boolean) -> Unit,
-    onRequestFlash: () -> Unit,
-    partitionsLoading: Boolean = false,
-    onReloadPartitions: () -> Unit = {},
-    onCopyLog: () -> Unit = {},
-    onBack: () -> Unit = {},
-) {
-    val name = selectedPartition.trim()
-    val unknownPartition = name.isNotEmpty() && partitions.isNotEmpty() && name !in partitions
-
-    TabScaffold(
-        onBack = onBack,
-        log = log,
-        running = running,
-        step = flashState.step,
-        error = flashState.error,
-        bottomPadding = bottomPadding,
-        title = stringResource(R.string.tab_partition),
-        subtitle = stringResource(R.string.subtitle_partition),
-        onCopyLog = onCopyLog,
-    ) {
-        SmallTitle(text = stringResource(R.string.section_partition))
-        // 目标分区只有一个来源：下拉选择。卡片里不再同时放输入框，避免两套「分区名」文案。
-        AppCard(modifier = Modifier.nextCard()) {
-            PartitionDropdown(
-                items = partitions,
-                selected = name,
-                loading = partitionsLoading,
-                enabled = !running,
-                onSelect = onSelectPartition,
-                onReload = onReloadPartitions,
-            )
-        }
-        if (unknownPartition) {
-            // 官方 Card + 语义色，替代自研 WarningCard
-            Card(
-                modifier = Modifier.nextCard(),
-                colors = CardDefaults.defaultColors(
-                    color = MiuixTheme.colorScheme.errorContainer,
-                    contentColor = MiuixTheme.colorScheme.onErrorContainer,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.partition_unknown_warning),
-                    fontSize = 15.sp,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
-
-        SmallTitle(text = stringResource(R.string.section_image))
-        ImageRow(
-            modifier = Modifier.nextCard(),
-            imageInfo = partitionInfo,
-            enabled = !running,
-            onPick = onPickImage,
-        )
-
-        AppCard(modifier = Modifier.nextCard()) {
-            VerifyToggle(
-                checked = verifyAfterFlash,
-                enabled = !running,
-                onCheckedChange = onVerifyChange,
-            )
-        }
-
-        PrimaryActionButton(
-            text = stringResource(R.string.action_start_flash),
-            enabled = partitionUri != null && name.isNotEmpty() && !running,
-            onClick = onRequestFlash,
-            modifier = Modifier.nextCard(),
-        )
-
-        SafetyHintCard()
-    }
-}
-
-/**
- * 分区下拉：直接复用公共下拉组件 [MiuixDropdown]——OS4 是 miuix-glass 的玻璃下拉
- * （展开动画 + 采样页面 backdrop 与整页玻璃联动），OS3 或画不了 runtime shader 时
- * 退回官方覆盖层列表。ROM 查询页用的是**同一个组件**，所以两页的展开动画、
- * 暗色 / 主题色、点击反馈完全一致。
- *
- * 标题固定「目标分区」，summary 直接显示当前选中的分区（未选时提示「请选择分区」），
- * 不再出现「如 boot / dtbo」这类 placeholder。
- */
-@Composable
-private fun PartitionDropdown(
-    items: List<String>,
-    selected: String,
-    loading: Boolean,
-    enabled: Boolean,
-    onSelect: (String) -> Unit,
-    onReload: () -> Unit,
-) {
-    val title = stringResource(R.string.partition_field_label)
-    val summary = when {
-        loading -> stringResource(R.string.partition_picker_loading)
-        selected.isNotEmpty() -> selected
-        items.isEmpty() -> stringResource(R.string.partition_picker_empty)
-        else -> stringResource(R.string.partition_picker_none)
-    }
-    val reloadAction: @Composable () -> Unit = {
-        ReloadPartitionsAction(enabled = enabled, onReload = onReload)
-    }
-    // 与 ROM 查询页共用同一个下拉组件（ui/component/MiuixDropdown.kt）：
-    // 玻璃展开动画 / 覆盖层列表的取舍只在这里做一次，两页不会再各走一套。
-    MiuixDropdown(
-        title = title,
-        summary = summary,
-        items = items,
-        selectedIndex = items.indexOf(selected),
-        enabled = enabled,
-        onSelect = onSelect,
-        bottomAction = reloadAction,
-    )
-}
-
-/**
- * 下拉底部的「重新读取」：整行宽、文字居中，左右与上一行同 16dp 内边距。
- *
- * 不写死高度：固定 44dp 小于中文字形 + 按钮内边距所需的高度，四个字的底部会被裁掉。
- * 改成「最少 44dp」由内容自己撑开（四字一行实测 ~52dp），再留 6dp 上下呼吸位，保证不裁字。
- *
- * 走 miuix 的 [TextButton]（次要按钮材质），不再做成贴右下角的大圆角块。
- */
-@Composable
-private fun ReloadPartitionsAction(enabled: Boolean, onReload: () -> Unit) {
-    TextButton(
-        text = stringResource(R.string.partition_picker_reload),
-        onClick = onReload,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp)
-            .padding(vertical = 6.dp),
-    )
-}
-
-/** 分区页的安全提示卡（低强调，用于提醒高风险操作的注意事项）。 */
-@Composable
-private fun SafetyHintCard() {
-    AppCard(modifier = Modifier.nextCard()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.hint_title),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.hint_body),
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-            )
-        }
-    }
-}
-
-/** 内核 / Dtbo 刷写标签页。 */
-@Composable
-private fun KernelDtboTab(
-    flashState: FlashUiState,
-    log: String,
-    running: Boolean,
-    scrollBehavior: ScrollBehavior,
-    topPadding: Dp,
-    bottomPadding: Dp,
-    bootUri: Uri?,
-    bootInfo: ImageInfo?,
-    dtboUri: Uri?,
-    dtboInfo: ImageInfo?,
-    onPickBoot: () -> Unit,
-    onPickDtbo: () -> Unit,
-    verifyAfterFlash: Boolean,
-    onVerifyChange: (Boolean) -> Unit,
-    onRequestBoot: () -> Unit,
-    onRequestDtbo: () -> Unit,
-    onCopyLog: () -> Unit = {},
-    onBack: () -> Unit = {},
-) {
-    TabScaffold(
-        onBack = onBack,
-        log = log,
-        running = running,
-        step = flashState.step,
-        error = flashState.error,
-        bottomPadding = bottomPadding,
-        title = stringResource(R.string.tab_kernel),
-        subtitle = stringResource(R.string.subtitle_kernel),
-        onCopyLog = onCopyLog,
-    ) {
-        // 页面首块：firstCard()（四边 12dp），与主页 / 设置页的首块留白一致
-        AppCard(modifier = Modifier.firstCard()) {
-            VerifyToggle(
-                checked = verifyAfterFlash,
-                enabled = !running,
-                onCheckedChange = onVerifyChange,
-            )
-        }
-
-        SmallTitle(text = stringResource(R.string.section_target) + " · boot")
-        KernelCard(
-            title = stringResource(R.string.kernel_boot_title),
-            imageUri = bootUri,
-            imageInfo = bootInfo,
-            onPickImage = onPickBoot,
-            onRequestFlash = onRequestBoot,
-            running = running,
-        )
-
-        // AK3：内核包常常是 AnyKernel3 的 zip 而不是裸 boot.img
-        AppCard(modifier = Modifier.nextCard()) {
-            Text(
-                text = stringResource(R.string.kernel_ak3_hint),
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            )
-        }
-
-        SmallTitle(text = stringResource(R.string.section_target) + " · dtbo")
-        KernelCard(
-            title = stringResource(R.string.kernel_dtbo_title),
-            imageUri = dtboUri,
-            imageInfo = dtboInfo,
-            onPickImage = onPickDtbo,
-            onRequestFlash = onRequestDtbo,
-            running = running,
-        )
-    }
-}
-
 /** 分节小标签。 */
 @Composable
 internal fun SectionLabel(text: String) {
@@ -1680,104 +1481,6 @@ internal fun SectionLabel(text: String) {
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         modifier = Modifier.padding(start = 4.dp),
     )
-}
-
-/** 主行动按钮：整宽、加高，视觉上明显高于次级操作。 */
-@Composable
-private fun PrimaryActionButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(48.dp),
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColorsPrimary(),
-    ) {
-        Text(text, fontSize = 16.sp)
-    }
-}
-
-/** 镜像选择行：整行可点，展示文件名与大小，右侧为动作提示。 */
-@Composable
-private fun ImageRow(
-    imageInfo: ImageInfo?,
-    enabled: Boolean,
-    onPick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 22.5.dp,
-        onClick = { if (enabled) onPick() },
-        showIndication = enabled,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = imageInfo?.name?.takeIf { it.isNotEmpty() }
-                        ?: stringResource(R.string.image_unset),
-                    color = if (imageInfo != null) {
-                        MiuixTheme.colorScheme.onSurfaceContainer
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceContainerVariant
-                    },
-                )
-                imageInfo?.readableSize?.let { size ->
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = size,
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = stringResource(
-                    if (imageInfo != null) R.string.action_change else R.string.action_choose,
-                ),
-                fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
-/** 内核/Dtbo 单个刷写卡片：标题 + 镜像行 + 主按钮。 */
-@Composable
-private fun KernelCard(
-    title: String,
-    imageUri: Uri?,
-    imageInfo: ImageInfo?,
-    onPickImage: () -> Unit,
-    onRequestFlash: () -> Unit,
-    running: Boolean,
-) {
-    AppCard(modifier = Modifier.nextCard()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, color = MiuixTheme.colorScheme.onSurfaceContainer)
-            Spacer(Modifier.height(12.dp))
-            ImageRow(
-                imageInfo = imageInfo,
-                enabled = !running,
-                onPick = onPickImage,
-            )
-            Spacer(Modifier.height(12.dp))
-            PrimaryActionButton(
-                text = stringResource(R.string.action_start_flash),
-                enabled = imageUri != null && !running,
-                onClick = onRequestFlash,
-            )
-        }
-    }
 }
 
 /** 刷写日志控制台：固定高度、等宽字体，自动跟随最新输出。 */
@@ -1875,28 +1578,6 @@ internal fun FlashLog(
             }
         }
     }
-}
-
-/**
- * 「刷写后校验」开关。
- *
- * 直接用官方的 [SwitchPreference]：标题 / 副标题 / 尾部开关一体，
- * 保留原有的文案与 enabled 语义（运行中禁用），不再手写 Row + [Switch]。
- */
-@Composable
-private fun VerifyToggle(
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    SwitchPreference(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        title = stringResource(R.string.verify_after_flash),
-        summary = stringResource(R.string.verify_after_flash_summary),
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        enabled = enabled,
-    )
 }
 
 /** 将 [FlashError] 映射到本地化文案资源。 */

@@ -6,7 +6,7 @@
     <string name="tab_home">Home</string>
     <string name="tab_features">Features</string>
     <string name="tab_partition">Partitions</string>
-    <string name="tab_kernel">Kernel · Dtbo</string>
+    <string name="tab_kernel">AK3 kernel</string>
     <string name="tab_settings">Settings</string>
     <string name="tab_terminal">Terminal</string>
 
@@ -141,7 +141,7 @@
     <string name="subtitle_home">Status and device information</string>
     <string name="subtitle_features">Flashing and tools</string>
     <string name="subtitle_partition">Pick a target partition and an image</string>
-    <string name="subtitle_kernel">Flash kernel and device tree separately</string>
+    <string name="subtitle_kernel">Flash an AnyKernel3 kernel package</string>
     <string name="subtitle_settings">Appearance and behaviour</string>
 
     <!-- Section labels -->
@@ -212,6 +212,41 @@
     <string name="partition_picker_empty">Could not read the partition list. Tap Reload to try again.</string>
     <string name="partition_picker_reload">Reload</string>
     <string name="partition_unknown_warning">This partition is not in the detected list. Double-check the name before flashing.</string>
+    <string name="partition_page_title">Partitions</string>
+    <string name="partition_section_flash">Flash</string>
+    <string name="partition_section_backup">Backup</string>
+
+    <!-- Partition backup -->
+    <string name="backup_section_partitions">Partitions to back up</string>
+    <string name="backup_select_title">Partitions</string>
+    <string name="backup_selected_none">No partition selected yet</string>
+    <string name="backup_selected_count">Selected %1$s partitions</string>
+    <string name="backup_no_partitions">No partition list yet. Tap Reload.</string>
+    <string name="backup_select_all">All</string>
+    <string name="backup_clear">Clear</string>
+    <string name="backup_pick_list_title">Pick partitions</string>
+    <string name="backup_action_start">Start backup</string>
+    <string name="backup_action_cancel">Cancel backup</string>
+    <string name="backup_action_copy_path">Copy path</string>
+    <string name="backup_action_open_folder">Open folder</string>
+    <string name="backup_running_title">Backing up…</string>
+    <string name="backup_progress_partition">Reading %1$s</string>
+    <string name="backup_progress_bytes">%1$s written</string>
+    <string name="backup_progress_bytes_unknown">%1$s written (total size unknown)</string>
+    <string name="backup_progress_rate">Speed %1$s</string>
+    <string name="backup_done_title">Backup finished</string>
+    <string name="backup_path_label">Saved to</string>
+    <string name="backup_done_size">Size %1$s</string>
+    <string name="backup_fallback_prefix">Fallback reason: %1$s</string>
+    <string name="backup_hint_title">What is inside the zip</string>
+    <string name="backup_hint_body">Each selected partition becomes a raw .img (a byte-for-byte copy, nothing is re-packed), plus manifest.json with the size and MD5 of every image and README.txt explaining how to write it back and verify the MD5.</string>
+    <string name="backup_error_no_root">No root: the partition list cannot be read</string>
+    <string name="backup_error_no_partitions">Select at least one partition</string>
+    <string name="backup_error_invalid_name">Invalid partition name</string>
+    <string name="backup_error_read_failed">Failed to read the partition</string>
+    <string name="backup_error_write_failed">Failed to write the backup file</string>
+    <string name="backup_error_cancelled">Cancelled — the partial file was removed</string>
+    <string name="backup_error_unknown">Backup failed</string>
 
     <!-- Image -->
     <string name="image_none">No image selected</string>
@@ -230,10 +265,30 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_confirm_flash">Confirm</string>
 
-    <!-- Kernel / Dtbo tab -->
+    <!-- AK3 kernel tab -->
     <string name="kernel_boot_title">Flash kernel (boot)</string>
     <string name="kernel_ak3_hint">An AnyKernel3 .zip is accepted here as well: it is unpacked and anykernel.sh is executed as root (needs busybox, which Magisk / KernelSU ship with).</string>
     <string name="kernel_dtbo_title">Flash Device Tree (dtbo)</string>
+    <string name="ak3_page_title">AnyKernel3 kernel</string>
+    <string name="ak3_section_package">Kernel package</string>
+    <string name="ak3_pick_title">Choose an AnyKernel3 .zip</string>
+    <string name="ak3_reject_not_zip">Pick the AnyKernel3 .zip package — to flash a raw image, use Partitions.</string>
+    <string name="ak3_action_flash">Flash kernel</string>
+    <string name="ak3_section_checks">Checks before flashing</string>
+    <string name="ak3_check_script">anykernel.sh must exist inside the package</string>
+    <string name="ak3_check_kernel">A kernel image (Image / Image.gz / zImage …) must exist</string>
+    <string name="ak3_check_device">DEVICE= in the script must match this device (ro.product.device)</string>
+    <string name="ak3_check_busybox">busybox (shipped by Magisk / KernelSU) must be available</string>
+    <string name="ak3_check_timeout">Script output is streamed line by line; aborted after 180 s</string>
+    <string name="ak3_failure_title">AK3 failed: %1$s</string>
+    <string name="ak3_failure_not_zip">not a zip archive</string>
+    <string name="ak3_failure_zip_slip">unsafe paths inside the zip</string>
+    <string name="ak3_failure_missing_file">required files missing</string>
+    <string name="ak3_failure_extract">extraction failed</string>
+    <string name="ak3_failure_device_mismatch">device model mismatch</string>
+    <string name="ak3_failure_no_busybox">busybox not found</string>
+    <string name="ak3_failure_script">the script exited with an error</string>
+    <string name="ak3_failure_timeout">timed out (180 s)</string>
 
     <!-- Log -->
     <string name="log_title">Flash log</string>
@@ -246,6 +301,8 @@
     <!-- Snackbar: non-blocking operation feedback -->
     <string name="snack_flash_success">Flashing completed</string>
     <string name="snack_log_copied">Log copied to clipboard</string>
+    <string name="snack_backup_path_copied">Backup path copied to the clipboard</string>
+    <string name="snack_backup_folder_unsupported">No file manager available — the backup path was copied instead</string>
 
     <!-- Errors -->
     <string name="error_no_root">Root permission was not granted</string>

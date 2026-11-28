@@ -1,0 +1,280 @@
+package com.machrui.devicestool.ui.screen
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.machrui.devicestool.flash.BackupErrorKind
+import com.machrui.devicestool.flash.BackupProgress
+import com.machrui.devicestool.flash.BackupResult
+import com.machrui.devicestool.flash.BackupUiState
+import com.machrui.devicestool.flash.FlashUiState
+import com.machrui.devicestool.ui.theme.DevicesToolTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * 分区页（刷写 / 备份两个分段）与 AK3 内核页的截图测试。
+ *
+ * 与其它截图用例一样：Robolectric 在 JVM 上真实渲染 Compose 并导出 PNG 到 app/build/screenshots/。
+ * 备份状态全部由参数喂进去，所以「备份中（含进度）」「备份完成」「备份失败」都不需要 root、
+ * 也不需要真的读分区。
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class PartitionBackupScreenshotTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val outDir = File("build/screenshots").apply { mkdirs() }
+
+    private fun capture(name: String) {
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
+    }
+
+    private fun partitions(): List<String> = listOf(
+        "boot",
+        "dtbo",
+        "init_boot",
+        "vendor_boot",
+        "super",
+        "system",
+        "vendor",
+        "product",
+    )
+
+    /** 分区页「刷写」段（默认分段，与改动前的分区页一致）。 */
+    @Test
+    fun partitionFlashSection() {
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = partitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "",
+                    running = false,
+                    selectedPartition = "boot",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(),
+                    backupSelection = emptySet(),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.FLASH,
+                )
+            }
+        }
+        capture("70-partition-flash")
+    }
+
+    /** 分区页「备份」段：已勾选分区、还没有开始。 */
+    @Test
+    fun partitionBackupSectionIdle() {
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = partitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "",
+                    running = false,
+                    selectedPartition = "boot",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(),
+                    backupSelection = setOf("boot", "dtbo"),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.BACKUP,
+                )
+            }
+        }
+        capture("71-partition-backup-select")
+    }
+
+    /** 分区页「备份」段：备份中——确定进度条 + 当前分区 + 已写入字节 + 速率 + 取消。 */
+    @Test
+    fun partitionBackupSectionProgress() {
+        val progress = BackupProgress(
+            partition = "super",
+            partitionIndex = 2,
+            partitionCount = 3,
+            bytesRead = 1_342_177_280L,
+            totalBytes = 3_221_225_472L,
+            bytesPerSecond = 86_507_520L,
+        )
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = partitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "[backup] boot -> /dev/block/by-name/boot (96.0 MB)\n" +
+                        "[backup] 目标目录可写：/sdcard/DevicesTool/Backups\n" +
+                        "[backup] 已写入 1.25 GB",
+                    running = true,
+                    selectedPartition = "boot",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(running = true, progress = progress),
+                    backupSelection = setOf("boot", "dtbo", "super"),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.BACKUP,
+                )
+            }
+        }
+        capture("72-partition-backup-progress")
+    }
+
+    /** 分区页「备份」段：完成后——实际保存路径 + 大小 + 复制路径 / 打开所在目录。 */
+    @Test
+    fun partitionBackupSectionDone() {
+        val result = BackupResult(
+            file = File("/sdcard/DevicesTool/Backups/DevicesTool-backup-20250102-030405.zip"),
+            displayPath = "/sdcard/DevicesTool/Backups/DevicesTool-backup-20250102-030405.zip",
+            sizeBytes = 1_073_741_824L,
+            fallbackReason = null,
+            entries = emptyList(),
+        )
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = partitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "",
+                    running = false,
+                    selectedPartition = "boot",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(
+                        running = false,
+                        result = result,
+                        progress = BackupProgress(
+                            bytesRead = result.sizeBytes,
+                            totalBytes = result.sizeBytes,
+                        ),
+                    ),
+                    backupSelection = setOf("boot", "dtbo"),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.BACKUP,
+                )
+            }
+        }
+        capture("73-partition-backup-done")
+    }
+
+    /** 分区页「备份」段：失败原因（无 root）。 */
+    @Test
+    fun partitionBackupSectionError() {
+        composeRule.setContent {
+            DevicesToolTheme {
+                PartitionScreen(
+                    partitions = partitions(),
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
+                    flashState = FlashUiState(),
+                    log = "",
+                    running = false,
+                    selectedPartition = "boot",
+                    onSelectPartition = {},
+                    imageUri = null,
+                    imageInfo = null,
+                    onPickImage = {},
+                    verifyAfterFlash = true,
+                    onVerifyChange = {},
+                    onRequestFlash = {},
+                    backupState = BackupUiState(
+                        error = BackupErrorKind.NO_ROOT,
+                        errorDetail = "没有 root 权限，读不到 /dev/block/by-name",
+                    ),
+                    backupSelection = setOf("boot"),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
+                    initialSection = PartitionSection.BACKUP,
+                )
+            }
+        }
+        capture("74-partition-backup-error")
+    }
+
+    /** AK3 内核页：选中了非 zip → 页面给出「请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写」。 */
+    @Test
+    fun ak3KernelRejectsNonZip() {
+        composeRule.setContent {
+            DevicesToolTheme {
+                Ak3KernelScreen(
+                    log = "",
+                    running = false,
+                    flashState = FlashUiState(),
+                    bottomPadding = 0.dp,
+                    archiveInfo = null,
+                    rejected = true,
+                )
+            }
+        }
+        capture("75-ak3-kernel-reject")
+    }
+}

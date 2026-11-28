@@ -29,11 +29,11 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import androidx.test.core.app.ApplicationProvider
 import com.machrui.devicestool.data.LocalSettingsStore
 import com.machrui.devicestool.data.SettingsStore
 import com.machrui.devicestool.data.ThemeMode
+import com.machrui.devicestool.flash.BackupUiState
 import com.machrui.devicestool.flash.FlashError
 import com.machrui.devicestool.flash.FlashStep
 import com.machrui.devicestool.flash.FlashUiState
@@ -43,6 +43,7 @@ import com.machrui.devicestool.flash.RootUiState
 import com.machrui.devicestool.ui.screen.AboutScreen
 import com.machrui.devicestool.ui.screen.HomeScreen
 import com.machrui.devicestool.ui.screen.OobeScreen
+import com.machrui.devicestool.ui.screen.PartitionScreen
 import com.machrui.devicestool.ui.screen.TerminalScreen
 import com.machrui.devicestool.ui.theme.DevicesToolTheme
 import org.junit.Assert.assertTrue
@@ -200,10 +201,13 @@ class ScreenshotTest {
         capture("03-partition")
     }
 
+    /**
+     * AK3 内核页：入口文案与页面标题都改成了「AK3 kernel」，这一页只收 AnyKernel3 的 zip。
+     */
     @Test
     fun kernelTab() {
         setMainContent()
-        openFeatureFromFeaturesTab("Kernel · Dtbo")
+        openFeatureFromFeaturesTab("AK3 kernel")
         capture("04-kernel")
     }
 
@@ -353,22 +357,29 @@ class ScreenshotTest {
     fun partitionPickerDialog() {
         composeRule.setContent {
             DevicesToolTheme {
-                PartitionTab(
+                PartitionScreen(
+                    partitions = SAMPLE_PARTITIONS,
+                    partitionsLoading = false,
+                    onReloadPartitions = {},
+                    bottomPadding = 0.dp,
                     flashState = FlashUiState(),
                     log = "",
                     running = false,
-                    scrollBehavior = MiuixScrollBehavior(),
-                    topPadding = 0.dp,
-                    bottomPadding = 0.dp,
                     selectedPartition = "boot",
                     onSelectPartition = {},
-                    partitionUri = null,
-                    partitionInfo = null,
-                    partitions = SAMPLE_PARTITIONS,
+                    imageUri = null,
+                    imageInfo = null,
                     onPickImage = {},
                     verifyAfterFlash = true,
                     onVerifyChange = {},
                     onRequestFlash = {},
+                    backupState = BackupUiState(),
+                    backupSelection = emptySet(),
+                    onToggleBackupPartition = {},
+                    onSelectAllPartitions = {},
+                    onClearBackupSelection = {},
+                    onStartBackup = {},
+                    onCancelBackup = {},
                 )
             }
         }

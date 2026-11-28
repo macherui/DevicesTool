@@ -19,6 +19,9 @@ class FlasherRepository(private val context: Context) {
     /** AK3（AnyKernel3）压缩包刷入器：解压 / 校验 / 以 root 执行 anykernel.sh。 */
     private val ak3Flasher = Ak3Flasher(context)
 
+    /** 分区备份执行器：root 流式读取 → 边读边打进 zip → root 管道写进 /sdcard。 */
+    private val partitionBackup = PartitionBackup(context)
+
     /** 判断当前设备是否已授予本应用 root 权限（超时即视为未授权）。 */
     fun isRootAvailable(): Boolean {
         return try {
@@ -184,6 +187,29 @@ class FlasherRepository(private val context: Context) {
     @Throws(Ak3Exception::class)
     fun flashAk3(uri: Uri, partition: String, onLine: (String) -> Unit): Int =
         ak3Flasher.flash(uri = uri, partition = partition, onLine = onLine)
+
+    // ———— 分区备份（新增） ————
+
+    /** 读分区字节数；读不到返回 0（UI 据此用不定长进度条）。 */
+    fun backupPartitionSize(partition: String): Long = partitionBackup.partitionSize(partition)
+
+    /**
+     * 备份选中的分区为一个 zip（阻塞，须在 IO 线程调用）。
+     *
+     * 全流程（root 流式读取 / 边读边打包 / root 管道落盘 / 回退）都在 [PartitionBackup] 里。
+     */
+    @Throws(BackupException::class)
+    fun backupPartitions(
+        partitions: List<String>,
+        onProgress: (BackupProgress) -> Unit = {},
+        onLog: (String) -> Unit = {},
+    ): BackupResult = partitionBackup.run(partitions = partitions, onProgress = onProgress, onLog = onLog)
+
+    /** 取消正在进行的备份（destroy dd / cat 进程）。 */
+    fun cancelBackup() = partitionBackup.cancel()
+
+    /** 清理取消后残留的半成品 zip。 */
+    fun cleanupBackup(): Boolean = partitionBackup.cleanupPending()
 
     /** 触发设备重启。 */
     fun reboot() {

@@ -1,13 +1,13 @@
 # Devices Tool
 
-Android 设备工具集：**分区刷写 / 内核与 AnyKernel3 刷入 / USB（fastboot）刷写 / 终端 / 官方 ROM 查询**。
+Android 设备工具集：**分区刷写与分区备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写 / 终端 / 官方 ROM 查询**。
 界面用 Kotlin + Jetpack Compose + [MIUIX](https://github.com/compose-miuix-ui/miuix) 构建，遵循 MIUI 设计语言；
 刷写引擎是 Rust 写的 `rustflash`，经 `su` 以 root 直接写分区块设备；未打包引擎时自动回退到 `su dd`，功能不受影响。
 
 | 项 | 值 |
 |---|---|
 | 包名 | `com.machrui.devicestool` |
-| 版本 | 2.1（versionCode 6） |
+| 版本 | 2.3（versionCode 8） |
 | 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
 | 界面库 | MIUIX **0.9.5-rc02**（Compose Multiplatform 1.13.0 / Kotlin 2.4.21） |
 | 构建 | AGP 9.2.0 · Gradle 9.4.1 · JDK 17 · compileSdk 37.2 |
@@ -15,7 +15,7 @@ Android 设备工具集：**分区刷写 / 内核与 AnyKernel3 刷入 / USB（f
 
 ## 功能
 
-### 分区刷写
+### 分区：刷写
 
 - 输入任意分区名（`boot` / `dtbo` / `system` / `init_boot` …）或从探测到的分区列表里直接选；
 - 自动读取 `/dev/block/by-name` 得到真实分区表，**输入不在列表里的分区会醒目标红**，避免误刷；
@@ -24,13 +24,32 @@ Android 设备工具集：**分区刷写 / 内核与 AnyKernel3 刷入 / USB（f
 - **刷写后校验**（开关，默认开启）：写完回读分区与镜像逐块比对，不一致直接报错且不提示重启；
 - 刷写过程与失败原因实时输出（本地化文案），成功后右下角出现重启 FAB（非打断式弹窗）。
 
-### 内核 / AnyKernel3 刷入
+### 分区：备份（v2.3 新增）
 
-- 内核（`boot`）与 `dtbo` 有独立入口，和通用分区刷写分开；
-- 支持 **AnyKernel3** 内核包（`.zip`）：解压校验 → 解析 `anykernel.sh`（含 `DEVICE` 与 `getprop ro.product.device` 比对）
-  → 用设备上的 busybox 执行脚本；
-- 失败原因细分到可操作的程度：不是 zip / 存在 `..` 越界路径（拒绝解压）/ 缺 `anykernel.sh` 或 `Image*` /
-  设备不匹配 / 没有 busybox / 脚本非 0 退出 / 超 180s 强杀。
+「分区」页用官方分段控件分「刷写」「备份」两段，两段共用同一份分区列表（切换分段不丢已选分区）。
+
+- **root 流式读取，不落盘**：`su -c "dd if=/dev/block/by-name/<name> bs=1M"` 的输出直接喂给 `ZipOutputStream`，
+  边读边打包、每块回调进度（已读 / 总字节 + 实时速率）；大分区不会先变成一份 img 再压缩（不吃双份空间）；
+- 分区大小先问 `blockdev --getsize64`，失败退回 `/proc/partitions`，都读不到就按「未知」处理（进度条转不定长）；
+- 每个选中分区在 zip 里是一个 `<partition>.img`（逐字节原始镜像），打包时用 `MessageDigest` 同步算 MD5；
+- `manifest.json`：设备代号 / 型号 / Android 版本 / 构建指纹 / ISO 8601 备份时间 / 每个分区的 name、字节数、MD5、
+  来源设备路径 / 应用版本；`README.txt`：说明这是原始镜像、如何用「分区刷写」写回、如何校验 MD5；
+- **落盘走 root 管道**：`su -c "mkdir -p /sdcard/DevicesTool/Backups"` + `su -c "cat > <zip>"`，绕开分区存储的限制；
+  管道不可用（无 root / 被 SELinux 拦住）时**回退**到 `getExternalFilesDir("backups")`，页面上同时显示
+  **实际保存路径**与**回退原因**；
+- 文件名 `DevicesTool-backup-<yyyyMMdd-HHmmss>.zip`（本地时区）；完成后显示路径、大小与「复制路径 / 打开所在目录」；
+- 备份过程可**取消**：destroy 掉 dd 与 cat 进程并删除半成品 zip。
+
+### AK3 内核（AnyKernel3）
+
+- 独立入口只收 **`.zip`**（系统选择器按 MIME 过滤 zip；选到非 zip 会直接提示
+  「请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写」）；
+- 裸镜像（`boot.img` / `dtbo.img` …）一律走「分区 → 刷写」，本页不再提供 img 选择、也没有直接写分区的逻辑；
+- 流程：解压（带 zip slip 防护）→ 校验 `anykernel.sh` 与内核镜像 → 解析脚本 `DEVICE` 与
+  `getprop ro.product.device` 比对 → 探测 busybox（Magisk / KernelSU 自带）→ 以 root 执行脚本，
+  **逐行回传**输出、超过 180 秒强杀；
+- 失败按分类提示：不是 zip / 存在 `..` 越界路径 / 缺 `anykernel.sh` 或 `Image*` / 解压失败 /
+  设备不匹配 / 没有 busybox / 脚本非 0 退出 / 超时。
 
 ### USB 刷写（C-to-C 线刷）
 
@@ -153,8 +172,8 @@ APK 文件名由 `app/build.gradle.kts` 的 `androidComponents.onVariants` 固�
 
 | 变体 | 路径 |
 |---|---|
-| release | `app/build/outputs/apk/release/DevicesTool-2.1-release.apk` |
-| debug | `app/build/outputs/apk/debug/DevicesTool-2.1-debug.apk` |
+| release | `app/build/outputs/apk/release/DevicesTool-2.3-release.apk` |
+| debug | `app/build/outputs/apk/debug/DevicesTool-2.3-debug.apk` |
 
 ### 可选：构建 Rust 刷写引擎
 

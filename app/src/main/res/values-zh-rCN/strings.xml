@@ -6,7 +6,7 @@
     <string name="tab_home">主页</string>
     <string name="tab_features">功能</string>
     <string name="tab_partition">分区刷写</string>
-    <string name="tab_kernel">内核·Dtbo</string>
+    <string name="tab_kernel">AK3 内核</string>
     <string name="tab_settings">设置</string>
     <string name="tab_terminal">终端</string>
 
@@ -141,7 +141,7 @@
     <string name="subtitle_home">运行状态与设备信息</string>
     <string name="subtitle_features">刷写与工具</string>
     <string name="subtitle_partition">选择目标分区与镜像后开始刷写</string>
-    <string name="subtitle_kernel">分别刷入内核与 Device Tree</string>
+    <string name="subtitle_kernel">刷入 AnyKernel3 内核包</string>
     <string name="subtitle_settings">外观与行为设置</string>
 
     <!-- 分节标签 -->
@@ -212,6 +212,41 @@
     <string name="partition_picker_empty">未能读取分区列表，请点「重新读取」重试。</string>
     <string name="partition_picker_reload">重新读取</string>
     <string name="partition_unknown_warning">该分区不在探测到的列表中，刷写前请务必确认名称正确。</string>
+    <string name="partition_page_title">分区</string>
+    <string name="partition_section_flash">刷写</string>
+    <string name="partition_section_backup">备份</string>
+
+    <!-- 分区备份 -->
+    <string name="backup_section_partitions">选择要备份的分区</string>
+    <string name="backup_select_title">分区</string>
+    <string name="backup_selected_none">尚未选择分区</string>
+    <string name="backup_selected_count">已选 %1$s 个分区</string>
+    <string name="backup_no_partitions">未读取到分区列表，请点「重新读取」</string>
+    <string name="backup_select_all">全选</string>
+    <string name="backup_clear">清空</string>
+    <string name="backup_pick_list_title">勾选要备份的分区</string>
+    <string name="backup_action_start">开始备份</string>
+    <string name="backup_action_cancel">取消备份</string>
+    <string name="backup_action_copy_path">复制路径</string>
+    <string name="backup_action_open_folder">打开所在目录</string>
+    <string name="backup_running_title">正在备份…</string>
+    <string name="backup_progress_partition">正在读取 %1$s</string>
+    <string name="backup_progress_bytes">已写入 %1$s</string>
+    <string name="backup_progress_bytes_unknown">已写入 %1$s（总大小未知）</string>
+    <string name="backup_progress_rate">速率 %1$s</string>
+    <string name="backup_done_title">备份完成</string>
+    <string name="backup_path_label">保存路径</string>
+    <string name="backup_done_size">文件大小 %1$s</string>
+    <string name="backup_fallback_prefix">回退原因：%1$s</string>
+    <string name="backup_hint_title">压缩包里是什么</string>
+    <string name="backup_hint_body">每个选中的分区都是一个原始 .img（逐字节拷贝，不做任何重打包），另有 manifest.json 记录每个镜像的字节数与 MD5、README.txt 说明写回与校验步骤。</string>
+    <string name="backup_error_no_root">没有 root 权限，读不到分区列表</string>
+    <string name="backup_error_no_partitions">请先选择要备份的分区</string>
+    <string name="backup_error_invalid_name">分区名非法</string>
+    <string name="backup_error_read_failed">读取分区失败</string>
+    <string name="backup_error_write_failed">写入备份文件失败</string>
+    <string name="backup_error_cancelled">已取消，半成品文件已删除</string>
+    <string name="backup_error_unknown">备份失败</string>
 
     <!-- 镜像 -->
     <string name="image_none">未选择镜像</string>
@@ -230,10 +265,30 @@
     <string name="action_cancel">取消</string>
     <string name="action_confirm_flash">确认刷写</string>
 
-    <!-- 内核 / Dtbo -->
+    <!-- AK3 内核 -->
     <string name="kernel_boot_title">刷入内核（boot）</string>
     <string name="kernel_ak3_hint">这里也可以直接选 AnyKernel3 的 .zip：会解压后以 root 执行 anykernel.sh（需要 busybox，Magisk / KernelSU 自带）。</string>
     <string name="kernel_dtbo_title">刷入 Device Tree（dtbo）</string>
+    <string name="ak3_page_title">AK3 内核</string>
+    <string name="ak3_section_package">内核包</string>
+    <string name="ak3_pick_title">选择 AnyKernel3 .zip 压缩包</string>
+    <string name="ak3_reject_not_zip">请选择 AnyKernel3 的 .zip 压缩包，镜像刷写请用分区刷写</string>
+    <string name="ak3_action_flash">刷入内核</string>
+    <string name="ak3_section_checks">刷入前的校验</string>
+    <string name="ak3_check_script">压缩包里必须有 anykernel.sh</string>
+    <string name="ak3_check_kernel">压缩包里必须有内核镜像（Image / Image.gz / zImage 之一）</string>
+    <string name="ak3_check_device">脚本里的 DEVICE= 必须与本机 ro.product.device 一致</string>
+    <string name="ak3_check_busybox">设备上必须有 busybox（Magisk / KernelSU 自带）</string>
+    <string name="ak3_check_timeout">脚本输出逐行回显，超过 180 秒自动终止</string>
+    <string name="ak3_failure_title">AK3 刷入失败：%1$s</string>
+    <string name="ak3_failure_not_zip">不是 zip 压缩包</string>
+    <string name="ak3_failure_zip_slip">压缩包内含越界路径</string>
+    <string name="ak3_failure_missing_file">缺少必需文件</string>
+    <string name="ak3_failure_extract">解压失败</string>
+    <string name="ak3_failure_device_mismatch">设备代号不匹配</string>
+    <string name="ak3_failure_no_busybox">找不到 busybox</string>
+    <string name="ak3_failure_script">脚本执行失败</string>
+    <string name="ak3_failure_timeout">执行超时（180 秒）</string>
 
     <!-- 日志 -->
     <string name="log_title">刷写日志</string>
@@ -246,6 +301,8 @@
     <!-- Snackbar：非打断式操作反馈 -->
     <string name="snack_flash_success">刷写已完成</string>
     <string name="snack_log_copied">日志已复制到剪贴板</string>
+    <string name="snack_backup_path_copied">备份路径已复制到剪贴板</string>
+    <string name="snack_backup_folder_unsupported">没有可用的文件管理器，备份路径已复制</string>
 
     <!-- 错误 -->
     <string name="error_no_root">未获得 root 权限</string>

@@ -117,6 +117,166 @@ class FlashingViewModel(private val repository: FlasherRepository) : ViewModel()
         _ak3Notice.value = null
     }
 
+    /**
+     * AK3 失败分类（[Ak3Failure]）：UI 用它在页面上给出「哪一类失败」，
+     * 比只有一句 message 更好定位（缺 busybox / 设备不匹配 / 超时 …）。
+     */
+    private val _ak3Failure = MutableStateFlow<Ak3Failure?>(null)
+    val ak3Failure: StateFlow<Ak3Failure?> = _ak3Failure.asStateFlow()
+
+    fun clearAk3Failure() {
+        _ak3Failure.value = null
+    }
+
+    // ———— 分区备份 ————
+
+    private val _backupState = MutableStateFlow(BackupUiState())
+    val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()
+
+    /** 清掉上一次备份的结果 / 错误（运行中不允许清）。 */
+    fun clearBackupState() {
+        if (_backupState.value.running) return
+        _backupState.value = BackupUiState()
+    }
+
+    /**
+     * 备份选中的分区（root 流式读取 → 边读边打进 zip → root 管道写进 /sdcard）。
+     *
+     * 前置条件只有 root：备份是**读**分区，不写分区，所以不要求 Bootloader 解锁。
+     */
+    fun startBackup(partitions: List<String>) {
+        if (_backupState.value.running) return
+        val requested = partitions.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (requested.isEmpty()) {
+            _backupState.value = BackupUiState(error = BackupErrorKind.NO_PARTITIONS)
+            return
+        }
+        if (_rootState.value != RootUiState.Granted) {
+            _backupState.value = BackupUiState(
+                error = BackupErrorKind.NO_ROOT,
+                errorDetail = "没有 root 权限，读不到 /dev/block/by-name",
+            )
+            return
+        }
+        viewModelScope.launch {
+            val logBuffer = StringBuilder()
+            fun log(line: String) {
+                synchronized(logBuffer) {
+                    if (logBuffer.isNotEmpty()) logBuffer.append(10.toChar())
+                    logBuffer.append(line)
+                }
+                _backupState.value = _backupState.value.copy(log = logBuffer.toString())
+            }
+            _backupState.value = BackupUiState(running = true)
+            log("backup start: " + requested.joinToString(", "))
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    repository.backupPartitions(
+                        partitions = requested,
+                        onProgress = { progress ->
+                            _backupState.value = _backupState.value.copy(progress = progress)
+                        },
+                        onLog = { line -> log(line) },
+                    )
+                }
+                _backupState.value = _backupState.value.copy(
+                    running = false,
+                    result = result,
+                    progress = _backupState.value.progress.copy(
+                        bytesRead = result.entries.sumOf { it.bytes },
+                        totalBytes = result.entries.sumOf { it.bytes },
+                        partitionIndex = result.entries.size,
+                        partitionCount = result.entries.size,
+                        bytesPerSecond = 0L,
+                    ),
+                )
+                log("backup done: " + result.displayPath)
+            } catch (e: BackupCancelledException) {
+                withContext(Dispatchers.IO) { repository.cleanupBackup() }
+                log("backup cancelled, partial file removed")
+                _backupState.value = _backupState.value.copy(
+                    running = false,
+                    result = null,
+                    error = BackupErrorKind.CANCELLED,
+                )
+            } catch (e: BackupException) {
+                log("backup failed: [" + e.failure.name + "] " + (e.message ?: ""))
+                _backupState.value = _backupState.value.copy(
+                    running = false,
+                    result = null,
+                    error = backupErrorKind(e.failure),
+                    errorDetail = e.message,
+                )
+            } catch (t: Throwable) {
+                log("backup failed: " + (t.message ?: t.javaClass.simpleName))
+                _backupState.value = _backupState.value.copy(
+                    running = false,
+                    result = null,
+                    error = BackupErrorKind.UNKNOWN,
+                    errorDetail = t.message,
+                )
+            }
+        }
+    }
+
+    /** 取消正在进行的备份：destroy dd / cat 进程，随后删掉半成品 zip。 */
+    fun cancelBackup() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.cancelBackup() }
+        }
+    }
+
+    private fun backupErrorKind(failure: BackupFailure): BackupErrorKind = when (failure) {
+        BackupFailure.NoRoot -> BackupErrorKind.NO_ROOT
+        BackupFailure.NoPartitions -> BackupErrorKind.NO_PARTITIONS
+        BackupFailure.InvalidName -> BackupErrorKind.INVALID_NAME
+        BackupFailure.ReadFailed -> BackupErrorKind.READ_FAILED
+        BackupFailure.WriteFailed -> BackupErrorKind.WRITE_FAILED
+    }
+
+    /** 选中的文件是不是 zip 包（AK3 页只接受 zip，非 zip 直接给提示）。 */
+    suspend fun isAk3Archive(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        repository.isAk3Archive(uri)
+    }
+
+    /**
+     * AK3 页专用的刷入入口：**只接受 AnyKernel3 的 zip**。
+     *
+     * 与 [flashImageToPartition] 的区别：不再 auto-detect / 不再回退到 dd 写裸镜像，
+     * 失败原因按 [Ak3Failure] 分类上报（UI 直接显示分类 + 原始 message）。
+     */
+    fun flashAk3Package(uri: Uri, partition: String = AK3_TARGET_PARTITION) {
+        if (_flashState.value.step.isRunning()) return
+        flashBlockReason()?.let { reason ->
+            _privilegeNotice.value = reason
+            appendLog("AK3 blocked: $reason")
+            return
+        }
+        viewModelScope.launch {
+            _flashState.value = FlashUiState(step = FlashStep.Preparing)
+            _ak3Failure.value = null
+            try {
+                val info = withContext(Dispatchers.IO) { repository.imageInfo(uri) }
+                appendLog("AK3 archive: " + info.name)
+                _flashState.value = FlashUiState(step = FlashStep.Flashing)
+                withContext(Dispatchers.IO) {
+                    repository.flashAk3(uri = uri, partition = partition) { line -> appendLog(line) }
+                }
+                _flashState.value = FlashUiState(step = FlashStep.Done)
+            } catch (e: Ak3Exception) {
+                _flashState.value = FlashUiState(step = FlashStep.Idle, error = FlashError.FLASH_FAILED)
+                _ak3Failure.value = e.failure
+                _ak3Notice.value = e.message
+                appendLog("AK3 failed: [" + e.failure.name + "] " + e.message)
+            } catch (t: Throwable) {
+                _flashState.value = FlashUiState(step = FlashStep.Idle, error = FlashError.FLASH_FAILED)
+                appendLog("AK3 failed: " + (t.message ?: t.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** 主动放弃本次刷写状态，清空日志。 */
+
     init {
         checkRoot()
         // 探测引擎可用性（涉及 assets 导出，放到 IO 线程）
@@ -231,6 +391,7 @@ class FlashingViewModel(private val repository: FlasherRepository) : ViewModel()
             } catch (e: Ak3Exception) {
                 // AK3 的失败原因必须原样告诉用户（缺 busybox / 设备不匹配 / 超时 …）
                 _flashState.value = FlashUiState(step = FlashStep.Idle, error = FlashError.FLASH_FAILED)
+                _ak3Failure.value = e.failure
                 _ak3Notice.value = e.message
                 appendLog("AK3 failed: [${e.failure.name}] ${e.message}")
             } catch (e: FlashException) {
@@ -262,6 +423,9 @@ class FlashingViewModel(private val repository: FlasherRepository) : ViewModel()
     }
 
     companion object {
+        /** AK3 脚本默认写的目标分区（AnyKernel3 包自己会用 BLOCK 覆盖；内核在 boot）。 */
+        const val AK3_TARGET_PARTITION = "boot"
+
         /** 由 Activity 注入依赖时使用。 */
         fun factory(context: Context): FlashingViewModel =
             FlashingViewModel(FlasherRepository(context.applicationContext))
