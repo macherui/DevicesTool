@@ -6,7 +6,7 @@ Android 设备工具集：**分区刷写 / 内核与 AnyKernel3 刷入 / USB（f
 
 | 项 | 值 |
 |---|---|
-| 包名 | `com.mahcrui.devicestool` |
+| 包名 | `com.machrui.devicestool` |
 | 版本 | 2.1（versionCode 6） |
 | 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
 | 界面库 | MIUIX **0.9.5-rc02**（Compose Multiplatform 1.13.0 / Kotlin 2.4.21） |
@@ -84,7 +84,7 @@ Android 设备工具集：**分区刷写 / 内核与 AnyKernel3 刷入 / USB（f
 
 ## 截图
 
-> 全部由 `app/src/test/java/com/mahcrui/devicestool/ui/ScreenshotTest.kt` 在 JVM 上真实渲染导出
+> 全部由 `app/src/test/java/com/machrui/devicestool/ui/ScreenshotTest.kt` 在 JVM 上真实渲染导出
 > （Robolectric + Compose，无需真机，也不含任何真机信息）：
 > `./gradlew :app:testDebugUnitTest --tests "*ScreenshotTest"`，产物在 `app/build/screenshots/`。
 
@@ -208,11 +208,11 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3) | AnyKernel3 内核包格式 | 见上游仓库 |
 
 > 以上只做**思路参考**（协议行为、交互范式、包格式），本仓库不包含它们的源码。
-> 例外：`app/src/main/java/com/mahcrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
+> 例外：`app/src/main/java/com/machrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
 > 效果衍生自 HyperNavBar 与 MIUIX（均为 Apache-2.0），经 HyperMusicCover 适配；这些文件头部保留
 > 原协议的 Apache-2.0 声明（`SPDX-License-Identifier: Apache-2.0`）。
 > ROM 查询 / 登录链路的协议行为参考 Updater-KMP：该仓库未发布 Maven 坐标，本工程没有把它作为依赖，
-> 对应实现（`com.mahcrui.devicestool.romquery` / `updater`）基于公开协议用 `HttpURLConnection` +
+> 对应实现（`com.machrui.devicestool.romquery` / `updater`）基于公开协议用 `HttpURLConnection` +
 > `org.json` 重写；其许可以上游仓库为准（本次整理环境无外网，未能离线核对它的 LICENSE 文件）。
 
 ## 第三方代码来源（精确清单）

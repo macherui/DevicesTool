@@ -38,7 +38,7 @@
     ├── gradle/、gradlew               Gradle Wrapper（Gradle 9.4.1）
     ├── app/                          Android 应用模块
     │   └── src/main/
-    │       ├── java/com/mahcrui/devicestool/
+    │       ├── java/com/machrui/devicestool/
     │       ├── res/
     │       └── assets/rustflash/<abi>/rustflash   ← 构建产物注入点
     └── local.properties              由 build.sh 自动生成（sdk.dir），不入版本库

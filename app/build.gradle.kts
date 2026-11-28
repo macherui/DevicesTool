@@ -6,20 +6,20 @@ plugins {
 }
 
 /** versionName 的唯一来源：defaultConfig 与 APK 文件名（DevicesTool-<版本>-<变体>.apk）都用它。 */
-val appVersionName = "2.1"
+val appVersionName = "2.2"
 
 android {
-    namespace = "com.mahcrui.devicestool"
+    namespace = "com.machrui.devicestool"
     // Compose Multiplatform 1.13（MIUIX 0.9.5 依赖）要求依赖方编译版本 ≥ API 37.1，
     // 本机 SDK 装有 android-37.2，故用 minor 版本 37.2。
     compileSdk = 37
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.mahcrui.devicestool"
+        applicationId = "com.machrui.devicestool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
+        versionCode = 7
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

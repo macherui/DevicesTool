@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/scripts/env.sh"
 
-PKG="com.mahcrui.devicestool"
+PKG="com.machrui.devicestool"
 VARIANT="debug"
 DO_LAUNCH=0
 DO_LOGCAT=0

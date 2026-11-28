@@ -107,7 +107,7 @@ export GRADLE_USER_HOME="<workspace>/toolchain/gradle-home"
 ./gradlew :app:compileDebugKotlin   # 编译
 ./gradlew :app:assembleDebug        # Debug APK（含 37.2 资源链接）
 ./gradlew :app:assembleRelease      # Release APK（R8 裁剪）
-./gradlew :app:testDebugUnitTest --tests 'com.mahcrui.devicestool.ui.ScreenshotTest'
+./gradlew :app:testDebugUnitTest --tests 'com.machrui.devicestool.ui.ScreenshotTest'
 # 截图产物：app/build/screenshots/*.png
 ```
 

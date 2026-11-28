@@ -49,7 +49,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 # 参考仓库 YuKongA/Updater-KMP 是一个 KMP + Compose Multiplatform 的**应用**（澎湃 ROM 版本查询），
 # 没有发布任何 Maven 坐标（仓库里只有 app/* + data/domain 内部模块，无 maven-publish），
 # 因此无法 `implementation("...")`；其必要的更新链路（GitHub Releases → 比对版本 → changelog →
-# 下载 APK → 系统安装器）已在 com.mahcrui.devicestool.updater 下用 HttpURLConnection + org.json 移植。
+# 下载 APK → 系统安装器）已在 com.machrui.devicestool.updater 下用 HttpURLConnection + org.json 移植。
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
