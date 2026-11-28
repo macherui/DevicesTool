@@ -6,27 +6,35 @@ import java.io.File
  * 一条要执行的命令。
  *
  * 用 **argv 列表**而不是拼好的命令行：直接以应用身份执行时（ProcessBuilder）不需要经过
- * shell，路径里有空格 / 中文也不会被拆错；只有 `su -c` 那一路才把它转成一行字符串
+ * shell，路径里有空格 / 中文也不会被拆错；只有 su -c 那一路才把它转成一行字符串
  * （[shellLine]，带 POSIX 单引号转义）。
+ *
+ * [env] 是额外环境变量：prague 链路（JANUS-KSU）按上游 README 支持
+ * `KSU_MODULE` / `KSU_LABEL` / `KSUD_SRC` 三个变量覆盖模块与 ksud 路径；
+ * xring 的 libexploit 会忽略未知变量，所以两边都塞同一份也不会出错。
  */
 data class TempRootCommand(
     val argv: List<String>,
     /** 本次链路对应的 profile id（日志 / 状态用）。 */
     val profileId: String,
+    /** 额外环境变量（默认空）。 */
+    val env: Map<String, String> = emptyMap(),
 ) {
-    /** 转成 `su -c` 接受的一行命令。 */
+    /** 转成 su -c 接受的一行命令。 */
     fun shellLine(): String = argv.joinToString(" ") { quote(it) }
 
     companion object {
         /**
-         * POSIX 单引号转义：不含特殊字符时原样返回，否则包一层单引号并把内部的 `'` 换成
-         * `'\''`。Android 的 `su` 把参数交给 `sh -c`，按这条规则转义一定安全。
+         * POSIX 单引号转义：不含特殊字符时原样返回，否则包一层单引号并把内部的 ' 换成
+         * '\''。Android 的 su 把参数交给 sh -c，按这条规则转义一定安全。
          */
         fun quote(arg: String): String {
             if (arg.isEmpty()) return "''"
-            val needsQuote = arg.any { it == ' ' || it == '\t' || it == '\'' || it == '"' ||
-                it == '\$' || it == '\\' || it == '&' || it == '|' || it == ';' ||
-                it == '(' || it == ')' || it == '<' || it == '>' || it == '*' || it == '?' }
+            val needsQuote = arg.any {
+                it == ' ' || it == '\t' || it == '\'' || it == '"' ||
+                    it == '\$' || it == '\\' || it == '&' || it == '|' || it == ';' ||
+                    it == '(' || it == ')' || it == '<' || it == '>' || it == '*' || it == '?'
+            }
             if (!needsQuote) return arg
             return "'" + arg.replace("'", "'\\''") + "'"
         }
@@ -36,30 +44,59 @@ data class TempRootCommand(
 /**
  * 按 profile 构造命令。
  *
- * 参数来自 CVE 仓库文档，不是自己编的：
+ * 参数来自上游仓库文档，不是自己编的：
  *  - `tools/realcred/README.md`：`./exp --mode=real_cred`，profile 走 `--profile PATH`
  *    （默认 `/data/local/tmp/cve99491/profile.json`），工作目录走 `--workdir`；
  *  - profile.json 的 `ksu_workdir` 也是 `/data/local/tmp/cve99491`，但那是 **shell 域**才写得进的
- *    目录；本应用只能退到自己的私有目录（见 [build] 的 `workDir`）。
+ *    目录；本应用只能退到自己的私有目录（见 [build] 的 `workDir`）；
+ *  - JANUS-KSU 的 `bin/exploit-prague-99491` 默认从 `/data/local/tmp/kernelsu-prague.ko`
+ *    与 `/data/local/tmp/ksud_src` 读模块 / ksud，用环境变量可覆盖（见 [buildFromPack]）。
  */
 object TempRootCommandBuilder {
 
-    /** 构造 argv（`argv[0]` = 入口绝对路径）。 */
+    /** 构造 argv（argv[0] = 入口绝对路径）。 */
     fun build(
-        profile: TempRootProfile,
+        entry: TempRootEntry,
         staged: TempRootStaged,
         workDir: File,
     ): TempRootCommand {
         val argv = mutableListOf<String>()
         argv += staged.entry.absolutePath
-        argv += profile.arguments
+        argv += entry.arguments
         // 需要 profile.json 的链路（realcred）：显式给 --profile + --workdir，
         // 不让二进制去猜 /data/local/tmp（应用私有目录才是它写得到的）
-        if (profile.extras.contains("profile.json")) {
+        if (entry.extras.contains("profile.json")) {
             argv += "--profile=" + File(workDir, "profile.json").absolutePath
             argv += "--workdir=" + workDir.absolutePath
         }
-        return TempRootCommand(argv = argv, profileId = profile.id)
+        return TempRootCommand(argv = argv, profileId = entry.id)
+    }
+
+    /**
+     * 已导入链路包的命令：入口是包里的 exploit，模块 / ksud 走环境变量。
+     *
+     * @param entry 命中的 profile
+     * @param dir 包目录（`packs/<family>/`）
+     * @param exploit 入口（`exploit`）
+     * @param module 包内的 `ksu.ko`（可空）
+     * @param ksud 包内的 `ksud`（可空）
+     */
+    fun buildFromPack(
+        entry: TempRootEntry,
+        dir: File,
+        exploit: File,
+        module: File?,
+        ksud: File?,
+    ): TempRootCommand {
+        val argv = mutableListOf<String>()
+        argv += exploit.absolutePath
+        argv += entry.arguments
+        val env = LinkedHashMap<String, String>()
+        if (module != null) env["KSU_MODULE"] = module.absolutePath
+        if (ksud != null) env["KSUD_SRC"] = ksud.absolutePath
+        env["KSU_LABEL"] = entry.family.label
+        env["KSU_WORKDIR"] = dir.absolutePath
+        return TempRootCommand(argv = argv, profileId = entry.id, env = env)
     }
 
     /** 以已有 root 身份执行时的 argv（`su -c "<一行命令>"`）。 */
@@ -80,6 +117,9 @@ data class TempRootRunResult(
  *
  * 生产实现是 [SystemTempRootProcessHost]（ProcessBuilder + 双线程读流 + 超时强杀）；
  * 单测注入假实现，于是「命令怎么拼、输出怎么回显、结果怎么判定」都能在纯 JVM 里验证。
+ *
+ * 带 [env] 的重载有默认实现（忽略环境变量转调三参版本）：老的假实现不必改也能跑，
+ * 但生产实现要覆盖它才能真正把 KSU_MODULE / KSUD_SRC 传给二进制。
  */
 interface TempRootProcessHost {
     fun run(
@@ -87,6 +127,14 @@ interface TempRootProcessHost {
         timeoutMs: Long,
         onLine: (TempRootStream, String) -> Unit,
     ): TempRootRunResult
+
+    /** 带环境变量的执行（默认忽略环境变量）。 */
+    fun run(
+        argv: List<String>,
+        timeoutMs: Long,
+        env: Map<String, String>,
+        onLine: (TempRootStream, String) -> Unit,
+    ): TempRootRunResult = run(argv, timeoutMs, onLine)
 }
 
 /**
@@ -109,13 +157,17 @@ object TempRootVerdict {
     const val SHELL_CONTEXT: String = "u:r:shell:s0"
 
     /**
-     * 「自检拒绝」类输出 —— `vuln_precheck.h` 的原话：
-     * `refusing to run` / `tracefs is not usable` / `cannot confirm the vulnerability`。
+     * 「自检拒绝」类输出 —— 上游 `vuln_precheck.h` 的原话：
+     * `refusing to run` / `tracefs is not usable` / `cannot confirm the vulnerability`；
+     * JANUS-KSU / XRING-KSU 的脚本门禁则是 `ABORT` / `exit 32` / `exit 33`。
      */
     private val PRECHECK_MARKERS = listOf(
         "refusing to run",
         "tracefs is not usable",
         "cannot confirm the vulnerability",
+        "kernel not supported",
+        "device not supported",
+        "unsupported kernel",
     )
 
     /** 「权限被拒」类输出：SELinux 的 avc 拒绝、errno 13 / 1、以及 uhid 打不开。 */
@@ -125,6 +177,12 @@ object TempRootVerdict {
         "operation not permitted",
         "/dev/uhid",
     )
+
+    /** 上游脚本的内核 / 机型门禁退出码（`exit 32` / `exit 33`）。 */
+    const val EXIT_KERNEL_MISMATCH: Int = 32
+
+    /** 机型不符。 */
+    const val EXIT_DEVICE_MISMATCH: Int = 33
 
     /** `id` 输出是否是 uid=0。 */
     fun isRoot(idOutput: String?): Boolean =
@@ -171,6 +229,9 @@ object TempRootVerdict {
         if (timedOut) return TempRootFailureReason.Timeout
         if (rootGranted) return null
         if (looksPrecheckRefused(output)) return TempRootFailureReason.PrecheckRefused
+        // 上游脚本的内核 / 机型门禁：退出码本身就说明了原因
+        if (exitCode == EXIT_KERNEL_MISMATCH) return TempRootFailureReason.UnsupportedProfile
+        if (exitCode == EXIT_DEVICE_MISMATCH) return TempRootFailureReason.UnsupportedProfile
         if (exitCode != 0) {
             if (!inShellDomain && looksDenied(output)) return TempRootFailureReason.ShellDomainRequired
             return TempRootFailureReason.NonZeroExit
@@ -181,11 +242,17 @@ object TempRootVerdict {
 }
 
 /**
- * 「临时 Root」的执行器：检查 → 导出 → 执行 → `su -c id` 判定。
+ * 「临时 Root」的执行器：复核 → 导出 / 校验包 → 执行 → `su -c id` 判定。
  *
  * **不自动运行**：只有页面上「开始」+ 二次确认之后，UI 才会创建它并调用 [execute]。
  * 每次只跑一次；不重试、不自动恢复、失败后不影响任何其它流程（与刷写完全解耦：
  * 这里既不读也不写 `flashBlockReason`）。
+ *
+ * 三道门禁在代码里的位置：
+ *  1. 页面进入时 [TempRootProfiles.match] 决定按钮能不能点；
+ *  2. 用户点「开始」→ 官方二次确认对话框；
+ *  3. **本类 [execute] 开头再跑一遍** [TempRootProfiles.match]，并要求命中的 entry 与页面选中的
+ *     一致；选了导入包时还要过 [TempRootPackVerify]（内核后缀 / 文件在不在 / sha256 没变）。
  *
  * 线程模型：本类**全同步**（阻塞），调用方负责放到 IO 线程。
  */
@@ -206,6 +273,18 @@ class TempRootRunner(
     private val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     /** 置可执行位之后的兜底动作（生产传一次 `chmod 755`；单测传 null）。 */
     private val afterChmod: ((File) -> Unit)? = null,
+    /** 导入包根目录（生产 = `filesDir/temproot/packs`）。 */
+    private val packRoot: File = File(stageRoot, "packs"),
+    /** 取文件 sha256（单测注入假实现）。 */
+    private val packHasher: (File) -> String = { TempRootPack.sha256(it) },
+    /**
+     * 执行通道（v2.6）。
+     *
+     * 真正的分叉在注入的 [TempRootProcessHost] 上：Shizuku 通道传 [ShizukuShellHost]
+     * （见 [TempRootChannelFactory]），它在真正 spawn 之前把入口发布到 `/data/local/tmp`
+     * 并把 argv / env 改写成远端路径。本字段只负责在日志里打一行「通道=…」方便排查。
+     */
+    private val channel: ExecutionChannel = ExecutionChannel.InApp,
 ) {
 
     companion object {
@@ -216,14 +295,19 @@ class TempRootRunner(
     /**
      * 跑一次完整流程。
      *
-     * @param profile 页面上命中的 profile（调用方已经过 [TempRootProfiles.match]）
+     * @param entry 页面上命中的 profile（调用方已经过 [TempRootProfiles.match]）
+     * @param source 用内置包还是已导入的链路包
      * @param emit 逐行回显（UI 负责写日志卡 + AppLog）
      * @return 终态（成功 / 失败），不会抛异常
      */
-    fun execute(profile: TempRootProfile, emit: (TempRootStream, String) -> Unit): TempRootState {
+    fun execute(
+        entry: TempRootEntry,
+        source: TempRootChainSource = TempRootChainSource.Builtin,
+        emit: (TempRootStream, String) -> Unit,
+    ): TempRootState {
         fun log(text: String) = emit(TempRootStream.App, text)
 
-        // —— 1. 再核对一次设备事实（页面打开到点「开始」之间可能换了机器/刷了内核）——
+        // —— 1. 再核对一次设备事实（页面打开到点「开始」之间可能换了机器 / 升了系统）——
         val facts = factsProvider()
         log(
             "device kernel=" + facts.kernelRelease +
@@ -235,24 +319,26 @@ class TempRootRunner(
                 " uid=" + uidProvider() +
                 " selinux=" + selinuxProvider(),
         )
+        log("链路：" + entry.family.id + " / " + entry.id + " · 来源=" + source.display)
+        log("通道=" + channel.logTag)
         when (val match = TempRootProfiles.match(facts)) {
-            is TempRootMatch.Unsupported -> {
-                log("profile 不匹配：" + match.reason.name + "（kernel=" + match.kernelRelease + "）")
-                return TempRootState.Failed(
-                    reason = TempRootFailureReason.UnsupportedProfile,
-                    detail = match.reason.name,
-                )
-            }
-
             is TempRootMatch.Supported -> {
-                if (match.profile.id != profile.id) {
-                    log("profile 变了：" + profile.id + " -> " + match.profile.id)
+                if (match.entry.id != entry.id) {
+                    log("profile 变了：" + entry.id + " -> " + match.entry.id)
                     return TempRootState.Failed(
                         reason = TempRootFailureReason.UnsupportedProfile,
-                        detail = match.profile.id,
+                        detail = match.entry.id,
                     )
                 }
-                log("profile 命中：" + match.profile.id + "（" + match.profile.label + "）")
+                log("profile 复核通过：" + match.entry.id + "（" + match.entry.label + "）")
+            }
+
+            else -> {
+                log("profile 复核未通过：" + match.code)
+                return TempRootState.Failed(
+                    reason = TempRootFailureReason.UnsupportedProfile,
+                    detail = match.code,
+                )
             }
         }
 
@@ -266,78 +352,184 @@ class TempRootRunner(
             )
         }
 
-        // —— 3. 导出资产 ——
-        val workDir = File(stageRoot, profile.id)
-        when (val staged = TempRootAssets.stage(profile, assetSource, workDir, afterChmod = afterChmod)) {
+        // —— 3. 准备要执行的入口：内置资产导出 / 导入包复核 ——
+        val preparation = prepare(entry, source, facts) { text -> log(text) }
+        val prepared = when (preparation) {
+            is TempRootPreparation.Failed -> return preparation.state
+            is TempRootPreparation.Ok -> preparation
+        }
+
+        // —— 4. 执行 ——
+        val command = prepared.command
+        log("执行：" + command.shellLine())
+        if (command.env.isNotEmpty()) {
+            log("环境变量：" + command.env.keys.joinToString(", ") { it + "=" + command.env[it] })
+        }
+        val output = mutableListOf<String>()
+        val result = try {
+            host.run(command.argv, timeoutMs, command.env) { stream, text ->
+                output += text
+                emit(stream, text)
+            }
+        } catch (t: Throwable) {
+            log("启动异常：" + (t.message ?: t.javaClass.simpleName))
+            return TempRootState.Failed(
+                reason = TempRootFailureReason.ProcessStartFailed,
+                detail = t.message ?: t.javaClass.simpleName,
+            )
+        }
+        log("退出码=" + result.exitCode + " 超时=" + result.timedOut)
+
+        // —— 5. 用 su -c id 出结论 ——
+        val suAfter = suProbe()
+        val granted = TempRootVerdict.isRoot(suAfter)
+        val inShell = TempRootVerdict.inShellDomain(selinuxProvider())
+        val reason = TempRootVerdict.classify(
+            exitCode = result.exitCode,
+            timedOut = result.timedOut,
+            startError = result.startError,
+            output = output,
+            rootGranted = granted,
+            inShellDomain = inShell,
+        )
+        if (reason == null && granted) {
+            log("su -c id：" + (suAfter ?: "").trim())
+            return TempRootState.Succeeded(
+                profileId = entry.id,
+                rootIdLine = (suAfter ?: "").trim(),
+                elapsedMs = 0L,
+            )
+        }
+        val detail = when (reason) {
+            TempRootFailureReason.ShellDomainRequired ->
+                "uid=" + uidProvider() + " selinux=" + selinuxProvider() + "（需要 shell 域 / uid 2000）"
+
+            TempRootFailureReason.NonZeroExit -> "exit=" + result.exitCode
+            TempRootFailureReason.PrecheckRefused -> lastMarker(output)
+            else -> result.startError ?: ""
+        }
+        log("结论：" + (reason ?: TempRootFailureReason.RootNotGranted).name + " " + detail)
+        return TempRootState.Failed(
+            reason = reason ?: TempRootFailureReason.RootNotGranted,
+            detail = detail,
+        )
+    }
+
+    /** 准备好的入口：命令 + （可选）导出目录。 */
+    private sealed interface TempRootPreparation {
+
+        data class Ok(val command: TempRootCommand) : TempRootPreparation
+
+        data class Failed(val state: TempRootState.Failed) : TempRootPreparation
+    }
+
+    /** 内置包 → 导出资产；导入包 → 运行前复核（第三次门禁）。 */
+    private fun prepare(
+        entry: TempRootEntry,
+        source: TempRootChainSource,
+        facts: DeviceFacts,
+        log: (String) -> Unit,
+    ): TempRootPreparation = when (source) {
+        TempRootChainSource.Builtin -> prepareBuiltin(entry, log)
+        is TempRootChainSource.Imported -> preparePack(entry, source.manifest, facts, log)
+    }
+
+    private fun prepareBuiltin(entry: TempRootEntry, log: (String) -> Unit): TempRootPreparation {
+        if (!entry.isBuiltin || entry.exploit.isNullOrBlank()) {
+            log("这条链路没有内置包：" + entry.id)
+            return TempRootPreparation.Failed(
+                TempRootState.Failed(
+                    reason = TempRootFailureReason.PackMissing,
+                    detail = entry.family.id,
+                ),
+            )
+        }
+        val workDir = File(stageRoot, entry.id)
+        return when (val staged = TempRootAssets.stage(entry, assetSource, workDir, afterChmod = afterChmod)) {
             is TempRootStageResult.Missing -> {
                 log("缺少资产：" + staged.assetPaths.joinToString(", "))
-                return TempRootState.Failed(
-                    reason = TempRootFailureReason.MissingAsset,
-                    detail = staged.assetPaths.joinToString(", "),
+                TempRootPreparation.Failed(
+                    TempRootState.Failed(
+                        reason = TempRootFailureReason.MissingAsset,
+                        detail = staged.assetPaths.joinToString(", "),
+                    ),
                 )
             }
 
             is TempRootStageResult.Failed -> {
                 log("导出失败：" + staged.message)
-                return TempRootState.Failed(
-                    reason = TempRootFailureReason.StageFailed,
-                    detail = staged.message,
+                TempRootPreparation.Failed(
+                    TempRootState.Failed(
+                        reason = TempRootFailureReason.StageFailed,
+                        detail = staged.message,
+                    ),
                 )
             }
 
             is TempRootStageResult.Ok -> {
-                log("已导出 " + staged.staged.files.size + " 个文件，共 " + staged.staged.totalBytes + " 字节 → " + workDir.absolutePath)
-
-                // —— 4. 执行 ——
-                val command = TempRootCommandBuilder.build(profile, staged.staged, workDir)
-                log("执行：" + command.shellLine())
-                val output = mutableListOf<String>()
-                val result = try {
-                    host.run(command.argv, timeoutMs) { stream, text ->
-                        output += text
-                        emit(stream, text)
-                    }
-                } catch (t: Throwable) {
-                    log("启动异常：" + (t.message ?: t.javaClass.simpleName))
-                    return TempRootState.Failed(
-                        reason = TempRootFailureReason.ProcessStartFailed,
-                        detail = t.message ?: t.javaClass.simpleName,
-                    )
-                }
-                log("退出码=" + result.exitCode + " 超时=" + result.timedOut)
-
-                // —— 5. 用 su -c id 出结论 ——
-                val suAfter = suProbe()
-                val granted = TempRootVerdict.isRoot(suAfter)
-                val inShell = TempRootVerdict.inShellDomain(selinuxProvider())
-                val reason = TempRootVerdict.classify(
-                    exitCode = result.exitCode,
-                    timedOut = result.timedOut,
-                    startError = result.startError,
-                    output = output,
-                    rootGranted = granted,
-                    inShellDomain = inShell,
+                log(
+                    "已导出 " + staged.staged.files.size + " 个文件，共 " + staged.staged.totalBytes +
+                        " 字节 → " + workDir.absolutePath,
                 )
-                if (reason == null && granted) {
-                    log("su -c id：" + (suAfter ?: "").trim())
-                    return TempRootState.Succeeded(
-                        profileId = profile.id,
-                        rootIdLine = (suAfter ?: "").trim(),
-                        elapsedMs = 0L,
-                    )
-                }
-                val detail = when (reason) {
-                    TempRootFailureReason.ShellDomainRequired ->
-                        "uid=" + uidProvider() + " selinux=" + selinuxProvider() + "（需要 shell 域 / uid 2000）"
+                TempRootPreparation.Ok(
+                    TempRootCommandBuilder.build(entry, staged.staged, workDir),
+                )
+            }
+        }
+    }
 
-                    TempRootFailureReason.NonZeroExit -> "exit=" + result.exitCode
-                    TempRootFailureReason.PrecheckRefused -> lastMarker(output)
-                    else -> result.startError ?: ""
+    private fun preparePack(
+        entry: TempRootEntry,
+        manifest: TempRootPackManifest,
+        facts: DeviceFacts,
+        log: (String) -> Unit,
+    ): TempRootPreparation {
+        val verified = TempRootPackVerify.verify(
+            entry = entry,
+            manifest = manifest,
+            packRoot = packRoot,
+            kernelRelease = facts.kernelRelease,
+            hasher = packHasher,
+        )
+        return when (verified) {
+            is TempRootPackVerify.Outcome.Rejected -> {
+                log("链路包复核未通过：" + verified.issue.name + " " + verified.detail)
+                val reason = when (verified.issue) {
+                    TempRootPackIssue.ManifestMissing,
+                    TempRootPackIssue.ExploitMissing,
+                    -> TempRootFailureReason.PackMissing
+
+                    TempRootPackIssue.ChecksumMismatch,
+                    TempRootPackIssue.KernelSuffixInvalid,
+                    -> TempRootFailureReason.PackChanged
+
+                    else -> TempRootFailureReason.PackInvalid
                 }
-                log("结论：" + (reason ?: TempRootFailureReason.RootNotGranted).name + " " + detail)
-                return TempRootState.Failed(
-                    reason = reason ?: TempRootFailureReason.RootNotGranted,
-                    detail = detail,
+                TempRootPreparation.Failed(
+                    TempRootState.Failed(reason = reason, detail = verified.issue.name),
+                )
+            }
+
+            is TempRootPackVerify.Outcome.Ok -> {
+                afterChmod?.invoke(verified.exploit)
+                verified.ksud?.let { afterChmod?.invoke(it) }
+                val files = listOfNotNull(verified.exploit, verified.module, verified.ksud)
+                log(
+                    "链路包复核通过：" + manifest.family + " · " + manifest.label +
+                        " · exploit sha256=" + manifest.sha256.take(12) +
+                        " · 目录 " + verified.dir.absolutePath,
+                )
+                if (verified.module == null && verified.ksud == null) {
+                    log("提示：包内没有 ksu.ko / ksud，需自备（否则最后一步会失败）")
+                }
+                TempRootPreparation.Ok(
+                    TempRootCommandBuilder.buildFromPack(
+                        entry = entry,
+                        dir = verified.dir,
+                        exploit = verified.exploit,
+                        module = verified.module,
+                        ksud = verified.ksud,
+                    ),
                 )
             }
         }
@@ -346,7 +538,7 @@ class TempRootRunner(
     /** 失败补充说明：输出里第一条能说明问题的行（不含设备标识）。 */
     private fun lastMarker(output: List<String>): String =
         output.firstOrNull { line ->
-            listOf("refusing to run", "tracefs", "cannot confirm").any {
+            listOf("refusing to run", "tracefs", "cannot confirm", "not supported").any {
                 line.contains(it, ignoreCase = true)
             }
         }?.trim().orEmpty()

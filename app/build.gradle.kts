@@ -6,7 +6,7 @@ plugins {
 }
 
 /** versionName 的唯一来源：defaultConfig 与 APK 文件名（DevicesTool-<版本>-<变体>.apk）都用它。 */
-val appVersionName = "2.5"
+val appVersionName = "2.6"
 
 android {
     namespace = "com.machrui.devicestool"
@@ -19,7 +19,7 @@ android {
         applicationId = "com.machrui.devicestool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 10
+        versionCode = 11
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -96,6 +96,13 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.documentfile)
+
+    // Shizuku：以 shell（uid 2000）身份执行链路二进制。
+    // api = Shizuku.pingBinder / checkSelfPermission / requestPermission / getBinder + AIDL IShizukuService；
+    // provider = 清单里的 ShizukuProvider（负责把 manager 的 binder 交给本应用进程）。
+    // 两个产物都只有几十 KB（api 25 KB / provider 7 KB），对 APK 体积影响可忽略。
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     // Miuix — MIUI-style Compose UI library
     implementation(libs.miuix.ui)

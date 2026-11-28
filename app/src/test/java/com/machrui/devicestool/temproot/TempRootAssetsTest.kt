@@ -34,7 +34,7 @@ class TempRootAssetsTest {
         )
         val chmodded = mutableListOf<String>()
         val result = TempRootAssets.stage(
-            profile = profile,
+            entry = profile,
             source = source,
             destDir = dir,
             chmod = { target -> chmodded += target.name; true },

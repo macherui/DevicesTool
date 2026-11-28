@@ -1,6 +1,6 @@
 # 更新日志
 
-## v2.6（未发布）
+## v2.6（2026-11-28）
 
 > 版本号由发布流程统一修改，本段先记录功能。既有 566 例单测全部保持全绿。
 
@@ -44,6 +44,131 @@
 - 新增截图用例 6 例（不支持态 / 支持态 / 二次确认弹窗 / 中文不支持态），
   产物 `app/build/screenshots/86-temproot-unsupported.png`、`87-temproot-supported.png`、
   `88-temproot-confirm.png`、`89-temproot-zh-unsupported.png`。
+
+### 临时 Root：多机型族 + 外部链路包导入（v2.6 内追加）
+
+#### 新增
+
+- **机型族注册表**：`temproot/TempRootProfile.kt` 重写为数据驱动的
+  `Family（pyb110 / vermeer / pd2505 / prague / xring）× 机型代号` 表，每条含内核 build 规则
+  （`Exact` 完整串 / `Suffix` 后缀精确匹配）、页大小、ABI、所需入口域（shell / uid 2000）、
+  可用链路二进制名、说明与「已知不兼容 build」。匹配结果扩成 `Supported(entry)` /
+  `KernelMismatch(expected, actual)` / `DeviceMismatch` / `PageSizeMismatch` / `AbiMismatch` /
+  `KnownIncompatibleBuild` / `EmptyKernel`，页面把「当前设备 / 内核 / 匹配到哪一族 / 期望 vs 实际 /
+  为什么不行」全部列出来；
+  - 六个机型：OnePlus PYB110（6.18.21，完整串）、Redmi K70 `vermeer`（5.15.178，完整串）、
+    iQOO 15 `PD2505`（6.12.58，完整串）、REDMI K90 Max `prague` + K Pad 2 `yili`
+    （后缀 `-abogki536749445-4k`）、玄戒 O1 `violin` / `jinghu` / `dijun`（后缀 `-abogki553682993-4k`）；
+  - XRING 旧 build `-abogki538445360-4k`（OS4.0.0.14 及更早）单独判 `KnownIncompatibleBuild`：
+    符号表与 v2 不同，带错地址跑会 panic，不能笼统地说「不支持」。
+- **外部链路包导入**（新增 `temproot/TempRootPack.kt`、`TempRootPacks.kt`、`TempRootJson.kt`、
+  `TempRootPackAndroid.kt`）：
+  - 包格式（`*.dtpack`，本质是 zip）：`pack.json`（family / devices / kernelSuffix / pageSize / abi /
+    entry / label / builtAt / ksudVariant）+ `exploit`（ELF64·AArch64）+ 可选 `ksu.ko` / `ksud` /
+    `SHA256SUMS`（后两者缺省时页面提示「需自备 ksud / .ko」）；
+  - 导入流程：`OpenDocument` 选包 → 拷到缓存（边拷边卡 64 MB）→ 结构校验 → 解到
+    `filesDir/temproot/packs/<family>/`（目录 `chmod 700`、可执行文件 `chmod 755`）→
+    清单写 SharedPreferences（family / label / size / importedAt / sha256 + 内核后缀与机型）→
+    页面列出已导入包并可删除；
+  - 校验项：必需文件、`pack.json` 字段（**缺字段容忍**，只有 family / kernelSuffix 必需）、
+    ELF 头（magic / ELF64 / little-endian / AArch64）、条目白名单、路径穿越（`..` / 绝对路径 /
+    反斜杠 / 子目录）、**符号链接**（自读 zip 中央目录的 external attributes）、单条 / 总计 / 条目数上限、
+    `SHA256SUMS` 逐条校验；**只存储与校验，绝不执行任何东西**；
+  - 纯 JVM 实现（`java.util.zip` + 自写迷你 JSON），单测不需要 Robolectric。
+- **`scripts/build_temproot_pack.sh`**：由本地解压的三份上游仓库生成合规链路包
+  （`prague` / `xring`；KSU 变体 kernelsu / sukisu / ksunext / 7kimisu / nova），自动写 `pack.json`
+  与 `SHA256SUMS`，固定时间戳（同一输入两次产出 sha256 一致）；**只生成包，不内置到 APK**。
+  实测（`--variant kernelsu`）：`temproot-prague-kernelsu.dtpack` **4,865,430 字节**（exploit + ksu.ko + ksud）、
+  `temproot-xring-kernelsu.dtpack` **1,023,368 字节**（上游这个变体没有 ksud，包内只有 exploit + ksu.ko，
+  页面会提示「需自备 ksud」）；两包合计约 5.6 MB，正是「不内置、改为导入」省下的 APK 体积。
+
+#### 变更
+
+- **运行前复核（第三道门禁）**：`TempRootRunner.execute(entry, source, emit)` 现在接收「链路来源」，
+  开头重跑 profile 比对；用导入包时再复核内核后缀仍匹配 `uname -r`、文件还在、exploit 的 sha256 与清单
+  一致（被替换 / 系统升级后包作废 → `PackChanged`）；内置包仍走 assets 导出 + 全零内容拒绝；
+- **`TempRootProcessHost` 增加 `env` 重载**（默认实现忽略 env，老实现不必改）：导入包的
+  `ksu.ko` / `ksud` 通过 `KSU_MODULE` / `KSUD_SRC` 传给二进制（上游默认去读 `/data/local/tmp`，
+  普通应用写不进去）；
+- `TempRootFailureReason` 追加 `PackMissing` / `PackInvalid` / `PackChanged`；
+- 页面新增「链路包」卡（内置包 / 已导入包 / 导入 / 删除 / 使用中 + 缺 ksud·.ko 提示），
+  设备卡新增「链路机型族 / 链路 profile / 入口域」三行与「期望 / 实际 / 该族机型」对照；
+- 内置资产与 `pyb110-61821` 完全不变（仍是 `exp` + `profile.json`，约 2.3 MB），APK 体积不涨。
+
+#### 测试
+
+- 新增纯 JVM 单测：profile 家族匹配（6 机型各一条 + jinghu/dijun + 已知不兼容 + 页大小 / ABI /
+  机型不符 / 后缀必须精确）、链路包结构与校验（结构缺失、非 ELF、ELF32、x86、路径穿越、绝对路径、
+  子目录、符号链接、超限、重名、SHA256 不符 / 引用不存在文件、`pack.json` 缺字段容忍）、
+  清单持久化（编解码 / 坏条目跳过 / prune / 删除）、readiness、运行前复核 8 种；
+  `TempRootRunnerTest` 追加导入包 4 例（缺包 / 被替换 / 正常跑并带 KSU 环境变量 / 外部族误用内置包）；
+- 新增截图 3 张：`90-temproot-builtin-pack-ready.png`、`91-temproot-imported-packs.png`、
+  `92-temproot-import-rejected.png`；
+- 全量单测 **719 例**（原 617 例；其中「多机型族 + 链路包导入」净增 64 例：`TempRootProfileTest` 12→18、
+  新增 `TempRootPackTest` 30 例与 `TempRootPacksTest` 21 例、`TempRootRunnerTest` 14→18、
+  `TempRootScreenshotTest` 6→9），全绿。
+
+### Shizuku 执行通道（v2.6 内追加）
+
+#### 新增
+
+- **Shizuku 依赖**（`gradle/libs.versions.toml` + `app/build.gradle.kts`）：`dev.rikka.shizuku:api` 与
+  `dev.rikka.shizuku:provider` **13.1.5**（Maven Central 上的 latest；两个产物合计约 32 KB）。`api` 的
+  `aidl` 以 compile scope 传递依赖进来，不需要再写第三个坐标。
+- **`AndroidManifest.xml` 注册 `rikka.shizuku.ShizukuProvider`**（官方写法）：
+  `android:authorities="${applicationId}.shizuku"`、`enabled/exported=true`、`multiprocess=false`、
+  `android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"` —— 这是 signature|privileged 权限，
+  只有 shell / root 身份的 Shizuku 拿得到，等于把导出的 provider 限定给 Shizuku 自己。
+- **`temproot/ShizukuBridge.kt`**：
+  - `ShizukuStatus` 四态（未安装 / 未运行 / 未授权 / 已授权）+ **纯函数**
+    `status(installed, binderAvailable, permissionGranted)`，以及需求签名的
+    `status(context, binderAvailable, permissionGranted)`（Context 只用来问 PackageManager「装没装」）；
+  - 运行时薄封装：`isBinderAvailable()` / `hasPermission()` / `requestPermission()` /
+    `shouldShowRequestRationale()` / `observePermission` / `observeBinder`（异常一律吞成 false）；
+  - `newShellProcess(argv, env, workDir)`：**13.1.5 的 `Shizuku.newProcess` 是 `private static`**（`javap` 核对
+    未公开），所以调用 `IShizukuService.Stub.asInterface(Shizuku.getBinder()).newProcess(...)` —— 与库内部
+    `requireService().newProcess(...)` **逐字节等价**（`onBinderReceived()` 里就是
+    `service = IShizukuService.Stub.asInterface(binder)`）；`IRemoteProcess` 用自写的 `ShizukuProcess`
+    包成标准 `Process`（映射关系照抄库的 `ShizukuRemoteProcess`），所有失败统一包成 `ShizukuError`。
+- **`temproot/TempRootChannel.kt`**：
+  - `ExecutionChannel { InApp, Shizuku }`（日志里就是 `通道=Shizuku` / `通道=应用内`）；
+  - `TempRootChannelPolicy.decide(profileSupported, shizuku, allowInAppFallback)`：**门禁矩阵纯函数**；
+  - `TempRootShellLayout`：远端目录 `/data/local/tmp/devicestool-temproot/<entryId>/`、路径段净化（防穿越）、
+    `mkdir -p` / `cat >` / `chmod 755` / `wc -c` / `rm -rf` 命令构造、argv 与 env
+    （`KSU_MODULE` / `KSUD_SRC` / `KSU_WORKDIR`）的路径改写；
+  - `ShizukuRemotePublisher`：逐个文件「应用进程读字节 → 写进 `sh -c 'cat > 远端路径'` 的 stdin」，
+    写完 `wc -c` 回读核对字节数，最后 `chmod 755` 入口；
+  - `ShizukuShellHost : TempRootProcessHost`：对 Runner **完全透明**，在真正 spawn 之前完成
+    「发布 → 改写 argv/env → 以 shell 身份执行 → 清理远端目录」；
+  - `TempRootChannelFactory.create(context, channel)`：按通道注入 host（Shizuku / 应用内）。
+
+#### 变更
+
+- **「临时 Root」页新增「执行通道」卡**（链路包卡与操作卡之间）：显示 Shizuku 四态、`授权 Shizuku`、
+  `打开 Shizuku`（未安装时跳应用商店）、`刷新`，以及「仍然尝试应用内执行（几乎必然失败）」勾选；
+- **「开始」门禁**：`profile 匹配 && (Shizuku 已授权 || 勾选兜底)`；点「开始」时还会**重新判一次**
+  （进页面到此刻 Shizuku 可能被关掉 / 撤销授权）→ 不通过就 `fail(ShizukuUnavailable, 原因)` 并停手，
+  **绝不静默回落到应用内执行**（否则等于绕过运行前复核、把失败原因糊成 permission denied）；
+- `TempRootFailureReason` 追加 `ShizukuUnavailable`；`TempRootRunner` 构造参数追加
+  `channel: ExecutionChannel = InApp` 并在设备事实后打一行 `通道=…`；
+- 日志另加「已发布 N 个文件（M 字节）→ /data/local/tmp/…，入口 chmod 755」与「已清理远端目录」。
+
+#### 为什么二进制不能留在应用私有目录（依据）
+
+应用私有目录 `/data/user/0/<pkg>/…` 每一级都是 `<app uid> 0700/0771`，而 Shizuku 起的进程是
+**shell（uid 2000）**，连 traverse 权限都没有 → 直接 exec 必然 `Permission denied`；
+`/data/local/tmp` 是 `shell:shell 0771` 且可执行，应用进程又能把自己的字节写进 shell 的 **stdin**
+（进程间管道不看 SELinux 文件权限），所以「assets → stdin → `cat > /data/local/tmp/…`」是唯一
+不依赖 root 的搬运方式；`cp` 走不通（shell 读不到源文件）。
+
+#### 测试
+
+- 新增纯 JVM 单测 **29 例**（`ShizukuBridgeTest` 11 + `TempRootChannelTest` 18）：状态判定矩阵（2×2×2 八组输入 → 四态）、通道门禁矩阵（profile × 状态 × 勾选）、
+  远端路径净化与穿越防御、argv / env / workDir 构造、辅助命令的 shell 转义、发布流程
+  （含字节数校验失败）、`ShizukuShellHost` 的成功 / 发布失败 / 起不来 / 超时强杀四条路径
+  （假 `ShizukuRuntime` + 假 publisher，不需要真机）；
+- 新增截图用例 **8 例**（5 个门禁断言 + 3 张截图）：`93-temproot-shizuku-not-installed.png`、`94-temproot-shizuku-denied.png`、
+  `95-temproot-shizuku-authorized.png`，同时断言「未授权 → 开始禁用」「勾选兜底 → 开始可用」。
 
 ## v2.5（2026-11-28）
 

@@ -50,6 +50,17 @@
 - **执行力**：入口在 **shell 域（uid 2000）**，普通应用进程（untrusted_app）没有 `/dev/uhid`、
   tracefs 的授权，所以应用内执行通常以「需要 shell 域」结束；页面会把失败原因讲清楚。
   真要执行，请把同一条命令放到 `adb shell` 或已 root 的终端里跑。
+- **链路包是外部来源（重点）**：除内置的 `pyb110-61821` 外，prague / xring 两族要通过
+  「导入链路包」（`.dtpack`）使用。**链路包来自应用外部、不是本应用分发的内容，也不带任何签名**：
+  导入前请自行确认来源（上游研究仓库 `prague-CVE-2026-99491` / `XRING-CVE-2026-99491`，
+  或用仓库自带脚本 `scripts/build_temproot_pack.sh` 自行生成并核对 sha256）。导入只是一个
+  「存储 + 校验」动作：不执行包内任何东西，但**包里放的就是能在你设备上拿到 root 的内核模块与
+  shell 代码**，所以来源不明的包绝对不要导入。
+- **导入时的安全边界**：`pack.json` 与 `exploit` 必需；`exploit` 必须是 ELF64·AArch64；
+  压缩包 ≤ 64 MB、解压后 ≤ 64 MB、单条 ≤ 48 MB、条目数 ≤ 16；条目名必须是扁平文件名，
+  拒绝 `..`、绝对路径、子目录与**符号链接**；存在 `SHA256SUMS` 时逐条校验；
+  解包目录 `chmod 700`、可执行文件 `chmod 755`；运行前还会复核 exploit 的 sha256 与清单一致
+  （被替换过就拒绝运行）。
 - **不采集、不上传**：只读 `uname -r` / `ro.build.id` / `ro.product.device` / `ro.board.platform` / 页大小 / ABI，
   以及执行过程的 stdout / stderr（进应用内日志，tag `temproot`，可复制）。没有任何网络请求。
 - **与刷写解耦**：临时 Root 失败**不会**影响、也不会被任何刷写流程读取（不参与 `flashBlockReason`）。
@@ -57,6 +68,22 @@
   `tools/realcred/exp`，原样未修改）。把它放进 APK 分发会带来额外的合规与渠道政策风险，
   **由分发者自负**；不想承担就不要分发含该资产的构建。
 - **无担保**：提权本身可能造成内核 panic、设备重启或系统不稳定；作者不承担任何后果。
+
+- **执行通道：Shizuku（v2.6 内追加）**：三条链路的入口都在 shell 域（uid 2000），应用进程（untrusted_app）
+  没有 `/dev/uhid` 与 tracefs 授权，所以由用户**自己通过 ADB 启动**的特权服务 Shizuku 代跑「用户自己导入 /
+  内置的链路二进制」。本应用不借它做任何其它事情（不读联系人、不装应用、不改系统设置）。
+  - **清单里的 provider 是导出的，但被权限锁住**：`rikka.shizuku.ShizukuProvider`
+    （`authorities=${applicationId}.shizuku`、`exported=true`）—— 导出是必须的（调用方是另一个应用
+    Shizuku manager），但用 `android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"` 保护：
+    这是 signature|privileged 权限，只有 shell / root 身份的 Shizuku 拿得到，普通第三方应用即使知道
+    authority 也调不进来。
+  - **远端暂存的边界**：为绕过「shell 读不到应用私有目录」，运行前把链路二进制**复制一份**到
+    `/data/local/tmp/devicestool-temproot/<entryId>/`（该目录本来就可被 shell 读写），`chmod 755` 执行，
+    **结束后无论成败都 `rm -rf` 掉**；写入后还会 `wc -c` 回读核对字节数，防止「推上去一个空文件、
+    exec 静默失败」。这是「把 exploit 临时暴露在可被 shell 读取的位置」这一取舍的唯一目的。
+  - **失败不静默降级**：没安装 / 没运行 / 没授权时「开始」按钮禁用；点「开始」的瞬间还会再判一次，
+    不通过就报 `ShizukuUnavailable` 并停手 —— **不会**偷偷改成「应用内执行」把失败原因糊成
+    「permission denied」。授权弹窗由 Shizuku 自己弹出，本应用无法绕过；不授权就完全不执行。
 
 ## 与漏洞报告相关的说明
 

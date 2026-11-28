@@ -11,7 +11,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import com.machrui.devicestool.R
 import com.machrui.devicestool.temproot.DeviceFacts
+import com.machrui.devicestool.temproot.TempRootChainSource
+import com.machrui.devicestool.temproot.TempRootPackManifest
+import com.machrui.devicestool.temproot.ShizukuStatus
 import com.machrui.devicestool.temproot.TempRootProfiles
 import com.machrui.devicestool.temproot.TempRootState
 import com.machrui.devicestool.ui.theme.DevicesToolTheme
@@ -30,7 +35,7 @@ import java.io.File
  * 用 [TempRootPage]（纯展示）而不是 [TempRootScreen]：截图不需要真机、
  * 也不会真的去导出 / 执行任何二进制。
  *
- * 产物：`app/build/screenshots/86..89-temproot-*.png`。
+ * 产物：`app/build/screenshots/86..92-temproot-*.png`。
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -93,6 +98,8 @@ class TempRootScreenshotTest {
                         onDismissConfirm = {},
                         onCopyLog = {},
                         onBack = {},
+                        // 执行通道：截图固定成「Shizuku 已授权」，否则门禁会禁用「开始」
+                        shizukuStatus = ShizukuStatus.Authorized,
                     )
                 }
             }
@@ -140,6 +147,158 @@ class TempRootScreenshotTest {
         setPage(facts = supportedFacts, confirmVisible = true)
         composeRule.onNodeWithText("Run temporary elevation?").assertExists()
         capture("88-temproot-confirm")
+    }
+
+    // ---------------------------------------------------------------- 多机型族 + 链路包导入
+
+    /** prague（REDMI K90 Max）：外部链路包族。 */
+    private val pragueFacts = DeviceFacts(
+        kernelRelease = "6.12.69-android16-6-g586bfab1b9c5-abogki536749445-4k",
+        buildId = "BP2A.250705.008",
+        productDevice = "prague",
+        boardPlatform = "sun",
+        pageSize = 4096,
+        abi = "arm64-v8a",
+    )
+
+    private fun manifest(
+        family: String,
+        label: String,
+        sizeBytes: Long,
+        importedAt: Long,
+        kernelSuffix: String,
+        hasKsud: Boolean = true,
+    ) = TempRootPackManifest(
+        family = family,
+        label = label,
+        sizeBytes = sizeBytes,
+        archiveBytes = sizeBytes,
+        importedAt = importedAt,
+        sha256 = "a".repeat(64),
+        devices = listOf("prague", "yili"),
+        kernelSuffix = kernelSuffix,
+        pageSize = 4096,
+        abi = "arm64",
+        entry = "shell",
+        ksudVariant = "kernelsu",
+        hasModule = true,
+        hasKsud = hasKsud,
+        sourceName = family + ".dtpack",
+    )
+
+    private val praguePack = manifest(
+        family = "prague",
+        label = "JANUS-KSU · KernelSU",
+        sizeBytes = 2_580_000L,
+        importedAt = 1_764_300_000_000L,
+        kernelSuffix = "-abogki536749445-4k",
+    )
+
+    private val xringPack = manifest(
+        family = "xring",
+        label = "XRING-KSU · SukiSU",
+        sizeBytes = 2_540_000L,
+        importedAt = 1_764_400_000_000L,
+        kernelSuffix = "-abogki553682993-4k",
+        hasKsud = false,
+    )
+
+    private fun setPackPage(
+        facts: DeviceFacts,
+        packs: List<TempRootPackManifest>,
+        selected: TempRootChainSource? = null,
+        packNotice: String? = null,
+        state: TempRootState = TempRootState.Idle,
+        logLines: List<String> = emptyList(),
+    ) {
+        composeRule.setContent {
+            DevicesToolTheme {
+                Scaffold {
+                    TempRootPage(
+                        facts = facts,
+                        match = TempRootProfiles.match(facts),
+                        state = state,
+                        logLines = logLines,
+                        confirmVisible = false,
+                        onStartClick = {},
+                        onConfirmStart = {},
+                        onDismissConfirm = {},
+                        onCopyLog = {},
+                        onBack = {},
+                        packs = packs,
+                        selected = selected,
+                        packNotice = packNotice,
+                        shizukuStatus = ShizukuStatus.Authorized,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** 90：内置包就绪（PYB110 命中内置族，按钮可用）。 */
+    @Test
+    fun builtinPackReadyScreenshot() {
+        setPackPage(
+            facts = supportedFacts,
+            packs = emptyList(),
+            selected = TempRootChainSource.Builtin,
+            logLines = listOf(
+                "[app] ==== 检查设备兼容性 ====",
+                "[app] profile 复核通过：pyb110-61821（OnePlus PYB110 · Android 17 · 6.18.21）",
+                "[app] 链路：pyb110 / pyb110-61821 · 来源=内置包（APK assets）",
+            ),
+        )
+        // 视口只有 891dp 高：先滚到「链路包」卡，让它与下面的「操作」卡一起进画面
+        composeRule.onNodeWithText("Import chain pack (.dtpack)…").performScrollTo()
+        composeRule.onNodeWithText("Built-in pack (APK assets)").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
+        capture("90-temproot-builtin-pack-ready")
+    }
+
+    /** 91：已导入两个包（prague 在使用、xring 备用；当前设备是 prague）。 */
+    @Test
+    fun importedPacksScreenshot() {
+        setPackPage(
+            facts = pragueFacts,
+            packs = listOf(praguePack, xringPack),
+            selected = TempRootChainSource.Imported(praguePack),
+            logLines = listOf(
+                "[app] ==== 导入链路包 ====",
+                "[app] 已导入 prague（JANUS-KSU · KernelSU） · exploit sha256=aaaaaaaaaaaa",
+                "[app] 已导入 xring（XRING-KSU · SukiSU） · exploit sha256=aaaaaaaaaaaa",
+            ),
+        )
+        // 滚到第二个包，两张已导入包卡片就都在画面里了
+        composeRule.onNodeWithText("xring · XRING-KSU · SukiSU").performScrollTo()
+        composeRule.onNodeWithText("In use").assertExists()
+        composeRule.onNodeWithText("prague · JANUS-KSU · KernelSU").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
+        capture("91-temproot-imported-packs")
+    }
+
+    /** 92：导入失败的原因（页面把 issue 与细节原样显示）。 */
+    @Test
+    fun importRejectedScreenshot() {
+        val notice = composeRule.activity.getString(R.string.temproot_issue_exploit) +
+            "（ExploitNotElf） · exploit"
+        setPackPage(
+            facts = pragueFacts,
+            packs = emptyList(),
+            packNotice = notice,
+            state = TempRootState.Failed(
+                reason = com.machrui.devicestool.temproot.TempRootFailureReason.PackMissing,
+                detail = "prague",
+            ),
+            logLines = listOf(
+                "[app] ==== 导入链路包 ====",
+                "[app] 导入失败：" + notice,
+            ),
+        )
+        composeRule.onNodeWithText("Pack rejected", substring = true).performScrollTo()
+        composeRule.onNodeWithText("Pack rejected", substring = true).assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
+        capture("92-temproot-import-rejected")
     }
 
     /** 中文界面（风险卡是需求指定的中文文案）。 */

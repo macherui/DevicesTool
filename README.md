@@ -1,7 +1,7 @@
 # Devices Tool
 
 Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写（含刷机脚本）/ 终端 / 官方 ROM 查询**；
-另有可选的**「临时 Root」**（CVE-2026-99491，仅限自有设备，见 [SECURITY.md](SECURITY.md)）。
+另有可选的**「临时 Root」**（CVE-2026-99491，多机型族 + 链路包导入，仅限自有设备，见 [SECURITY.md](SECURITY.md)）。
 界面用 Kotlin + Jetpack Compose + [MIUIX](https://github.com/compose-miuix-ui/miuix) 构建，遵循 MIUI 设计语言；
 刷写引擎是 Rust 写的 `rustflash`，经 `su` 以 root 直接写分区块设备；未打包引擎时自动回退到 `su dd`，功能不受影响。
 
@@ -105,19 +105,54 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - 需要 root，写入后立即生效：开发者选项总开关、USB 调试、无线调试（`adb_wifi_enabled`）；
 - 每项都显示当前值，写入后回读确认；另有「重启 adbd」让改过的 USB 调试开关真正生效。
 
-### 临时 Root（v2.6 新增，可选高级功能）
+### 临时 Root（v2.6 新增，可选高级功能 · 支持链路包导入）
 
 - 功能页「工具」组新增入口；**默认不执行**，每次都要点「开始」并二次确认；
-- **兼容性门禁**：按 `uname -r` 精确比对内置 profile 表（三个原样抄自 CVE 仓库的内核构建），
-  再核对机型 / 平台 / 4 KiB 页 / arm64；不匹配就显示具体原因并**禁用按钮**；
-- **只打包了一条链路**：OnePlus PYB110（6.18.21）的 `tools/realcred/exp`（2,299,064 字节，静态 aarch64）
-  + 它的 `profile.json`（3,420 字节），合计约 2.3 MB；另外两个内核构建仓库里只有源码（需 NDK 自编），
-  所以只保留在 profile 表里用于给出精确的「不支持」结论；
-- **执行力与限制**：链路入口在 **shell 域（uid 2000）**，普通应用进程没有 `/dev/uhid` / tracefs 授权，
-  应用内执行通常会停在「需要 shell 域」；页面会写清这条限制，并把失败卡在哪一步讲明白；
+- **多机型族注册表**：按 `uname -r` 做**完整串或后缀精确匹配**（预编译二进制是按内核 build 精确适配的，
+  上游脚本 build 不符直接 `exit 32`），再核机型代号 / 4 KiB 页 / arm64；不匹配就显示具体原因并**禁用按钮**，
+  页面同时列出「当前设备 / 内核 / 匹配到哪一族 / 期望 vs 实际」；
+- **只内置一条链路**：OnePlus PYB110（6.18.21）的 `tools/realcred/exp`（2,299,064 字节，静态 aarch64）
+  + 它的 `profile.json`（3,420 字节），合计约 2.3 MB；另外两族（prague / xring，合计约 5 MB 预编译二进制）
+  改为**外部链路包导入**，避免 APK 涨到 25 MB+；
+- **链路包（`.dtpack`，本质是 zip）**：`OpenDocument` 选包 → 校验结构（必需 `pack.json` / `exploit`，
+  `exploit` 必须是 ELF64·AArch64，包 ≤ 64 MB）→ 解到 `filesDir/temproot/packs/<family>/`
+  （目录 `chmod 700`、可执行文件 `chmod 755`）→ 清单记进 SharedPreferences
+  （family / label / size / importedAt / sha256），页面列出已导入包并可删除；
+  **解压做路径穿越与符号链接防护，导入只做存储与校验，不执行任何东西**；
+- **三道门禁**：profile 匹配 → 二次确认 → 运行前复核（重跑一遍 profile 比对；用导入包时还要复核
+  内核后缀仍与 `uname -r` 匹配、文件还在、exploit 的 sha256 没变）；
 - 执行输出逐行进页面日志卡（可复制）与 `AppLog`（tag `temproot`），180 秒超时强杀；
   结束后以 `su -c id` 是否 `uid=0` 出结论；**失败不接任何刷写流程**（不参与 `flashBlockReason`）；
 - **不采集、不上传任何数据**；仅在自有设备上使用，见 [SECURITY.md](SECURITY.md)。
+
+**支持的族与机型**（每一条都来自上游仓库原文，不是猜的）：
+
+| 族 | 机型（`ro.product.device`） | 内核 `uname -r` | 入口 | 链路来源 |
+|---|---|---|---|---|
+| `pyb110` | OnePlus PYB110 | `6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k`（完整串） | shell（uid 2000） | **内置**（`assets/temproot/pyb110-61821`） |
+| `vermeer` | Redmi K70 `vermeer` | `5.15.178-android13-8-00021-g6f2f96be86b9-ab13729987`（完整串） | shell | 上游只有源码，本应用不提供 |
+| `pd2505` | iQOO 15 `PD2505` | `6.12.58-android16-6-gdf8d34cadbf7-abogki584560711-4k`（完整串） | shell | 上游只有源码，本应用不提供 |
+| `prague` | REDMI K90 Max `prague`（2604FRK1EC）/ REDMI K Pad 2 `yili`（26048RP6AC） | 后缀 `-abogki536749445-4k` | shell | **导入链路包**（JANUS-KSU） |
+| `xring` | 玄戒 O1：`violin`（25053RP5CC，Pad 7S Pro 12.5）/ `jinghu`（Pad 7 Ultra）/ `dijun`（15S Pro） | 后缀 `-abogki553682993-4k`（OS4.0.5.0 起） | shell | **导入链路包**（XRING-KSU） |
+
+> XRING 更早的 build（`-abogki538445360-4k`，OS4.0.0.14 及更早）符号表完全不同，带着错地址跑会 panic，
+> 页面会把它判成「已知不兼容」，而不是笼统的「不支持」。
+
+- **执行力与限制**：三条链路的入口**全部**在 **shell 域（uid 2000）**，普通应用进程没有 `/dev/uhid` / tracefs
+  授权，应用内执行通常会停在「需要 shell 域」；页面会写清这条限制，并把失败卡在哪一步讲明白；
+- **链路包自己生成**：`scripts/build_temproot_pack.sh --family prague|xring [--variant kernelsu|sukisu|ksunext|7kimisu|nova]`
+  从本地解压的上游仓库打包（**只生成包，不内置到 APK**）。包来自应用外部，
+  **导入前后都请自行校验来源**，见 [SECURITY.md](SECURITY.md)。
+
+- **执行通道（Shizuku，v2.6 内追加）**：三族链路入口都在 shell 域（uid 2000），应用进程没有 `/dev/uhid` /
+  tracefs 授权，所以页面新增「执行通道」卡：装了 Shizuku 并授权后，链路二进制由 Shizuku **以 shell 身份**执行；
+  未授权时「开始」禁用（可勾选「仍然尝试应用内执行（几乎必然失败）」强行尝试）。
+  实现见 `temproot/ShizukuBridge.kt` + `temproot/TempRootChannel.kt`：入口先发布到
+  `/data/local/tmp/devicestool-temproot/<entryId>/`（`shell:shell 0771`，shell 可读可执行；应用私有目录
+  shell 读不到），`chmod 755` 后执行，结束（无论成败）`rm -rf` 清理；
+- **Shizuku 依赖**：`dev.rikka.shizuku:api` + `dev.rikka.shizuku:provider` **13.1.5**（合计约 32 KB），
+  清单里注册 `rikka.shizuku.ShizukuProvider`（`authorities=${applicationId}.shizuku`，
+  权限 `android.permission.INTERACT_ACROSS_USERS_FULL`，只有 shell / root 身份的 Shizuku 调得进来）。
 
 ### 外观：主题与自定义背景
 
@@ -227,6 +262,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | `scripts/build.sh` | 生成 `local.properties` → 构建 Rust 引擎 → Gradle 打包 |
 | `scripts/deploy.sh` | `adb wait-for-device` + 安装 + 可选启动 / 跟随日志 |
 | `scripts/gen_launcher_icons.py` | 由母图生成各密度启动图标位图 + 欢迎/关于页 512px logo；按**手机轮廓**居中（Pillow） |
+| `scripts/build_temproot_pack.sh` | 由本地解压的上游仓库生成「临时 Root」外部链路包（`dist/temproot/*.dtpack`，含 `pack.json` + `SHA256SUMS`）；**只生成包，不内置到 APK** |
 | `build_rust.sh` | 单独交叉编译 `rustflash` |
 
 > `setup_toolchain.sh` 目前面向 **Windows + Git Bash**（下载 Windows 版 JDK / cmdline-tools）；

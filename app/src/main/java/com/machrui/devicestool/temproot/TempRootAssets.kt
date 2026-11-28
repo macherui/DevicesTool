@@ -65,8 +65,8 @@ object TempRootAssets {
     fun dirFor(profileId: String): String = ROOT_DIR + "/" + profileId
 
     /** 该 profile 需要导出的文件（入口在前）。 */
-    fun requiredFiles(profile: TempRootProfile): List<String> =
-        listOfNotNull(profile.binary?.takeIf { it.isNotBlank() }) + profile.extras
+    fun requiredFiles(entry: TempRootEntry): List<String> =
+        listOfNotNull(entry.exploit?.takeIf { it.isNotBlank() }) + entry.extras
 
     /** 内容是否全为 0（panic 重启后的「同尺寸空文件」）。 */
     fun isAllZero(bytes: ByteArray): Boolean {
@@ -78,22 +78,22 @@ object TempRootAssets {
     /**
      * 导出。
      *
-     * @param profile 命中的 profile
+     * @param entry 命中的 profile
      * @param source 资产来源（生产 = AssetManager，单测 = 临时目录）
      * @param destDir 目标目录（`filesDir/temproot/<profileId>`），不存在会创建
      * @param chmod 置可执行位（单测可注入记录器）
      * @param afterChmod 额外动作（生产传 `chmod 755` 子进程；单测传 null）
      */
     fun stage(
-        profile: TempRootProfile,
+        entry: TempRootEntry,
         source: TempRootAssetSource,
         destDir: File,
         chmod: (File) -> Boolean = { it.setExecutable(true, false) },
         afterChmod: ((File) -> Unit)? = null,
     ): TempRootStageResult {
-        val names = requiredFiles(profile)
+        val names = requiredFiles(entry)
         if (names.isEmpty()) {
-            return TempRootStageResult.Missing(listOf(dirFor(profile.id)))
+            return TempRootStageResult.Missing(listOf(dirFor(entry.id)))
         }
 
         val missing = mutableListOf<String>()
@@ -105,7 +105,7 @@ object TempRootAssets {
         }
 
         for ((index, name) in names.withIndex()) {
-            val assetPath = dirFor(profile.id) + "/" + name
+            val assetPath = dirFor(entry.id) + "/" + name
             val bytes = try {
                 source.read(assetPath)
             } catch (t: Throwable) {

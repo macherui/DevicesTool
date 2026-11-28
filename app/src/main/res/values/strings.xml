@@ -572,7 +572,7 @@
     <string name="rom_xms_packages_empty">The server returned no package details.</string>
     <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
     <string name="temproot_title">Temporary root (experimental)</string>
-    <string name="temproot_subtitle">Optional advanced feature · only runs after a second confirmation</string>
+    <string name="temproot_subtitle">Optional advanced feature · multi-family profiles + chain pack import · needs the shell domain</string>
     <string name="temproot_risk_title">⚠ Risk</string>
     <string name="temproot_risk_body">Temporary elevation exploits a kernel vulnerability. Use it only on a device you own: it may fail, reboot the device, or leave the system unstable. What you get is a temporary root, and a reboot removes it.</string>
     <string name="temproot_compliance">Optional advanced feature built on the public CVE-2026-99491. Own devices only, at your own risk — including any distribution-channel policy risk. No data is collected and nothing is uploaded.</string>
@@ -625,4 +625,65 @@
     <string name="temproot_confirm_risk_5">A failure never flashes a partition: this feature is fully decoupled from the flashing flow.</string>
     <string name="temproot_confirm_cancel">Cancel</string>
     <string name="temproot_confirm_action">I understand, start</string>
+    <!-- v2.6：多机型族 + 链路包导入 -->
+    <string name="temproot_label_family">Chain family</string>
+    <string name="temproot_label_entry">Chain profile</string>
+    <string name="temproot_label_domain">Entry domain</string>
+    <string name="temproot_family_none">—</string>
+    <string name="temproot_reason_kernel_mismatch">This kernel build is not registered for any family</string>
+    <string name="temproot_reason_known_incompatible">Known incompatible build — running it can panic the device</string>
+    <string name="temproot_expected">expected</string>
+    <string name="temproot_actual">actual</string>
+    <string name="temproot_devices">devices</string>
+    <string name="temproot_section_packs">Chain packs</string>
+    <string name="temproot_pack_hint">Packs come from outside the app: verify the source yourself before importing. Importing only stores and validates files — nothing is executed.</string>
+    <string name="temproot_pack_builtin_title">Built-in pack (APK assets)</string>
+    <string name="temproot_pack_builtin_summary">OnePlus PYB110 · 6.18.21 · exp + profile.json</string>
+    <string name="temproot_pack_none">No packs imported yet.</string>
+    <string name="temproot_pack_import">Import chain pack (.dtpack)…</string>
+    <string name="temproot_pack_delete">Delete</string>
+    <string name="temproot_pack_use">Use</string>
+    <string name="temproot_pack_in_use">In use</string>
+    <string name="temproot_pack_missing_module">This pack has no ksud / .ko — bring your own</string>
+    <string name="temproot_pack_import_ok">Chain pack imported</string>
+    <string name="temproot_pack_delete_ok">Chain pack deleted</string>
+    <string name="temproot_pack_needs_pack">This family runs from an imported chain pack — import one first.</string>
+    <string name="temproot_pack_source_only">Upstream ships source only, this app has no chain for it.</string>
+    <string name="temproot_pack_rejected">Pack rejected</string>
+    <string name="temproot_issue_archive">not a valid zip archive</string>
+    <string name="temproot_issue_manifest">pack.json missing or invalid</string>
+    <string name="temproot_issue_family">unknown family in pack.json</string>
+    <string name="temproot_issue_kernel">bad kernelSuffix in pack.json</string>
+    <string name="temproot_issue_env">page size / ABI / entry domain not supported</string>
+    <string name="temproot_issue_exploit">exploit missing or not an AArch64 ELF</string>
+    <string name="temproot_issue_path">illegal entry name (.. / absolute / subdirectory / symlink)</string>
+    <string name="temproot_issue_size">over the size limit</string>
+    <string name="temproot_issue_checksum">SHA256SUMS does not match the content</string>
+    <string name="temproot_issue_format">contains files outside the pack format</string>
+    <string name="temproot_issue_io">could not read the pack</string>
+    <string name="temproot_fail_pack_missing">No chain pack imported for this family</string>
+    <string name="temproot_fail_pack_invalid">The chain pack failed validation (missing file or bad format)</string>
+    <string name="temproot_fail_pack_changed">The chain pack no longer matches what was imported — import it again</string>
+
+    <!-- v2.6：Shizuku 执行通道（三族链路入口都在 shell 域，应用进程没有 /dev/uhid） -->
+    <string name="temproot_section_channel">Execution channel</string>
+    <string name="temproot_shizuku_state">Shizuku status</string>
+    <string name="temproot_channel_not_ready">Not ready</string>
+    <string name="temproot_channel_value">Channel</string>
+    <string name="temproot_channel_shizuku">Shizuku (shell domain)</string>
+    <string name="temproot_channel_inapp">In-app (almost certainly fails)</string>
+    <string name="temproot_shizuku_not_installed">Not installed</string>
+    <string name="temproot_shizuku_not_running">Not running</string>
+    <string name="temproot_shizuku_denied">Not authorized</string>
+    <string name="temproot_shizuku_authorized">Authorized</string>
+    <string name="temproot_shizuku_grant">Authorize Shizuku</string>
+    <string name="temproot_shizuku_open">Open Shizuku</string>
+    <string name="temproot_shizuku_refresh">Refresh</string>
+    <string name="temproot_shizuku_hint">The entry points of all three chains need the shell domain (uid 2000) and /dev/uhid. The app process cannot get them, so Shizuku is used to run the binary as shell. Shizuku must be started once over ADB and authorized here.</string>
+    <string name="temproot_shizuku_start_hint">Shizuku is not running. Start it once over ADB (adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh), then come back and refresh.</string>
+    <string name="temproot_shizuku_install_hint">Shizuku is not installed. Install it from the app store or from shizuku.rikka.app first.</string>
+    <string name="temproot_shizuku_denied_hint">Shizuku is running but this app is not authorized. Tap "Authorize Shizuku" and confirm the dialog.</string>
+    <string name="temproot_channel_allow_inapp">Still try in-app execution (almost certainly fails)</string>
+    <string name="temproot_channel_gate">Authorize Shizuku to enable "Start" — or tick the box above to try the app process anyway (the chain needs the shell domain, so it will fail).</string>
+    <string name="temproot_fail_shizuku">Shizuku is not available (not installed / not running / not authorized), so the binary cannot run as shell</string>
 </resources>

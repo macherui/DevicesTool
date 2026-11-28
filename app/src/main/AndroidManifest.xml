@@ -37,6 +37,26 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Shizuku 客户端 provider（官方写法，字段与含义逐条对齐 RikkaApps/Shizuku-API）：
+          - android:name="rikka.shizuku.ShizukuProvider"：由 dev.rikka.shizuku:provider 提供；
+          - android:authorities="${applicationId}.shizuku"：必须是「包名 + .shizuku」，
+            Shizuku manager 反过来通过这个 authority 找应用，写错就永远拿不到 binder；
+          - android:exported="true"：调用方是 Shizuku manager（另一个应用），必须导出；
+          - android:multiprocess="false"：只在应用主进程初始化（本项目没有多进程，
+            开 multiprocess 反而会让每个进程各持一份 binder）；
+          - android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"：这是一条
+            signature|privileged 权限，只有 shell / root 身份的 Shizuku 拿得到，等于把 provider
+            限定给 Shizuku 自己 —— 普通第三方应用即使知道 authority 也调不进来。
+        -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <!-- 更新 APK 的 FileProvider：content:// 才能交给系统安装器（file:// 会 FileUriExposedException） -->
         <provider
             android:name="androidx.core.content.FileProvider"

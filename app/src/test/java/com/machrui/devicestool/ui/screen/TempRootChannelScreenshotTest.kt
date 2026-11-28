@@ -1,0 +1,164 @@
+package com.machrui.devicestool.ui.screen
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import com.machrui.devicestool.temproot.DeviceFacts
+import com.machrui.devicestool.temproot.ExecutionChannel
+import com.machrui.devicestool.temproot.ShizukuStatus
+import com.machrui.devicestool.temproot.TempRootProfiles
+import com.machrui.devicestool.temproot.TempRootState
+import com.machrui.devicestool.ui.theme.DevicesToolTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import top.yukonga.miuix.kmp.basic.Scaffold
+import java.io.File
+
+/**
+ * 「执行通道」卡的截图 + 门禁行为（v2.6 / Shizuku）。
+ *
+ * 三种状态各出一张图（未安装 / 未授权 / 已授权）：
+ *  - 未安装 / 未授权：没有授权时「开始」必须禁用（除非勾选「仍然尝试应用内」）；
+ *  - 已授权：通道=Shizuku，「开始」可用。
+ *
+ * 用 [TempRootPage]（纯展示）：不碰 binder、不执行任何东西，也不需要真机。
+ * 产物：`app/build/screenshots/93..95-temproot-shizuku-*.png`。
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class TempRootChannelScreenshotTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val outDir = File("build/screenshots").apply { mkdirs() }
+
+    /** 命中内置 profile（OnePlus PYB110 / 6.18.21）：链路本身是「可运行」的。 */
+    private val supportedFacts = DeviceFacts(
+        kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
+        buildId = "BP2A.250705.008",
+        productDevice = "PYB110",
+        boardPlatform = "sun",
+        pageSize = 4096,
+        abi = "arm64-v8a",
+    )
+
+    private fun setPage(status: ShizukuStatus, allowInApp: Boolean = false) {
+        composeRule.setContent {
+            DevicesToolTheme {
+                // 官方弹窗要 Scaffold 的 popupHost 才画得出来（与 MainScreen 的层级一致）
+                Scaffold {
+                    TempRootPage(
+                        facts = supportedFacts,
+                        match = TempRootProfiles.match(supportedFacts),
+                        state = TempRootState.Idle,
+                        logLines = listOf(
+                            "[app] 通道=" + ExecutionChannel.Shizuku.logTag,
+                            "[app] 已发布 2 个文件（7 字节）→ /data/local/tmp/devicestool-temproot/pyb110-61821，入口 chmod 755",
+                        ),
+                        confirmVisible = false,
+                        onStartClick = {},
+                        onConfirmStart = {},
+                        onDismissConfirm = {},
+                        onCopyLog = {},
+                        onBack = {},
+                        shizukuStatus = status,
+                        allowInAppFallback = allowInApp,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** 没装 Shizuku：明确说「未安装」，「开始」禁用。 */
+    @Test
+    fun notInstalledDisablesStart() {
+        setPage(ShizukuStatus.NotInstalled)
+        composeRule.onNodeWithText("Not installed").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
+    }
+
+    /** 装了没运行：提示用 ADB 启动，仍禁用。 */
+    @Test
+    fun notRunningDisablesStart() {
+        setPage(ShizukuStatus.NotRunning)
+        composeRule.onNodeWithText("Not running").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
+    }
+
+    /** 运行中但未授权：显示「未授权」，「开始」禁用。 */
+    @Test
+    fun deniedDisablesStart() {
+        setPage(ShizukuStatus.PermissionDenied)
+        composeRule.onNodeWithText("Not authorized").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
+    }
+
+    /** 已授权：通道=Shizuku，「开始」可用。 */
+    @Test
+    fun authorizedEnablesStart() {
+        setPage(ShizukuStatus.Authorized)
+        composeRule.onNodeWithText("Authorized").assertExists()
+        composeRule.onNodeWithText("Shizuku (shell domain)").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
+    }
+
+    /** 未授权 + 勾选「仍然尝试应用内」：「开始」可用，但通道降级为应用内。 */
+    @Test
+    fun inAppFallbackEnablesStart() {
+        setPage(ShizukuStatus.PermissionDenied, allowInApp = true)
+        composeRule.onNodeWithText("In-app (almost certainly fails)").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
+    }
+
+    // ———— 三张截图 ————
+
+    /**
+     * 截「执行通道」卡本身。
+     *
+     * 通道卡在页面中部（风险卡 / 设备卡 / 链路包卡之后）：直接截整页只会拍到顶部的风险卡，
+     * 三张图会一模一样；所以先滚到卡片（[CHANNEL_CARD_TAG]），再只截这张卡的节点。
+     */
+    private fun captureChannelCard(name: String) {
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        val node = composeRule.onNodeWithTag(CHANNEL_CARD_TAG)
+        node.performScrollTo()
+        composeRule.waitForIdle()
+        val bitmap = node.captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
+    }
+
+    @Test
+    fun shizukuNotInstalledScreenshot() {
+        setPage(ShizukuStatus.NotInstalled)
+        captureChannelCard("93-temproot-shizuku-not-installed")
+    }
+
+    @Test
+    fun shizukuDeniedScreenshot() {
+        setPage(ShizukuStatus.PermissionDenied)
+        captureChannelCard("94-temproot-shizuku-denied")
+    }
+
+    @Test
+    fun shizukuAuthorizedScreenshot() {
+        setPage(ShizukuStatus.Authorized)
+        captureChannelCard("95-temproot-shizuku-authorized")
+    }
+}

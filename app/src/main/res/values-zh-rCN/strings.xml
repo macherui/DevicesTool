@@ -572,7 +572,7 @@
     <string name="rom_xms_packages_empty">服务端没有下发安装包明细。</string>
     <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
     <string name="temproot_title">临时 Root（实验性）</string>
-    <string name="temproot_subtitle">可选高级功能 · 实验性 · 需 shell 域且内核匹配 · 每次都要二次确认</string>
+    <string name="temproot_subtitle">可选高级功能 · 多机型族 + 链路包导入 · 需 shell 域 · 每次都要二次确认</string>
     <string name="temproot_risk_title">⚠ 风险提示</string>
     <string name="temproot_risk_body">临时提权会利用系统漏洞，仅在你自己的设备上使用；可能失败、重启或造成不稳定；成功后为临时 root，重启失效。</string>
     <string name="temproot_compliance">本功能为可选高级功能，利用公开漏洞（CVE-2026-99491），仅限自有设备；分发渠道政策风险自负。不采集、不上传任何数据。</string>
@@ -625,4 +625,65 @@
     <string name="temproot_confirm_risk_5">失败不会刷写任何分区：本功能与刷写流程完全解耦。</string>
     <string name="temproot_confirm_cancel">取消</string>
     <string name="temproot_confirm_action">我已了解风险，开始</string>
+    <!-- v2.6：多机型族 + 链路包导入 -->
+    <string name="temproot_label_family">链路机型族</string>
+    <string name="temproot_label_entry">链路 profile</string>
+    <string name="temproot_label_domain">入口域</string>
+    <string name="temproot_family_none">—</string>
+    <string name="temproot_reason_kernel_mismatch">该内核构建不在任何已登记的族里</string>
+    <string name="temproot_reason_known_incompatible">已知不兼容的构建——带错地址跑会 panic</string>
+    <string name="temproot_expected">期望</string>
+    <string name="temproot_actual">实际</string>
+    <string name="temproot_devices">机型</string>
+    <string name="temproot_section_packs">链路包</string>
+    <string name="temproot_pack_hint">链路包来自应用外部：导入前请自行校验来源。导入只做存储与校验，不执行任何东西。</string>
+    <string name="temproot_pack_builtin_title">内置包（APK assets）</string>
+    <string name="temproot_pack_builtin_summary">OnePlus PYB110 · 6.18.21 · exp + profile.json</string>
+    <string name="temproot_pack_none">还没有导入任何链路包。</string>
+    <string name="temproot_pack_import">导入链路包（.dtpack）…</string>
+    <string name="temproot_pack_delete">删除</string>
+    <string name="temproot_pack_use">使用</string>
+    <string name="temproot_pack_in_use">使用中</string>
+    <string name="temproot_pack_missing_module">包内没有 ksud / .ko，需自备</string>
+    <string name="temproot_pack_import_ok">链路包已导入</string>
+    <string name="temproot_pack_delete_ok">链路包已删除</string>
+    <string name="temproot_pack_needs_pack">该族需要导入链路包才能运行，请先导入。</string>
+    <string name="temproot_pack_source_only">上游只有源码，本应用不提供该链路。</string>
+    <string name="temproot_pack_rejected">链路包被拒绝</string>
+    <string name="temproot_issue_archive">不是有效的 zip 压缩包</string>
+    <string name="temproot_issue_manifest">pack.json 缺失或非法</string>
+    <string name="temproot_issue_family">pack.json 的 family 未知</string>
+    <string name="temproot_issue_kernel">pack.json 的 kernelSuffix 非法</string>
+    <string name="temproot_issue_env">页大小 / ABI / 入口域不受支持</string>
+    <string name="temproot_issue_exploit">缺少 exploit，或它不是 AArch64 ELF</string>
+    <string name="temproot_issue_path">条目名非法（.. / 绝对路径 / 子目录 / 符号链接）</string>
+    <string name="temproot_issue_size">超过体积上限</string>
+    <string name="temproot_issue_checksum">SHA256SUMS 与实际内容不符</string>
+    <string name="temproot_issue_format">包含格式之外的文件</string>
+    <string name="temproot_issue_io">读包失败</string>
+    <string name="temproot_fail_pack_missing">未导入该机型族的链路包</string>
+    <string name="temproot_fail_pack_invalid">链路包校验未通过（文件缺失或格式不符）</string>
+    <string name="temproot_fail_pack_changed">链路包内容与导入记录不一致，请重新导入</string>
+
+    <!-- v2.6：Shizuku 执行通道（三族链路入口都在 shell 域，应用进程没有 /dev/uhid） -->
+    <string name="temproot_section_channel">执行通道</string>
+    <string name="temproot_shizuku_state">Shizuku 状态</string>
+    <string name="temproot_channel_not_ready">未就绪</string>
+    <string name="temproot_channel_value">通道</string>
+    <string name="temproot_channel_shizuku">Shizuku（shell 域）</string>
+    <string name="temproot_channel_inapp">应用内（几乎必然失败）</string>
+    <string name="temproot_shizuku_not_installed">未安装</string>
+    <string name="temproot_shizuku_not_running">未运行</string>
+    <string name="temproot_shizuku_denied">未授权</string>
+    <string name="temproot_shizuku_authorized">已授权</string>
+    <string name="temproot_shizuku_grant">授权 Shizuku</string>
+    <string name="temproot_shizuku_open">打开 Shizuku</string>
+    <string name="temproot_shizuku_refresh">刷新</string>
+    <string name="temproot_shizuku_hint">三族链路的入口都要 shell 域（uid 2000）与 /dev/uhid，应用进程拿不到这些权限，所以借 Shizuku 以 shell 身份执行。Shizuku 需要先用 ADB 启动一次，并在本页授权。</string>
+    <string name="temproot_shizuku_start_hint">Shizuku 未运行。先用 ADB 启动一次（adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh），回来点刷新。</string>
+    <string name="temproot_shizuku_install_hint">未安装 Shizuku。先到应用商店或 shizuku.rikka.app 安装。</string>
+    <string name="temproot_shizuku_denied_hint">Shizuku 在运行，但本应用还没被授权。点「授权 Shizuku」并在弹窗里确认。</string>
+    <string name="temproot_channel_allow_inapp">仍然尝试应用内执行（几乎必然失败）</string>
+    <string name="temproot_channel_gate">授权 Shizuku 后才能点「开始」，或者勾选上面那项强行用应用进程执行（链路需要 shell 域，必然失败）。</string>
+    <string name="temproot_fail_shizuku">Shizuku 不可用（未安装 / 未运行 / 未授权），无法以 shell 身份执行</string>
 </resources>

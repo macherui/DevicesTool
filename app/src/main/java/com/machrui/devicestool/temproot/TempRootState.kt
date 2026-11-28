@@ -55,6 +55,24 @@ enum class TempRootFailureReason(val text: String) {
 
     /** 设备已经有 root（su 可用），临时提权没有意义，也不该再打一发。 */
     AlreadyRooted("设备已存在 root，已跳过"),
+
+    /** 这个机型族需要导入链路包才能跑，但清单里没有（或没有选中）。 */
+    PackMissing("未导入该机型族的链路包"),
+
+    /** 链路包结构不对（缺文件 / 缺清单 / 字段不符）。 */
+    PackInvalid("链路包校验未通过（文件缺失或格式不符）"),
+
+    /** 运行前复核发现包内容与导入记录不一致（被替换过），或内核已经不再匹配。 */
+    PackChanged("链路包内容与导入记录不一致，请重新导入"),
+
+    /**
+     * 没有可用的 Shizuku（未安装 / 未运行 / 未授权），无法以 shell 身份执行。
+     *
+     * 三族链路的入口都在 shell 域（uid 2000）：应用进程（untrusted_app）没有
+     * `/dev/uhid` 与 tracefs 权限，直接在应用内 exec 必然失败。所以「Shizuku 不可用」
+     * 本身就是一个明确的失败原因，而不是笼统的「启动失败」。
+     */
+    ShizukuUnavailable("未授权或未运行 Shizuku，无法以 shell 身份执行"),
 }
 
 /** 临时 Root 的状态（UI 直接观察这个）。 */

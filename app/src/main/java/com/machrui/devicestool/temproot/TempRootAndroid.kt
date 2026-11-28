@@ -1,6 +1,7 @@
 package com.machrui.devicestool.temproot
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.AssetManager
 import android.os.Build
 import android.os.Process
@@ -102,9 +103,24 @@ class SystemTempRootProcessHost(private val graceMs: Long = 2_000L) : TempRootPr
         argv: List<String>,
         timeoutMs: Long,
         onLine: (TempRootStream, String) -> Unit,
+    ): TempRootRunResult = run(argv, timeoutMs, emptyMap(), onLine)
+
+    /**
+     * 带环境变量的执行。
+     *
+     * JANUS-KSU 的 exploit 用 KSU_MODULE / KSU_LABEL / KSUD_SRC 覆盖模块与 ksud 路径
+     * （默认去读 /data/local/tmp，普通应用写不进去），所以这里必须真的把 env 传给子进程。
+     */
+    override fun run(
+        argv: List<String>,
+        timeoutMs: Long,
+        env: Map<String, String>,
+        onLine: (TempRootStream, String) -> Unit,
     ): TempRootRunResult {
         val process = try {
-            ProcessBuilder(argv).start()
+            val builder = ProcessBuilder(argv)
+            if (env.isNotEmpty()) builder.environment().putAll(env)
+            builder.start()
         } catch (t: Throwable) {
             return TempRootRunResult(
                 exitCode = 127,
@@ -154,6 +170,56 @@ class SystemTempRootProcessHost(private val graceMs: Long = 2_000L) : TempRootPr
     }
 }
 
+/** 链路包清单的生产存储（SharedPreferences，键前缀）。 */
+class TempRootPrefsPackStore(private val prefs: SharedPreferences) : TempRootPackStore {
+
+    override fun read(key: String): String? = prefs.getString(key, null)
+
+    override fun write(key: String, value: String) {
+        prefs.edit().putString(key, value).apply()
+    }
+
+    override fun remove(key: String) {
+        prefs.edit().remove(key).apply()
+    }
+
+    override fun keys(prefix: String): List<String> = prefs.all.keys.filter { it.startsWith(prefix) }
+}
+
+/** 链路包目录 / 文件的权限收紧（目录 700、可执行文件 755）。 */
+object TempRootPackChmod {
+
+    /** 目录 700（只有本应用能列 / 进）。 */
+    fun restrictDir(dir: File) {
+        runCatching { dir.setReadable(true, true); dir.setWritable(true, true); dir.setExecutable(true, true) }
+        nativeChmod(TempRootPackFormat.DIR_MODE, dir)
+    }
+
+    /** 可执行文件 755（兜底：File.setExecutable 在某些 FUSE 语义下不生效）。 */
+    fun executable(file: File) {
+        runCatching {
+            file.setReadable(true, false)
+            file.setExecutable(true, false)
+        }
+        nativeChmod(TempRootPackFormat.EXEC_MODE, file)
+    }
+
+    /** 普通文件 600。 */
+    fun regular(file: File) {
+        runCatching { file.setReadable(true, true); file.setWritable(true, true) }
+        nativeChmod(TempRootPackFormat.FILE_MODE, file)
+    }
+
+    private fun nativeChmod(mode: String, file: File) {
+        runCatching {
+            val p = ProcessBuilder("chmod", mode, file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            p.waitFor(2, TimeUnit.SECONDS)
+        }
+    }
+}
+
 /** 生产环境的执行器工厂。 */
 object TempRootRunnerFactory {
 
@@ -168,17 +234,11 @@ object TempRootRunnerFactory {
             uidProvider = { Process.myUid() },
             selinuxProvider = { AndroidDeviceFacts.selinuxContext() },
             suProbe = { AndroidDeviceFacts.suId() },
-            afterChmod = { file -> nativeChmod(file) },
+            afterChmod = { file -> TempRootPackChmod.executable(file) },
+            packRoot = packRoot(context),
         )
     }
 
-    /** `chmod 755`（兜底：File.setExecutable 在某些 FUSE 语义下不生效）。 */
-    private fun nativeChmod(file: File) {
-        runCatching {
-            val p = ProcessBuilder("chmod", "0755", file.absolutePath)
-                .redirectErrorStream(true)
-                .start()
-            p.waitFor(2, TimeUnit.SECONDS)
-        }
-    }
+    /** 已导入链路包目录：`filesDir/temproot/packs`。 */
+    fun packRoot(context: Context): File = File(File(context.filesDir, TempRootAssets.ROOT_DIR), "packs")
 }

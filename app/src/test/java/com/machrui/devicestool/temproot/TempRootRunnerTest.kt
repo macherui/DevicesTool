@@ -202,7 +202,7 @@ class TempRootRunnerTest {
             .execute(profile) { _, _ -> }
         assertTrue(result is TempRootState.Failed)
         assertEquals(TempRootFailureReason.UnsupportedProfile, (result as TempRootState.Failed).reason)
-        assertEquals("UnknownKernel", result.detail)
+        assertEquals("KernelMismatch", result.detail)
         assertNull(host.captured)
     }
 
@@ -257,6 +257,136 @@ class TempRootRunnerTest {
             TempRootFailureReason.ProcessStartFailed,
             (result as TempRootState.Failed).reason,
         )
+    }
+
+    // ---------------------------------------------------------------- 链路包（外部来源）
+
+    private val pragueFacts = DeviceFacts(
+        kernelRelease = "6.12.69-android16-6-g586bfab1b9c5-abogki536749445-4k",
+        buildId = "BP2A.250705.008",
+        productDevice = "prague",
+        boardPlatform = "sun",
+        pageSize = 4096,
+        abi = "arm64-v8a",
+    )
+
+    private fun pragueManifest(sha256: String) = TempRootPackManifest(
+        family = "prague",
+        label = "JANUS-KSU · KernelSU",
+        sizeBytes = 64L,
+        archiveBytes = 64L,
+        importedAt = 1_700_000_000_000L,
+        sha256 = sha256,
+        devices = listOf("prague", "yili"),
+        kernelSuffix = "-abogki536749445-4k",
+        pageSize = 4096,
+        abi = "arm64",
+        entry = "shell",
+    )
+
+    /** 造一个已导入的 prague 包目录。 */
+    private fun stagedPackRoot(content: String = "PAYLOAD"): File {
+        val packRoot = File(tempDir(), "packs")
+        val dir = File(packRoot, "prague")
+        dir.mkdirs()
+        File(dir, "exploit").writeText(content)
+        File(dir, "ksu.ko").writeText("KO")
+        File(dir, "ksud").writeText("KSUD")
+        return packRoot
+    }
+
+    /** 记录 env 的假执行器（4 参重载）。 */
+    private class EnvHost(private val result: TempRootRunResult) : TempRootProcessHost {
+        var capturedArgv: List<String>? = null
+        var capturedEnv: Map<String, String> = emptyMap()
+
+        override fun run(
+            argv: List<String>,
+            timeoutMs: Long,
+            onLine: (TempRootStream, String) -> Unit,
+        ): TempRootRunResult {
+            capturedArgv = argv
+            return result
+        }
+
+        override fun run(
+            argv: List<String>,
+            timeoutMs: Long,
+            env: Map<String, String>,
+            onLine: (TempRootStream, String) -> Unit,
+        ): TempRootRunResult {
+            capturedArgv = argv
+            capturedEnv = env
+            return result
+        }
+    }
+
+    private fun packRunner(
+        host: TempRootProcessHost,
+        packRoot: File,
+        factsOverride: DeviceFacts = pragueFacts,
+        su: () -> String? = { null },
+    ) = TempRootRunner(
+        assetSource = okAssets,
+        host = host,
+        stageRoot = tempDir(),
+        factsProvider = { factsOverride },
+        uidProvider = { 2000 },
+        selinuxProvider = { "u:r:shell:s0" },
+        suProbe = su,
+        afterChmod = null,
+        packRoot = packRoot,
+    )
+
+    @Test
+    fun missingPackFailsBeforeRunning() {
+        val host = FakeHost(TempRootRunResult(exitCode = 0))
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val result = packRunner(host, File(tempDir(), "packs"))
+            .execute(entry, TempRootChainSource.Imported(pragueManifest("a".repeat(64)))) { _, _ -> }
+        assertTrue(result is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.PackMissing, (result as TempRootState.Failed).reason)
+        assertNull("包不完整时绝不能执行", host.captured)
+    }
+
+    @Test
+    fun changedPackFailsBeforeRunning() {
+        val host = FakeHost(TempRootRunResult(exitCode = 0))
+        val packRoot = stagedPackRoot()
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val result = packRunner(host, packRoot)
+            .execute(entry, TempRootChainSource.Imported(pragueManifest("b".repeat(64)))) { _, _ -> }
+        assertTrue(result is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.PackChanged, (result as TempRootState.Failed).reason)
+        assertNull(host.captured)
+    }
+
+    @Test
+    fun importedPackRunsExploitWithKsuEnv() {
+        val packRoot = stagedPackRoot()
+        val exploit = File(File(packRoot, "prague"), "exploit")
+        val sha = TempRootPack.sha256(exploit)
+        val host = EnvHost(TempRootRunResult(exitCode = 0))
+        var calls = 0
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val result = packRunner(host, packRoot, su = { if (calls++ == 0) shellId else rootId })
+            .execute(entry, TempRootChainSource.Imported(pragueManifest(sha))) { _, _ -> }
+        assertTrue("应当成功，实际 " + result, result is TempRootState.Succeeded)
+        assertEquals(exploit.absolutePath, host.capturedArgv?.first())
+        assertEquals(File(packRoot, "prague/ksu.ko").absolutePath, host.capturedEnv["KSU_MODULE"])
+        assertEquals(File(packRoot, "prague/ksud").absolutePath, host.capturedEnv["KSUD_SRC"])
+        assertEquals(entry.family.label, host.capturedEnv["KSU_LABEL"])
+    }
+
+    @Test
+    fun builtinSourceOnExternalFamilyIsRejected() {
+        val host = FakeHost(TempRootRunResult(exitCode = 0))
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val result = packRunner(host, stagedPackRoot())
+            .execute(entry, TempRootChainSource.Builtin) { _, _ -> }
+        assertTrue(result is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.PackMissing, (result as TempRootState.Failed).reason)
+        assertNull(host.captured)
     }
 
     @Test

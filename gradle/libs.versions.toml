@@ -16,6 +16,10 @@ composeUi = "1.13.0"
 robolectric = "4.18.1"
 junit = "4.13.2"
 androidxTestJunit = "1.3.0"
+# Shizuku：三族链路（pyb110 / prague / xring）的入口都要求 shell 域 uid 2000 + /dev/uhid，
+# 应用进程（untrusted_app）拿不到这些权限，只能借 Shizuku 以 shell 身份起进程。
+# 13.1.5 是 dev.rikka.shizuku 目前在 Maven Central 上的 latest（maven-metadata.xml 可核对）。
+shizuku = "13.1.5"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -37,6 +41,12 @@ miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material-andro
 miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", version.ref = "miuix" }
 # miuix-glass-icons：玻璃图标集（MiuixIcons.Glass.*），OS4 界面里的返回箭头 / 底栏图标
 miuix-glass-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-icons-android", version.ref = "miuix" }
+
+# Shizuku API：Shizuku.pingBinder() / checkSelfPermission() / requestPermission() / getBinder()，
+# 以及 AIDL 的 IShizukuService（newProcess → IRemoteProcess，api 以 compile scope 传递依赖 aidl）。
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+# Shizuku provider：rikka.shizuku.ShizukuProvider（清单里注册，负责把 manager 的 binder 交到应用进程）
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 
 # 截图测试
 junit = { group = "junit", name = "junit", version.ref = "junit" }
