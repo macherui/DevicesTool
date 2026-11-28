@@ -1,0 +1,66 @@
+# ============================================================================
+# DevicesTool 工程忽略项
+# 原则：凡是能由 ./gradlew 或 scripts/ 重新生成的东西都不入库。
+# ============================================================================
+
+# ---------------------------------------------------------------- 构建产物
+build/
+.gradle/
+.kotlin/
+captures/
+out/
+bin/
+gen/
+release/
+.externalNativeBuild/
+.cxx/
+
+# 编译中间件 / 打包产物
+*.apk
+*.aab
+*.aar
+*.ap_
+*.dex
+*.class
+*.hprof
+*.log
+
+# ------------------------------------------------------------ 本地配置
+# 含本机 SDK 路径，不入库；参考 local.properties.example
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# -------------------------------------------------------------- 截图
+# 真机测试截图（可能含账号等个人信息）与 Robolectric 截图测试产物都不入库；
+# 对外展示用的成品图放在 docs/screenshots/（已脱敏，入库）。
+/screenshots/
+app/build/screenshots/
+
+# ---------------------------------------------------------------- IDE
+.idea/
+*.iml
+.navigation/
+vcs.xml
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+
+# ------------------------------------------- Rust 刷写引擎构建产物
+# 由 build_rust.sh 生成；未提供时应用自动回退到 su dd，功能仍可用。
+app/src/main/assets/rustflash/
+rust-flash/target/
+
+# ------------------------------------- 工作区级目录（独立克隆本项目时不存在）
+dist/
+toolchain/
+_work/
+_re/
+.verify/
+
+# --------------------------------------------------------------- 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini

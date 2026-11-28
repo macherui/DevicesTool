@@ -1,0 +1,9 @@
+# 本文件是模板：复制成 local.properties 后按本机实际情况改（local.properties 不进版本库）。
+# 也可以完全不建它 —— 设置环境变量 ANDROID_SDK_ROOT 后执行
+#   bash scripts/build.sh
+# 由脚本自动生成同名文件。
+#
+# Windows 示例： sdk.dir=C:/Android/Sdk
+# macOS  示例： sdk.dir=/Users/<name>/Library/Android/sdk
+# Linux  示例： sdk.dir=/home/<name>/Android/Sdk
+sdk.dir=/path/to/Android/Sdk

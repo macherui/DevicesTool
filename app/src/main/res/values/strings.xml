@@ -1,0 +1,480 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Devices Tool</string>
+
+    <!-- Navigation -->
+    <string name="tab_home">Home</string>
+    <string name="tab_features">Features</string>
+    <string name="tab_partition">Partitions</string>
+    <string name="tab_kernel">Kernel · Dtbo</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_terminal">Terminal</string>
+
+    <!-- Terminal -->
+    <string name="terminal_title">Terminal</string>
+    <string name="terminal_subtitle">adb / fastboot / shell</string>
+    <string name="terminal_running">Running…</string>
+    <string name="terminal_welcome">Devices Tool terminal ready.</string>
+    <string name="terminal_help_hint">Type help to see the supported commands.</string>
+    <string name="terminal_input_hint">Type a command…</string>
+    <string name="terminal_run">Run</string>
+    <string name="terminal_clear">Clear</string>
+    <string name="terminal_quick_title">Quick commands</string>
+    <string name="terminal_quick_fill">Fill the input line with “%1$s”</string>
+    <string name="subtitle_terminal">Run adb / fastboot / shell commands</string>
+
+    <!-- Features (bottom bar tab 2): the five entries moved out of Home -->
+    <string name="features_section_flash">Flash</string>
+    <string name="features_section_tools">Tools</string>
+
+    <!-- Home -->
+    <string name="home_device_info">Device info</string>
+    <string name="info_model">Device model</string>
+    <string name="info_android">Android version</string>
+    <string name="info_kernel">Kernel version</string>
+    <string name="info_abi">Supported ABIs</string>
+    <string name="info_partitions">Available partitions</string>
+    <string name="info_partitions_count">%1$d</string>
+    <string name="info_unknown">Unknown</string>
+    <string name="status_working">Root access granted</string>
+    <string name="status_no_root">No root</string>
+    <string name="status_version">Version: %1$s</string>
+    <string name="status_engine_rust">Rust engine</string>
+    <string name="status_engine_dd">dd fallback</string>
+
+    <!-- Settings -->
+    <string name="section_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="os4_ui_toggle">OS4 glass interface</string>
+    <string name="os4_ui_summary">Glass top bar, glass cards and a glass navigation bar. Falls back to the classic interface when the device cannot render shaders.</string>
+    <string name="card_glass_toggle">Card glow frame</string>
+    <string name="card_glass_summary">Draw the edge light and shadow around cards in the glass interface.</string>
+    <string name="glass_over_background_toggle">Glass over background</string>
+    <string name="glass_over_background_summary">With a custom background image, keep cards and the navigation bar semi-transparent so the wallpaper shows through. Turn this off to force the opaque look (always safe).</string>
+    <string name="monet_toggle">Enable Monet colors</string>
+    <string name="monet_summary">Generate the palette from the key colour below. Off uses the built-in MIUI palette.</string>
+    <string name="key_color">Key colour</string>
+    <string name="key_color_custom">Custom colour</string>
+    <string name="key_color_custom_summary">Open the built-in palette to pick any colour</string>
+    <string name="key_color_custom_hide">Tap to collapse the palette</string>
+    <string name="palette_tonal">Tonal</string>
+    <string name="palette_vibrant">Vivid</string>
+    <string name="palette_expressive">Expressive</string>
+    <string name="palette_cmf">CMF</string>
+    <!-- 外观与界面：原来的「主题」「界面」两张卡已合并成这一张 -->
+    <string name="section_appearance">Appearance &amp; interface</string>
+    <string name="settings_background">Background image</string>
+    <string name="settings_background_none">Not selected</string>
+    <string name="settings_background_selected">Selected</string>
+    <string name="settings_background_clear">Clear</string>
+    <string name="settings_background_applied">Custom background applied</string>
+    <string name="settings_background_cleared">Default background restored</string>
+    <!-- 自定义背景的遮挡强度（0% = 图片原样，95% = 几乎完全盖住） -->
+    <string name="settings_background_scrim">Background dimming</string>
+    <string name="settings_background_scrim_summary">How strongly the theme colour covers the image. Lower means more of the picture shows through.</string>
+    <string name="settings_background_scrim_warning">A very transparent background may make text hard to read</string>
+
+    <string name="section_interface">Interface</string>
+    <string name="blur_toggle">Blur</string>
+    <string name="blur_summary">Blur the top and bottom bars</string>
+    <string name="seamless_animation_toggle">Seamless page animation</string>
+    <string name="seamless_animation_summary">Grow a feature page out of the card you tapped, and shrink it back into that card when it closes, instead of sliding it in.</string>
+    <string name="floating_bar">Floating bottom bar</string>
+    <string name="floating_bar_summary">Use an Apple-style floating bottom bar</string>
+    <string name="ui_scale">Interface scale</string>
+    <string name="ui_scale_summary">Adjust the global display scale</string>
+    <string name="predictive_back_toggle">Predictive back animation</string>
+    <string name="predictive_back_summary">Scale, slide and round the page while you swipe back, then close it after the gesture passes the threshold. Turning it off closes pages instantly with the back button.</string>
+    <string name="predictive_back_progress">Predictive back max progress</string>
+    <string name="predictive_back_progress_summary">How far the back gesture can push the page before letting go closes it</string>
+
+    <!-- In-app log: ring buffer + level + auto redaction, for users and troubleshooting -->
+    <string name="section_log">Logs</string>
+    <string name="log_view">View log</string>
+    <string name="log_view_summary">See what the app is doing; copy or clear it anytime. Every entry is redacted.</string>
+    <string name="log_verbose_toggle">Verbose logging</string>
+    <string name="log_verbose_summary">Turn on to switch the level to Debug (request parameters, decode strategy, …); turn off to go back to Info</string>
+    <string name="log_page_title">Logs</string>
+    <string name="log_subtitle">Runtime log · redacted automatically</string>
+    <string name="log_level">Log level</string>
+    <string name="log_level_summary">Current: %1$s</string>
+    <string name="log_level_dialog_title">Choose log level</string>
+    <string name="log_level_off">Off (record nothing)</string>
+    <string name="log_level_error">Errors only</string>
+    <string name="log_level_warn">Warnings</string>
+    <string name="log_level_info">Info (default)</string>
+    <string name="log_level_debug">Debug</string>
+    <string name="log_level_verbose">Verbose (everything)</string>
+    <string name="log_page_empty">No log entries yet. Run a ROM query or flash something, then come back.</string>
+    <string name="log_count">%1$d entries · 800 max</string>
+    <string name="log_copy_all">Copy all</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_close">Close</string>
+    <string name="log_close_summary">Leave the log page (entries are kept)</string>
+    <string name="log_copied">Log copied to clipboard</string>
+    <string name="log_cleared">Log cleared</string>
+    <string name="log_copy_empty">Nothing to copy yet</string>
+
+    <!-- Developer options: root-forced system toggles (settings put) -->
+    <string name="section_developer">Developer options</string>
+    <string name="dev_switch_summary">Needs root; takes effect immediately after writing</string>
+    <string name="dev_options_toggle">Developer options</string>
+    <string name="dev_usb_debugging_toggle">USB debugging</string>
+    <string name="dev_wifi_debugging_toggle">Wireless debugging</string>
+    <string name="dev_wifi_debugging_summary">The system wireless debugging switch (adb_wifi_enabled); needs root, takes effect immediately after writing</string>
+    <string name="dev_root_required">Root access is required to change these switches</string>
+    <string name="dev_current_value">Current value: %1$s</string>
+    <string name="dev_value_unknown">unknown</string>
+    <string name="dev_restart_adbd">Restart adbd</string>
+    <string name="dev_restart_adbd_summary">Run stop adbd / start adbd so a changed USB debugging switch really takes effect</string>
+    <string name="dev_restart_adbd_ok">adbd restarted</string>
+    <string name="dev_write_ok">Written and verified: %1$s</string>
+    <string name="dev_write_needs_root">Root access is required to change this switch</string>
+    <string name="dev_write_failed">Write failed: %1$s</string>
+    <!-- 开发者选项已从设置页搬到「功能」页 -->
+    <string name="dev_entry_summary">Developer options, USB / wireless debugging and restart adbd — needs root</string>
+    <string name="dev_screen_subtitle">System switches written through root</string>
+
+    <!-- Header subtitles -->
+    <string name="subtitle_home">Status and device information</string>
+    <string name="subtitle_features">Flashing and tools</string>
+    <string name="subtitle_partition">Pick a target partition and an image</string>
+    <string name="subtitle_kernel">Flash kernel and device tree separately</string>
+    <string name="subtitle_settings">Appearance and behaviour</string>
+
+    <!-- Section labels -->
+    <string name="section_target">Target partition</string>
+    <string name="section_image">Image</string>
+    <string name="section_partition">Partition</string>
+    <string name="action_change">Change</string>
+    <string name="action_choose">Choose</string>
+    <string name="image_unset">No image chosen</string>
+
+    <!-- Safety hint shown on the partition tab -->
+    <string name="hint_title">Before you flash</string>
+    <string name="hint_body">The partition name and the image must match. A wrong combination can make the device unbootable. Keep “Verify after flashing” enabled whenever you can.</string>
+
+    <!-- Root check -->
+    <string name="root_checking">Checking root permission…</string>
+    <string name="root_required_title">Root permission required</string>
+    <string name="root_not_detected">Root permission not detected. Grant root to Devices Tool and try again.</string>
+
+    <!-- Bootloader / flashing privileges（无 root 也能用终端与 ROM 查询；刷写要求 root + 已解锁） -->
+    <string name="bootloader_unlocked">Unlocked</string>
+    <string name="bootloader_locked">Locked</string>
+    <string name="bootloader_unknown">Unknown</string>
+    <!-- 内核 bootconfig / cmdline 说已解锁、getprop 说锁定：系统属性被 resetprop 类模块伪装过 -->
+    <string name="bootloader_unlocked_spoofed">Unlocked (system properties modified)</string>
+    <string name="bootloader_locked_spoofed">Locked (system properties modified)</string>
+    <string name="bootloader_unknown_hint">Unknown (flashing continues; it fails if actually locked)</string>
+    <string name="info_bootloader">Bootloader</string>
+    <string name="status_no_root_summary">Terminal and ROM query work without root. Flashing needs root and an unlocked bootloader.</string>
+    <string name="flash_blocked_no_root">Flashing needs root: grant root to Devices Tool first. Terminal and ROM query keep working without it.</string>
+    <string name="flash_blocked_bootloader_locked">Bootloader is locked — flashing a partition is refused. Unlock it in developer options / fastboot, then retry.</string>
+    <string name="flash_blocked_bootloader_unknown">Bootloader lock state could not be read. Flashing continues, but it will fail if the bootloader is actually locked.</string>
+    <string name="terminal_no_root_hint">No root: commands run as the app user. Grant root to run them through su.</string>
+    <string name="terminal_root_hint">Root granted: commands run through su.</string>
+    <string name="root_exit_confirm">Exit</string>
+    <string name="reboot_title">Reboot</string>
+    <string name="reboot_system">Reboot</string>
+    <string name="reboot_recovery">Reboot to Recovery</string>
+    <string name="reboot_bootloader">Reboot to Bootloader</string>
+    <string name="reboot_edl">Reboot to EDL (9008)</string>
+    <string name="fastboot_entry">USB flashing (C-to-C)</string>
+    <string name="fastboot_entry_summary">Flash another device over a C-to-C cable</string>
+    <string name="tab_fastboot">USB Flash</string>
+    <string name="fastboot_not_xiaomi_title">Unsupported device</string>
+    <string name="fastboot_not_xiaomi_desc">USB flashing is only available on Xiaomi / Redmi / POCO devices.</string>
+    <string name="fastboot_title">USB Flashing</string>
+    <string name="fastboot_subtitle">Flash another device over a C-to-C cable. Put the target device into bootloader mode first.</string>
+    <string name="fastboot_device_section">Target device</string>
+    <string name="fastboot_no_device">No target device</string>
+    <string name="fastboot_no_device_hint">Connect via C-to-C cable, target in bootloader (fastboot) mode</string>
+    <string name="fastboot_need_permission">Tap to grant USB access</string>
+    <string name="fastboot_flash_section">Flash image</string>
+    <string name="fastboot_target_partition">Target partition</string>
+    <string name="fastboot_pick_image">Tap to pick an image file</string>
+    <string name="fastboot_image_hint">Raw partition image (boot.img, dtbo.img …)</string>
+    <string name="fastboot_flash_start">Start flashing</string>
+    <string name="fastboot_flashing">Flashing…</string>
+    <string name="fastboot_reboot_target">Reboot target</string>
+    <string name="fastboot_reboot_target_bootloader">Reboot to bootloader</string>
+    <string name="fastboot_controls_section">Target control</string>
+    <string name="root_check_failed_title">Root check failed</string>
+
+    <!-- Partition tab -->
+    <string name="partition_field_label">Target partition</string>
+    <string name="partition_picker_title">Select partition</string>
+    <string name="partition_picker_loading">Reading partition list…</string>
+    <string name="partition_picker_none">Select a partition</string>
+    <string name="partition_picker_empty">Could not read the partition list. Tap Reload to try again.</string>
+    <string name="partition_picker_reload">Reload</string>
+    <string name="partition_unknown_warning">This partition is not in the detected list. Double-check the name before flashing.</string>
+
+    <!-- Image -->
+    <string name="image_none">No image selected</string>
+    <string name="image_selected">Image selected</string>
+    <string name="action_start_flash">Start flashing</string>
+
+    <!-- Verify after flash -->
+    <string name="verify_after_flash">Verify after flashing</string>
+    <string name="verify_after_flash_summary">Read the partition back and compare it block by block with the image to confirm the write succeeded. Requires the Rust engine; skipped when falling back to dd.</string>
+    <string name="flash_verifying_title">Verifying</string>
+    <string name="flash_verifying_desc">Comparing the partition with the image…</string>
+
+    <!-- Flash confirmation (second confirmation) -->
+    <string name="confirm_flash_title">Confirm flashing</string>
+    <string name="confirm_flash_warning">Flashing a partition is high-risk. A wrong image or partition name may make the device unbootable. Please make sure your data is backed up.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm_flash">Confirm</string>
+
+    <!-- Kernel / Dtbo tab -->
+    <string name="kernel_boot_title">Flash kernel (boot)</string>
+    <string name="kernel_ak3_hint">An AnyKernel3 .zip is accepted here as well: it is unpacked and anykernel.sh is executed as root (needs busybox, which Magisk / KernelSU ship with).</string>
+    <string name="kernel_dtbo_title">Flash Device Tree (dtbo)</string>
+
+    <!-- Log -->
+    <string name="log_title">Flash log</string>
+    <string name="log_empty">No output yet</string>
+    <string name="flash_running_title">Flashing</string>
+    <string name="flash_running_desc">Do not disconnect the device or leave this screen…</string>
+    <string name="flash_done">Completed</string>
+    <string name="action_copy_log">Copy log</string>
+
+    <!-- Snackbar: non-blocking operation feedback -->
+    <string name="snack_flash_success">Flashing completed</string>
+    <string name="snack_log_copied">Log copied to clipboard</string>
+
+    <!-- Errors -->
+    <string name="error_no_root">Root permission was not granted</string>
+    <string name="error_image_open_failed">Could not read the selected image</string>
+    <string name="error_flash_failed">Flashing failed</string>
+    <string name="error_verify_failed">Verification failed: the partition does not match the image</string>
+    <string name="error_reboot_failed">Failed to reboot</string>
+
+    <!-- Reboot -->
+    <string name="action_reboot_now">Reboot now</string>
+
+    <!-- About -->
+    <string name="about_section_author">Author</string>
+    <string name="about_section_license">Licence</string>
+    <string name="about_section_credits">Credits</string>
+    <string name="about_title">About Devices Tool</string>
+    <string name="action_ok">OK</string>
+    <string name="action_back">Back</string>
+
+    <!-- OOBE: first-launch onboarding (HyperCeiler Provision-style flow) -->
+    <string name="oobe_headline_welcome">Welcome to</string>
+    <string name="oobe_welcome_subtitle">A step-by-step guide to get your device ready for flashing. Everything can be changed later in Settings.</string>
+    <string name="oobe_terms_title">Terms &amp; Statements</string>
+    <string name="oobe_terms_agree">I have read and agree to the statements above</string>
+    <string name="oobe_terms_agree_next">Agree &amp; Continue</string>
+    <string name="oobe_term_agreement">User Agreement</string>
+    <string name="oobe_term_agreement_desc">By flashing partition images with Devices Tool you acknowledge the risks of modifying your device and agree to comply with applicable laws and regulations.</string>
+    <string name="oobe_term_disclaimer">Disclaimer</string>
+    <string name="oobe_term_disclaimer_desc">Flashing may brick your device or cause data loss. Make sure the image matches your device exactly and back up important data first.</string>
+    <string name="oobe_term_privacy">Privacy</string>
+    <string name="oobe_term_privacy_desc">Devices Tool collects and uploads nothing. All checks and flashing operations run locally on your device.</string>
+    <string name="oobe_settings_title">Basic Settings</string>
+    <string name="oobe_permission_title">Permissions</string>
+    <string name="oobe_permission_hint">These checks run locally only and nothing is uploaded. Root can be granted later and is detected automatically.</string>
+    <string name="oobe_check_root">Root access</string>
+    <string name="oobe_check_root_ok">Granted</string>
+    <string name="oobe_check_root_wait">Checking…</string>
+    <string name="oobe_check_root_fail">Not detected</string>
+    <string name="oobe_theme_hint">Light, dark, or follow the system. Change any time in Settings.</string>
+    <string name="oobe_complete_title">Setup complete!</string>
+    <string name="oobe_complete_subtitle">All set. Enjoy!</string>
+    <string name="oobe_btn_continue">Continue</string>
+    <string name="oobe_back">Back</string>
+    <string name="oobe_btn_start">Get started</string>
+
+    <!-- 检查更新（GitHub Releases） -->
+    <string name="check_update">Check for updates</string>
+    <string name="check_update_summary">Version %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_version_summary">Version %1$s</string>
+    <string name="update_notes_empty">This release has no changelog.</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_download_install">Download &amp; install</string>
+    <string name="update_downloading">Downloading update</string>
+    <string name="update_percent">%1$d%%</string>
+    <string name="update_cancel_download">Cancel download</string>
+    <string name="update_close">Close</string>
+    <string name="update_latest_title">Up to date</string>
+    <string name="update_latest_message">You are already on the latest version (%1$s).</string>
+    <string name="update_failed_title">Update check failed</string>
+    <string name="update_no_apk">This release has no APK attached. Open the Releases page and download it manually.</string>
+    <string name="update_permission_title">Permission needed</string>
+    <string name="update_permission_message">Allow Devices Tool to install unknown apps in system settings, then tap "Download &amp; install" again.</string>
+    <string name="update_no_installer">No app on this device can install APKs.</string>
+    <string name="update_download_failed">Download failed: %1$s</string>
+    <!-- ROM query (miotaV3 capability ported from YuKongA/Updater-KMP) -->
+    <string name="rom_query_title">ROM query</string>
+    <string name="rom_query_subtitle">Look up official HyperOS / MIUI builds</string>
+    <string name="rom_query_entry_summary">Find the latest official ROM, its size and download links</string>
+    <string name="rom_section_version">Build</string>
+    <string name="rom_field_code_name">Device codename</string>
+    <string name="rom_field_code_name_placeholder">e.g. fuxi</string>
+    <string name="rom_field_code_name_hint">Lower-case codename. Pick the model from the list below if you are not sure.</string>
+    <string name="rom_field_device">Pick from device list</string>
+    <string name="rom_field_device_empty">Tap to pick a model</string>
+    <string name="rom_field_region">Region</string>
+    <string name="rom_field_carrier">Carrier</string>
+    <string name="rom_field_android">Android version</string>
+    <string name="rom_field_system_version">Current build number</string>
+    <string name="rom_field_system_version_placeholder">e.g. OS3.0.2.0.WGHCNXM</string>
+    <string name="rom_field_system_version_hint">The build number shown in Settings → About device. End it with AUTO to fill in the device suffix automatically.</string>
+    <string name="rom_action_query">Query</string>
+    <string name="rom_state_loading_short">Querying…</string>
+    <string name="rom_state_loading">Contacting the Xiaomi update server…</string>
+    <string name="rom_state_idle">Fill in the fields above, then tap Query.</string>
+    <string name="rom_query_hint">Only public data is queried: signed out, the version, size, MD5 and download links are already available.</string>
+    <string name="rom_device_table">Device table: %1$s</string>
+    <string name="rom_state_empty_title">No result</string>
+    <string name="rom_state_empty_body">The Xiaomi server has no record for this device / build combination. Check the codename, the current build number and the region.</string>
+    <string name="rom_state_error_title">Query failed</string>
+    <string name="rom_error_network">Network unreachable. Check your connection and try again.</string>
+    <string name="rom_error_empty_response">The server returned an empty response. The service may be unavailable right now.</string>
+    <string name="rom_error_parse">Could not parse the response. The endpoint may have changed.</string>
+    <string name="rom_error_unknown_device">This device is not in the device table, so the AUTO suffix cannot be filled in. Enter the full build number instead.</string>
+    <string name="rom_error_bad_input">Enter the device codename and the current build number.</string>
+    <string name="rom_result_title">Result</string>
+    <string name="rom_notice_title">Notice from Xiaomi</string>
+    <string name="rom_kind_current">Current</string>
+    <string name="rom_kind_latest">Latest</string>
+    <string name="rom_kind_incremental">Incremental</string>
+    <string name="rom_kind_cross">Cross-version</string>
+    <string name="rom_branch_stable">Stable</string>
+    <string name="rom_branch_dev">Beta</string>
+    <string name="rom_label_size">Size</string>
+    <string name="rom_label_md5">MD5</string>
+    <string name="rom_label_android">Android</string>
+    <string name="rom_label_file">File</string>
+    <string name="rom_label_downloads">Download links</string>
+    <string name="rom_download_hint">Links carry a temporary server signature (?t=&amp;…&amp;s=…). Query again once it expires.</string>
+    <string name="rom_no_downloads">No download link for this entry (without signing in some entries only return a version number).</string>
+    <string name="rom_official_unavailable">The server returned no downloadable file, even after a branch-less retry, so the two official direct links are omitted and only CDN lines remain.</string>
+    <string name="rom_action_copy">Copy</string>
+    <string name="rom_action_open">Open</string>
+    <string name="rom_copied">Link copied</string>
+    <string name="rom_open_failed">No browser available to open the link</string>
+    <string name="rom_changelog_title">Changelog</string>
+    <!-- Xiaomi account sign-in (authenticated queries) -->
+    <string name="rom_login_title">Xiaomi account</string>
+    <string name="rom_login_summary">Signed in, queries carry your session: beta channels and some cross-version packages become available. Credentials never leave the device.</string>
+    <string name="rom_login_state_anonymous">Signed out · anonymous query</string>
+    <string name="rom_login_state_anonymous_summary">Only public data is available. Sign in to see account-only entries.</string>
+    <string name="rom_login_state_logged_in">Signed in</string>
+    <string name="rom_login_state_expired">Session expired</string>
+    <string name="rom_login_state_expired_summary">serviceToken is no longer valid. Sign in again.</string>
+    <string name="rom_login_action">Sign in</string>
+    <string name="rom_login_action_loading">Signing in…</string>
+    <string name="rom_login_logout">Sign out</string>
+    <string name="rom_account_label">Xiaomi account</string>
+    <string name="rom_account_placeholder">Phone / e-mail / account ID</string>
+    <string name="rom_password_label">Password</string>
+    <string name="rom_password_placeholder">Account password</string>
+    <string name="rom_login_global">Global account</string>
+    <string name="rom_login_global_summary">Sign in through the miuiota_intl channel (use this for non-CN accounts)</string>
+    <string name="rom_login_save_password">Remember password</string>
+    <string name="rom_login_save_password_summary">Encrypted with AndroidKeyStore and kept on this device</string>
+    <string name="rom_login_two_factor_hint">This account needs two-step verification. Pick how to receive the code.</string>
+    <string name="rom_login_send_phone">Send SMS code</string>
+    <string name="rom_login_send_email">Send e-mail code</string>
+    <string name="rom_login_ticket_label">Verification code</string>
+    <string name="rom_login_submit_ticket">Submit code and sign in</string>
+    <!-- 两步验证阶段：与账号密码阶段互斥，同一时刻只有一个登录弹窗可见 -->
+    <string name="rom_login_two_factor_title">Two-step verification</string>
+    <string name="rom_login_two_factor_summary">Enter the code sent to your phone or e-mail to finish signing in.</string>
+    <string name="rom_login_two_factor_sent">The code is on its way — enter the one you just received.</string>
+    <string name="rom_login_back_to_credentials">Back to account and password</string>
+    <!-- 文本选择工具条（自实现的 TextToolbar，外观走 miuix 胶囊） -->
+    <string name="text_toolbar_copy">Copy</string>
+    <string name="text_toolbar_cut">Cut</string>
+    <string name="text_toolbar_paste">Paste</string>
+    <string name="text_toolbar_select_all">Select all</string>
+    <string name="rom_login_error_empty">Account or password is empty</string>
+    <string name="rom_login_error_network">Network error, sign-in failed</string>
+    <string name="rom_login_error_failed">Sign-in failed: wrong account or password</string>
+    <string name="rom_login_error_security">Security check failed (no serviceToken returned)</string>
+    <string name="rom_login_error_two_factor">This account uses an authenticator app, which is not supported</string>
+    <string name="rom_login_error_code">Wrong verification code</string>
+    <!-- 登录被服务端拒绝时按「服务端到底说了什么」分类，不再一律显示密码错 -->
+    <string name="rom_login_error_captcha">Xiaomi wants a visual captcha for this sign-in</string>
+    <string name="rom_login_error_captcha_hint">This is not a wrong password: the server asked for a captcha (common on a new device or after several attempts). Captcha images are not wired up in this version yet, so the sign-in cannot continue here.</string>
+    <string name="rom_login_error_locked">This account is locked or frozen</string>
+    <string name="rom_login_error_server">Server said: %1$s</string>
+    <!-- 服务端拒绝但没给原话：不带占位符，避免弹窗里出现「%1$s」 -->
+    <string name="rom_login_error_server_generic">The server rejected this sign-in without giving a reason.</string>
+    <string name="rom_login_detail_copy">Copy the server response</string>
+    <string name="rom_login_error_server_detail">Server said: %1$s</string>
+    <!-- Copy diagnostics: full URL / request field names / HTTP status / Content-Type / first 1KB of the body (redacted) -->
+    <string name="rom_login_diag_copy">Copy diagnostics</string>
+    <!-- Last run crashed: the process is gone, so the stack is surfaced on the next dialog open -->
+    <string name="rom_login_crash_notice">The app crashed last time — tap Copy diagnostics and send the report to the developer</string>
+    <!-- HTTP 200 but an empty body: say it outright instead of "sign-in failed" -->
+    <string name="rom_login_error_empty_response">The server returned an empty response (HTTP %1$d)</string>
+    <string name="rom_login_error_not_found">This Xiaomi account does not exist</string>
+    <string name="rom_login_error_rate_limited">Too many sign-in attempts — wait a bit and retry</string>
+    <string name="rom_login_error_busy">Xiaomi server is busy or unreachable — retry in a moment</string>
+    <string name="rom_notice_logging_in">Signing in…</string>
+    <string name="rom_notice_login_ok">Signed in</string>
+    <string name="rom_notice_logout_ok">Signed out</string>
+    <string name="rom_notice_session_expired">Session expired, please sign in again</string>
+    <string name="rom_notice_send_code_failed">Could not send the verification code</string>
+    <!-- Fill the form from this device (ported from Updater-KMP: getDeviceInfo / decodeVersionInfo / applyCurrentDevice) -->
+    <string name="rom_fill_current">Fill in this device</string>
+    <string name="rom_fill_current_summary">Read the model, codename, region and Android version from this device</string>
+    <string name="rom_fill_done">Filled in %1$s</string>
+    <string name="rom_fill_unknown">Not found in the device table, using the system codename</string>
+    <!-- Query history (ported from Updater-KMP: searchHistory; SharedPreferences + org.json here) -->
+    <string name="rom_history_title">Query history</string>
+    <string name="rom_history_empty">No queries yet. A successful query shows up here.</string>
+    <string name="rom_history_clear">Clear history</string>
+    <string name="rom_history_cleared">Query history cleared</string>
+    <string name="rom_history_build">Build %1$s</string>
+    <string name="rom_history_results">%1$d result(s)</string>
+    <string name="rom_history_time_now">just now</string>
+    <string name="rom_history_time_minutes">%1$d min ago</string>
+    <string name="rom_history_time_hours">%1$d h ago</string>
+    <string name="rom_history_time_yesterday">yesterday</string>
+
+    <!-- ———— 结果卡片补全字段（对齐官方 Updater 的结果页） ———— -->
+    <string name="rom_label_device">Device</string>
+    <string name="rom_label_branch">Branch</string>
+    <string name="rom_label_system_version">System version</string>
+    <string name="rom_label_big_version">Major version</string>
+    <string name="rom_label_type">Package type</string>
+    <string name="rom_label_tags">Tags</string>
+    <string name="rom_label_sdk">SDK level</string>
+    <string name="rom_label_patch">Security patch</string>
+    <string name="rom_label_fingerprint">Fingerprint</string>
+    <string name="rom_label_build_time">Build time</string>
+    <string name="rom_value_unknown">—</string>
+    <string name="rom_ota_meta_loading">Reading…</string>
+    <string name="rom_ota_meta_failed">Package metadata unavailable: %1$s</string>
+    <string name="rom_ota_meta_no_link">This entry has no download link, so the metadata inside the package (SDK level / security patch / fingerprint / build time) cannot be read.</string>
+    <string name="rom_tag_beta">Beta</string>
+    <string name="rom_tag_gov">Enterprise</string>
+    <string name="rom_type_full">Full package</string>
+    <string name="rom_type_incremental">Incremental</string>
+    <string name="rom_action_expand">Show %1$d more lines</string>
+    <string name="rom_action_collapse">Collapse</string>
+    <string name="rom_action_retry">Retry</string>
+
+    <!-- ———— XMS 安装包区块 ———— -->
+    <string name="rom_xms_title">XMS · Packages</string>
+    <string name="rom_xms_loading">Fetching the XMS package list…</string>
+    <string name="rom_xms_not_available">This build has no XMS content (the server does not ship XMS packages for this model / build).</string>
+    <string name="rom_xms_failed">XMS request failed: %1$s</string>
+    <string name="rom_xms_target_version">Target version</string>
+    <string name="rom_xms_current_version">Current version</string>
+    <string name="rom_xms_package_count">Packages</string>
+    <string name="rom_xms_prio">Priority</string>
+    <string name="rom_xms_packages">Install packages</string>
+    <string name="rom_xms_packages_empty">The server returned no package details.</string>
+</resources>

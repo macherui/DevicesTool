@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider 暴露的目录：只有 cacheDir/updates（APK 下载目录）。
+  不暴露 filesDir / 外部存储，把「本 App 能给别的 App 读什么」限制到最小。
+-->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+</paths>

@@ -1,0 +1,231 @@
+# Devices Tool
+
+Android 设备工具集：**分区刷写 / 内核与 AnyKernel3 刷入 / USB（fastboot）刷写 / 终端 / 官方 ROM 查询**。
+界面用 Kotlin + Jetpack Compose + [MIUIX](https://github.com/compose-miuix-ui/miuix) 构建，遵循 MIUI 设计语言；
+刷写引擎是 Rust 写的 `rustflash`，经 `su` 以 root 直接写分区块设备；未打包引擎时自动回退到 `su dd`，功能不受影响。
+
+| 项 | 值 |
+|---|---|
+| 包名 | `com.mahcrui.devicestool` |
+| 版本 | 2.1（versionCode 6） |
+| 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
+| 界面库 | MIUIX **0.9.5-rc02**（Compose Multiplatform 1.13.0 / Kotlin 2.4.21） |
+| 构建 | AGP 9.2.0 · Gradle 9.4.1 · JDK 17 · compileSdk 37.2 |
+| 许可 | [GPL-3.0](LICENSE) |
+
+## 功能
+
+### 分区刷写
+
+- 输入任意分区名（`boot` / `dtbo` / `system` / `init_boot` …）或从探测到的分区列表里直接选；
+- 自动读取 `/dev/block/by-name` 得到真实分区表，**输入不在列表里的分区会醒目标红**，避免误刷；
+- 所选镜像的**文件名与大小**始终可见；
+- 「开始刷写」后弹二次确认，展示目标分区 / 镜像名 / 大小与高风险提示，只有再点「确认刷写」才真正写入；
+- **刷写后校验**（开关，默认开启）：写完回读分区与镜像逐块比对，不一致直接报错且不提示重启；
+- 刷写过程与失败原因实时输出（本地化文案），成功后右下角出现重启 FAB（非打断式弹窗）。
+
+### 内核 / AnyKernel3 刷入
+
+- 内核（`boot`）与 `dtbo` 有独立入口，和通用分区刷写分开；
+- 支持 **AnyKernel3** 内核包（`.zip`）：解压校验 → 解析 `anykernel.sh`（含 `DEVICE` 与 `getprop ro.product.device` 比对）
+  → 用设备上的 busybox 执行脚本；
+- 失败原因细分到可操作的程度：不是 zip / 存在 `..` 越界路径（拒绝解压）/ 缺 `anykernel.sh` 或 `Image*` /
+  设备不匹配 / 没有 busybox / 脚本非 0 退出 / 超 180s 强杀。
+
+### USB 刷写（C-to-C 线刷）
+
+- 纯 Kotlin 实现的 **fastboot 协议客户端**（USB bulk transfer，不依赖 adb / fastboot 二进制、不需要 PC）：
+  工具机作 USB Host，经 OTG / C-to-C 线连目标机的 bootloader，直接 `getvar` / `download` / `flash`；
+- 适合「手里只有一台安卓机」时救砖 / 刷分区。终端、ROM 查询、USB 刷写都不需要本机 root。
+
+### 终端
+
+- 内置命令执行面板（`adb` / `fastboot` / `sh`），快捷命令一键填入；
+- 固定高度、内部滚动、新输出自动跟随；12sp 等宽字体便于比对刷写输出。
+
+### ROM 查询（含登录与 XMS）
+
+- 输入设备代号或从机型列表选择，一次返回 **Current / Latest / 增量 / 跨版本** 四个节点；
+- 每张卡片：设备代号、分支、系统版本、主要版本、安卓版本、包类型、文件名、大小、MD5、四条下载链接
+  （各带「复制」「打开」）、可折叠更新日志；
+- **SDK 版本 / 安全补丁 / 指纹 / 构建时间**不在官方响应里：对 ROM 包做 4 次 HTTP Range 读取（合计约 6 KB，
+  不下载整包）解析 `META-INF/com/android/metadata.pb` 得到；
+- **XMS 安装包**区块：目标版本、安装包数量、逐个包的名称与版本号（可复制 / 打开）；
+- **小米账号登录**可拿到内测通道与部分跨版本包（passport 登录 + 两步验证 + `serviceToken` 刷新），
+  凭据只存在本机（可选 AndroidKeyStore 加密保存），日志全链路打码。
+
+### 日志
+
+- 「设置 → 查看日志」：应用全链路日志（刷写 / 登录 / ROM 查询 / 更新）集中展示，可复制、可清空；
+- **自动脱敏**：`password` / `token` / `serviceToken` / `passToken` / `ssecurity` 等键值一律替换成 `<隐藏>`，
+  裸的 base64 长串同样打码 —— 日志可以放心贴进 issue；
+- 「详细日志」开关可临时切到 Debug 级（请求参数、解码策略），排查完切回 Info。
+
+### 开发者选项
+
+- 需要 root，写入后立即生效：开发者选项总开关、USB 调试、无线调试（`adb_wifi_enabled`）；
+- 每项都显示当前值，写入后回读确认；另有「重启 adbd」让改过的 USB 调试开关真正生效。
+
+### 外观：主题与自定义背景
+
+- 亮 / 暗 / 跟随系统；MIUIX `ThemeColorSpec.Spec2025` + Monet 取色，可切换 Tonal / Vivid / Expressive /
+  **CMF（Spec 2026）** 四种调色板风格；
+- **自定义背景**：选一张本地图片铺满整屏（配合玻璃材质与 scrim 蒙层），解码失败 / 权限失效自动回退；
+- OS2 / OS3 的米兔背景碎形效果（`BgEffect*`）；
+- 所有文案走 `values` / `values-zh-rCN` 双份字符串资源（中 / 英）。
+
+### 动效：一镜到底与预测性返回
+
+- **一镜到底转场**：从功能页的入口行点进去，页面从那一行的矩形连续长成整页
+  （`SeamlessNavigation` + `FeatureWindow`），带缩放 / 圆角 / 模糊的中间态；
+- **预测性返回**：返回手势跟随手指位移，松手前即可看到上一页（`MomentumPredictiveBack`）；
+- OS4 玻璃材质（`GlassTopAppBar` / `GlassNavigationBar` / `GlassDialog`）与 OS3 回退分支自动切换，
+  Robolectric 等无 runtime shader 的环境自动走 OS3。
+
+## 截图
+
+> 全部由 `app/src/test/java/com/mahcrui/devicestool/ui/ScreenshotTest.kt` 在 JVM 上真实渲染导出
+> （Robolectric + Compose，无需真机，也不含任何真机信息）：
+> `./gradlew :app:testDebugUnitTest --tests "*ScreenshotTest"`，产物在 `app/build/screenshots/`。
+
+| 主页（设备信息 / root 状态） | 功能页（刷写 / 工具入口） |
+|---|---|
+| ![主页](docs/screenshots/02-home-granted.png) | ![功能页](docs/screenshots/15-features.png) |
+
+| 分区刷写 | 设置（主题 / 调色板） |
+|---|---|
+| ![分区刷写](docs/screenshots/11-partition-picker.png) | ![设置](docs/screenshots/05-settings.png) |
+
+| 终端 | 关于 |
+|---|---|
+| ![终端](docs/screenshots/12-terminal.png) | ![关于](docs/screenshots/10-about-screen.png) |
+
+## 构建
+
+### 构建要求
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| JDK | **17** | AGP 9 要求；系统 JDK 过新（如 25）请单独装 17 并指向它 |
+| Android SDK | compileSdk **37**（minor 2）、build-tools 36.0.0 / 37.0.0 | `platforms;android-37.2` 需用 sdkmanager 安装 |
+| Gradle | **9.4.1** | 用仓库自带的 `gradlew`（wrapper），勿依赖系统 Gradle |
+| AGP | **9.2.0** | 见 `gradle/libs.versions.toml` |
+| Kotlin | 2.4.21 | 外部 KGP（`android.builtInKotlin=false`） |
+| MIUIX | **0.9.5-rc02** | `miuix-ui` / `preference` / `icons` / `blur` / `material` / `glass` / `glass-icons` |
+| 测试 JDK | **21+**（默认 25） | 单元测试与截图测试需要：MIUIX 字节码目标是 Java 21，JDK 17 加载不了 |
+| Rust（可选） | stable + 3 个 Android target | 只有要重新交叉编译 `rustflash` 时才需要 |
+
+### 构建命令
+
+```bash
+cd DevicesTool
+export JAVA_HOME=/path/to/jdk-17          # Windows 写法示例：E:/path/to/jdk-17
+export ANDROID_SDK_ROOT=/path/to/android-sdk
+
+./gradlew :app:assembleDebug            # Debug APK
+./gradlew :app:assembleRelease          # Release APK（R8 + 资源裁剪）
+./gradlew :app:testDebugUnitTest        # 单元测试 + Robolectric 截图测试
+```
+
+如果 `local.properties` 不存在，复制模板后改一行；也可以只设 `ANDROID_SDK_ROOT`，
+由 `scripts/build.sh` 自动生成该文件（**`local.properties` 永远不进版本库**）：
+
+```bash
+cp local.properties.example local.properties
+```
+
+**测试用的 JDK 大版本**默认 25，机器上只有 21 时不必改文件：
+
+```bash
+./gradlew :app:testDebugUnitTest -PtestJdk=21
+```
+
+若 Gradle 探测不到 JDK 21+，在**用户级** `~/.gradle/gradle.properties`（不进仓库）里指路：
+
+```properties
+org.gradle.java.installations.paths=/path/to/jdk-25
+```
+
+### 产物
+
+APK 文件名由 `app/build.gradle.kts` 的 `androidComponents.onVariants` 固定为
+`DevicesTool-<versionName>-<buildType>.apk`：
+
+| 变体 | 路径 |
+|---|---|
+| release | `app/build/outputs/apk/release/DevicesTool-2.1-release.apk` |
+| debug | `app/build/outputs/apk/debug/DevicesTool-2.1-debug.apk` |
+
+### 可选：构建 Rust 刷写引擎
+
+```bash
+bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → app/src/main/assets/rustflash/<abi>/
+```
+
+不跑这一步也能构建：应用检测不到 `assets/rustflash/<abi>/rustflash` 时自动用 `su dd` 刷写，
+只是少了「刷写后逐块校验」的加速路径。引擎源码在 [`rust-flash/`](rust-flash/)，与主工程同为 GPL-3.0。
+
+### 脚本
+
+| 脚本 | 作用 |
+|---|---|
+| `scripts/env.sh` | 统一导出 `JAVA_HOME` / `ANDROID_SDK_ROOT` / `GRADLE_USER_HOME` 等；**已设置的变量不会被覆盖** |
+| `scripts/setup_toolchain.sh` | 一键安装隔离工具链（JDK 17 / SDK / NDK / Rust），幂等 |
+| `scripts/build.sh` | 生成 `local.properties` → 构建 Rust 引擎 → Gradle 打包 |
+| `scripts/deploy.sh` | `adb wait-for-device` + 安装 + 可选启动 / 跟随日志 |
+| `scripts/gen_launcher_icons.py` | 由矢量几何生成各密度启动图标位图（Pillow） |
+| `build_rust.sh` | 单独交叉编译 `rustflash` |
+
+> `setup_toolchain.sh` 目前面向 **Windows + Git Bash**（下载 Windows 版 JDK / cmdline-tools）；
+> macOS / Linux 上请自备 JDK 17 与 Android SDK，`export` 后直接跑 `./gradlew` 即可。
+
+## root、刷写风险与免责声明
+
+**刷写本身是高风险操作**，请先读完这一段：
+
+1. **需要 root**（`su`）才能写本机分区；终端、ROM 查询、USB 刷写不需要。
+2. **需要解锁 Bootloader**，解锁会清空数据、可能失去保修，部分机型会触发熔断（TEE / 指纹 / 支付）。
+3. **写错分区或用错镜像可能直接把设备变砖**。本应用会做分区名比对、二次确认与刷写后校验，
+   但这些只能降低误操作概率，**不能**保证设备一定安全。
+4. 请在**备用机**上试用；先在有官方 fastboot 包、能救回来的机型上练习。
+5. 本软件按 GPL-3.0「**无任何担保**」提供，作者不对数据丢失、设备损坏或保修失效承担责任。
+   继续使用即表示你理解并自担风险。
+6. ROM 查询依赖小米官方接口，接口随时可能变动；请遵守接口与账号的使用条款，不要高频请求。
+
+## 致谢
+
+| 项目 | 用途 | 协议 |
+|---|---|---|
+| [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) | MIUIX 组件与玻璃材质（`miuix-glass` / `miuix-material`） | Apache-2.0 |
+| [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（`backdrop`） | 液态玻璃背景采样 | Apache-2.0 |
+| [YuKongA/Updater-KMP](https://github.com/YuKongA/Updater-KMP) | **协议参考**（ROM 查询 / 登录 / 更新链路），未引入其代码 | 以上游仓库为准 |
+| [zyl6932/HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) | OS4 玻璃界面范式与页面结构 | 见上游仓库 |
+| [ColdP/HyperChanger](https://github.com/ColdP/HyperChanger) | 转场与背景动效参考 | Apache-2.0 |
+| [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) | 开发者选项 / 系统属性读写思路参考 | 见上游仓库 |
+| [HyperNavBar](https://github.com/HyperNavBar/HyperNavBar) | OS2/OS3 背景碎形效果（经 HyperMusicCover 适配） | Apache-2.0 |
+| [tiann/KernelSU](https://github.com/tiann/KernelSU) | MIUIX 交互实践（日志跟随、非打断式重启入口） | GPL-3.0 |
+| [libxzr/HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher) | 刷写流程与分区处理参考 | GPL-3.0 |
+| [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3) | AnyKernel3 内核包格式 | 见上游仓库 |
+
+> 以上只做**思路参考**（协议行为、交互范式、包格式），本仓库不包含它们的源码。
+> 例外：`app/src/main/java/com/mahcrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
+> 效果衍生自 HyperNavBar 与 MIUIX（均为 Apache-2.0），经 HyperMusicCover 适配；这些文件头部保留
+> 原协议的 Apache-2.0 声明（`SPDX-License-Identifier: Apache-2.0`）。
+> ROM 查询 / 登录链路的协议行为参考 Updater-KMP：该仓库未发布 Maven 坐标，本工程没有把它作为依赖，
+> 对应实现（`com.mahcrui.devicestool.romquery` / `updater`）基于公开协议用 `HttpURLConnection` +
+> `org.json` 重写；其许可以上游仓库为准（本次整理环境无外网，未能离线核对它的 LICENSE 文件）。
+
+## 许可证
+
+本项目（含 `rust-flash/` Rust 引擎）以 **GNU General Public License v3.0** 发布，全文见 [LICENSE](LICENSE)。
+
+- 可自由使用、修改、再分发，但**衍生作品必须以同一协议开源**并提供源码；
+- 分发二进制时须附带许可证与源码获取方式；
+- 第三方依赖保留各自协议：MIUIX / backdrop / AndroidX 为 Apache-2.0（与 GPL-3.0 兼容，见上表），
+  其中任何 GPL-3.0 组件的修改同样需要开源。
+
+## 文档
+
+- [docs/toolchain.md](docs/toolchain.md) —— 工具链目录、构建流程、刷写实现原理、二次确认交互、常见问题
+- [docs/miuix-0.9.5-migration.md](docs/miuix-0.9.5-migration.md) —— MIUIX 0.9.5 升级的破坏性变更与迁移记录
+- [CONTRIBUTING.md](CONTRIBUTING.md) —— 提 issue / 代码风格 / PR 前必须跑的命令

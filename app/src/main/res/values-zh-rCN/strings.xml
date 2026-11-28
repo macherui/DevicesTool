@@ -1,0 +1,480 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Devices Tool</string>
+
+    <!-- 导航 -->
+    <string name="tab_home">主页</string>
+    <string name="tab_features">功能</string>
+    <string name="tab_partition">分区刷写</string>
+    <string name="tab_kernel">内核·Dtbo</string>
+    <string name="tab_settings">设置</string>
+    <string name="tab_terminal">终端</string>
+
+    <!-- 终端 -->
+    <string name="terminal_title">终端</string>
+    <string name="terminal_subtitle">adb / fastboot / shell</string>
+    <string name="terminal_running">正在执行…</string>
+    <string name="terminal_welcome">Devices Tool 终端已就绪。</string>
+    <string name="terminal_help_hint">输入 help 查看支持的命令。</string>
+    <string name="terminal_input_hint">输入命令…</string>
+    <string name="terminal_run">运行</string>
+    <string name="terminal_clear">清空</string>
+    <string name="terminal_quick_title">常用命令</string>
+    <string name="terminal_quick_fill">将「%1$s」填入输入行</string>
+    <string name="subtitle_terminal">执行 adb / fastboot / shell 命令</string>
+
+    <!-- 功能（底栏第二项）：原来主页「快捷操作」里的五个入口 -->
+    <string name="features_section_flash">刷写</string>
+    <string name="features_section_tools">工具</string>
+
+    <!-- 主页 -->
+    <string name="home_device_info">设备信息</string>
+    <string name="info_model">设备型号</string>
+    <string name="info_android">系统版本</string>
+    <string name="info_kernel">内核版本</string>
+    <string name="info_abi">系统架构</string>
+    <string name="info_partitions">可用分区</string>
+    <string name="info_partitions_count">%1$d 个</string>
+    <string name="info_unknown">未知</string>
+    <string name="status_working">已获取到 root 权限</string>
+    <string name="status_no_root">未授权</string>
+    <string name="status_version">版本：%1$s</string>
+    <string name="status_engine_rust">Rust 引擎</string>
+    <string name="status_engine_dd">dd 回退</string>
+
+    <!-- 设置 -->
+    <string name="section_theme">主题</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="os4_ui_toggle">OS4 玻璃界面</string>
+    <string name="os4_ui_summary">玻璃顶栏、玻璃卡片与玻璃导航栏；设备不支持着色器时自动退回经典界面</string>
+    <string name="card_glass_toggle">卡片高光边框</string>
+    <string name="card_glass_summary">在玻璃界面里给卡片绘制边缘高光与阴影</string>
+    <string name="glass_over_background_toggle">玻璃叠背景</string>
+    <string name="glass_over_background_summary">选了自定义背景时，卡片与底栏保持半透明、看得见背景图</string>
+    <string name="monet_toggle">启用 Monet 颜色</string>
+    <string name="monet_summary">以所选主色生成整套配色；关闭则使用 MIUI 内置配色</string>
+    <string name="key_color">主色</string>
+    <string name="key_color_custom">自定义</string>
+    <string name="key_color_custom_summary">展开内置调色板，任意选色</string>
+    <string name="key_color_custom_hide">点按收起调色板</string>
+    <string name="palette_tonal">柔和</string>
+    <string name="palette_vibrant">鲜艳</string>
+    <string name="palette_expressive">表现力</string>
+    <string name="palette_cmf">CMF</string>
+    <!-- 外观与界面：原来的「主题」「界面」两张卡已合并成这一张 -->
+    <string name="section_appearance">外观与界面</string>
+    <string name="settings_background">背景图片</string>
+    <string name="settings_background_none">未选择</string>
+    <string name="settings_background_selected">已选择</string>
+    <string name="settings_background_clear">清除</string>
+    <string name="settings_background_applied">已应用自定义背景</string>
+    <string name="settings_background_cleared">已恢复默认背景</string>
+    <!-- 自定义背景的遮挡强度（0% = 图片原样，95% = 几乎完全盖住） -->
+    <string name="settings_background_scrim">背景遮挡强度</string>
+    <string name="settings_background_scrim_summary">主题色压住图片的强度：越低图片越清楚，越高正文越稳</string>
+    <string name="settings_background_scrim_warning">背景过透可能影响文字可读性</string>
+
+    <string name="section_interface">界面</string>
+    <string name="blur_toggle">模糊</string>
+    <string name="blur_summary">启用顶栏和底栏的模糊效果</string>
+    <string name="seamless_animation_toggle">一镜到底动画</string>
+    <string name="seamless_animation_summary">从点击的卡片放大进入功能页，关闭时缩回那张卡片，而不是滑入滑出</string>
+    <string name="floating_bar">悬浮底栏</string>
+    <string name="floating_bar_summary">使用 Apple 风格的悬浮底栏</string>
+    <string name="ui_scale">界面缩放</string>
+    <string name="ui_scale_summary">调整全局显示比例</string>
+    <string name="predictive_back_toggle">预测性返回动画</string>
+    <string name="predictive_back_summary">侧滑返回时页面跟手缩放、位移并收圆角，手势越过阈值后松手才关页；关闭后返回键直接关页</string>
+    <string name="predictive_back_progress">预测性返回最大进度</string>
+    <string name="predictive_back_progress_summary">返回手势最多能把页面推进到什么程度，松手即关闭</string>
+
+    <!-- 应用内日志：环形缓冲 + 级别 + 自动脱敏，用户与排障都能看 -->
+    <string name="section_log">日志</string>
+    <string name="log_view">查看日志</string>
+    <string name="log_view_summary">查看应用运行日志，可随时复制或清空；每条都会自动脱敏</string>
+    <string name="log_verbose_toggle">记录详细日志</string>
+    <string name="log_verbose_summary">打开即把级别设为 Debug（记录请求参数、解密策略等），关闭回到 Info</string>
+    <string name="log_page_title">日志</string>
+    <string name="log_subtitle">应用运行日志 · 自动脱敏</string>
+    <string name="log_level">日志级别</string>
+    <string name="log_level_summary">当前：%1$s</string>
+    <string name="log_level_dialog_title">选择日志级别</string>
+    <string name="log_level_off">关闭（不记录）</string>
+    <string name="log_level_error">仅错误</string>
+    <string name="log_level_warn">警告</string>
+    <string name="log_level_info">信息（默认）</string>
+    <string name="log_level_debug">调试</string>
+    <string name="log_level_verbose">全部（最详细）</string>
+    <string name="log_page_empty">暂无日志：先查一次 ROM 或刷写一次，再回来看。</string>
+    <string name="log_count">共 %1$d 条 · 上限 800 条</string>
+    <string name="log_copy_all">复制全部</string>
+    <string name="log_clear">清空</string>
+    <string name="log_close">关闭</string>
+    <string name="log_close_summary">退出日志页（日志会保留）</string>
+    <string name="log_copied">日志已复制到剪贴板</string>
+    <string name="log_cleared">日志已清空</string>
+    <string name="log_copy_empty">没有可复制的日志</string>
+
+    <!-- 开发者选项：用 root 强制打开的系统开关（settings put） -->
+    <string name="section_developer">开发者选项</string>
+    <string name="dev_switch_summary">需要 root；写入后立即生效</string>
+    <string name="dev_options_toggle">开发者选项</string>
+    <string name="dev_usb_debugging_toggle">USB 调试</string>
+    <string name="dev_wifi_debugging_toggle">无线调试</string>
+    <string name="dev_wifi_debugging_summary">系统的无线调试开关（adb_wifi_enabled）；需要 root，写入后立即生效</string>
+    <string name="dev_root_required">需要 root 权限才能修改</string>
+    <string name="dev_current_value">当前值：%1$s</string>
+    <string name="dev_value_unknown">未知</string>
+    <string name="dev_restart_adbd">重启 adbd</string>
+    <string name="dev_restart_adbd_summary">执行 stop adbd / start adbd，让刚改过的 USB 调试开关真正生效</string>
+    <string name="dev_restart_adbd_ok">adbd 已重启</string>
+    <string name="dev_write_ok">已写入并读回校验：%1$s</string>
+    <string name="dev_write_needs_root">需要 root 权限才能修改这个开关</string>
+    <string name="dev_write_failed">写入失败：%1$s</string>
+    <!-- 开发者选项已从设置页搬到「功能」页 -->
+    <string name="dev_entry_summary">开发者选项 / USB 调试 / 无线调试 / 重启 adbd，需要 root</string>
+    <string name="dev_screen_subtitle">通过 root 写入的系统开关</string>
+
+    <!-- 头部副标题 -->
+    <string name="subtitle_home">运行状态与设备信息</string>
+    <string name="subtitle_features">刷写与工具</string>
+    <string name="subtitle_partition">选择目标分区与镜像后开始刷写</string>
+    <string name="subtitle_kernel">分别刷入内核与 Device Tree</string>
+    <string name="subtitle_settings">外观与行为设置</string>
+
+    <!-- 分节标签 -->
+    <string name="section_target">目标分区</string>
+    <string name="section_image">镜像</string>
+    <string name="section_partition">分区</string>
+    <string name="action_change">更换</string>
+    <string name="action_choose">选择</string>
+    <string name="image_unset">尚未选择镜像</string>
+
+    <!-- 分区页的安全提示 -->
+    <string name="hint_title">刷写前请确认</string>
+    <string name="hint_body">分区名与镜像必须匹配，错误的组合可能导致设备无法开机。建议保持「刷写后校验」开启。</string>
+
+    <!-- root 检测 -->
+    <string name="root_checking">正在检测 root 权限…</string>
+    <string name="root_required_title">需要 root 权限</string>
+    <string name="root_not_detected">未检测到 root 权限。终端与 ROM 查询无需 root 即可使用；刷写需要 root 权限。</string>
+
+    <!-- Bootloader / 刷写权限（无 root 也能用终端与 ROM 查询；刷写要求 root + 已解锁） -->
+    <string name="bootloader_unlocked">已解锁</string>
+    <string name="bootloader_locked">未解锁</string>
+    <string name="bootloader_unknown">未知</string>
+    <!-- 内核 bootconfig / cmdline 说已解锁、getprop 说锁定：系统属性被 resetprop 类模块伪装过 -->
+    <string name="bootloader_unlocked_spoofed">已解锁（系统属性被修改）</string>
+    <string name="bootloader_locked_spoofed">未解锁（系统属性被修改）</string>
+    <string name="bootloader_unknown_hint">未知（继续刷写，若实际未解锁会失败）</string>
+    <string name="info_bootloader">Bootloader</string>
+    <string name="status_no_root_summary">终端与 ROM 查询无需 root；刷写需要 root 权限且 Bootloader 已解锁。</string>
+    <string name="flash_blocked_no_root">刷写需要 root 权限：请先给 Devices Tool 授权。终端与 ROM 查询不受影响。</string>
+    <string name="flash_blocked_bootloader_locked">Bootloader 未解锁，已拒绝刷写分区。请在开发者选项 / fastboot 中解锁后重试。</string>
+    <string name="flash_blocked_bootloader_unknown">读不到 Bootloader 解锁状态：继续刷写，但若实际未解锁会失败。</string>
+    <string name="terminal_no_root_hint">无 root：命令以应用身份（shell）执行。授予 root 后才会经 su 执行。</string>
+    <string name="terminal_root_hint">已获得 root：命令经 su 执行。</string>
+    <string name="root_exit_confirm">退出</string>
+    <string name="reboot_title">重启</string>
+    <string name="reboot_system">重启系统</string>
+    <string name="reboot_recovery">重启到 Recovery</string>
+    <string name="reboot_bootloader">重启到 Bootloader</string>
+    <string name="reboot_edl">重启到 EDL (9008)</string>
+    <string name="fastboot_entry">USB 线刷（C-to-C）</string>
+    <string name="fastboot_entry_summary">通过 C-to-C 数据线刷写另一台设备</string>
+    <string name="tab_fastboot">USB 线刷</string>
+    <string name="fastboot_not_xiaomi_title">设备不受支持</string>
+    <string name="fastboot_not_xiaomi_desc">USB 线刷仅支持小米 / Redmi / POCO 机型。</string>
+    <string name="fastboot_title">USB 线刷</string>
+    <string name="fastboot_subtitle">通过 C-to-C 数据线刷写另一台设备。请先将目标机进入 bootloader（fastboot）模式。</string>
+    <string name="fastboot_device_section">目标设备</string>
+    <string name="fastboot_no_device">未检测到目标设备</string>
+    <string name="fastboot_no_device_hint">用 C-to-C 线连接，目标机需处于 bootloader（fastboot）模式</string>
+    <string name="fastboot_need_permission">点击授权 USB 访问</string>
+    <string name="fastboot_flash_section">刷写镜像</string>
+    <string name="fastboot_target_partition">目标分区</string>
+    <string name="fastboot_pick_image">点击选择镜像文件</string>
+    <string name="fastboot_image_hint">原始分区镜像（boot.img、dtbo.img 等）</string>
+    <string name="fastboot_flash_start">开始刷写</string>
+    <string name="fastboot_flashing">刷写中…</string>
+    <string name="fastboot_reboot_target">重启目标设备</string>
+    <string name="fastboot_reboot_target_bootloader">重启到 bootloader</string>
+    <string name="fastboot_controls_section">目标机控制</string>
+    <string name="root_check_failed_title">root 检测失败</string>
+
+    <!-- 分区刷写 -->
+    <string name="partition_field_label">目标分区</string>
+    <string name="partition_picker_title">选择分区</string>
+    <string name="partition_picker_loading">正在读取分区列表…</string>
+    <string name="partition_picker_none">请选择分区</string>
+    <string name="partition_picker_empty">未能读取分区列表，请点「重新读取」重试。</string>
+    <string name="partition_picker_reload">重新读取</string>
+    <string name="partition_unknown_warning">该分区不在探测到的列表中，刷写前请务必确认名称正确。</string>
+
+    <!-- 镜像 -->
+    <string name="image_none">未选择镜像</string>
+    <string name="image_selected">已选择镜像</string>
+    <string name="action_start_flash">开始刷写</string>
+
+    <!-- 刷写后校验 -->
+    <string name="verify_after_flash">刷写后校验</string>
+    <string name="verify_after_flash_summary">完成后回读分区，与镜像逐块比对以确认写入无误。需要 Rust 引擎；回退到 dd 时自动跳过。</string>
+    <string name="flash_verifying_title">正在校验</string>
+    <string name="flash_verifying_desc">正在比对分区内容与镜像…</string>
+
+    <!-- 刷写二次确认 -->
+    <string name="confirm_flash_title">确认刷写</string>
+    <string name="confirm_flash_warning">刷写分区具有高风险：分区名或镜像错误可能导致设备无法开机。请务必确认已备份数据。</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm_flash">确认刷写</string>
+
+    <!-- 内核 / Dtbo -->
+    <string name="kernel_boot_title">刷入内核（boot）</string>
+    <string name="kernel_ak3_hint">这里也可以直接选 AnyKernel3 的 .zip：会解压后以 root 执行 anykernel.sh（需要 busybox，Magisk / KernelSU 自带）。</string>
+    <string name="kernel_dtbo_title">刷入 Device Tree（dtbo）</string>
+
+    <!-- 日志 -->
+    <string name="log_title">刷写日志</string>
+    <string name="log_empty">暂无输出</string>
+    <string name="flash_running_title">正在刷写</string>
+    <string name="flash_running_desc">请勿断开设备或离开当前界面…</string>
+    <string name="flash_done">刷写完成</string>
+    <string name="action_copy_log">复制日志</string>
+
+    <!-- Snackbar：非打断式操作反馈 -->
+    <string name="snack_flash_success">刷写已完成</string>
+    <string name="snack_log_copied">日志已复制到剪贴板</string>
+
+    <!-- 错误 -->
+    <string name="error_no_root">未获得 root 权限</string>
+    <string name="error_image_open_failed">无法读取所选镜像</string>
+    <string name="error_flash_failed">刷写失败</string>
+    <string name="error_verify_failed">校验失败：分区内容与镜像不一致</string>
+    <string name="error_reboot_failed">重启失败</string>
+
+    <!-- 重启 -->
+    <string name="action_reboot_now">立即重启</string>
+
+    <!-- 关于 -->
+    <string name="about_section_author">作者</string>
+    <string name="about_section_license">许可</string>
+    <string name="about_section_credits">致谢</string>
+    <string name="about_title">关于 Devices Tool</string>
+    <string name="action_ok">确定</string>
+    <string name="action_back">返回</string>
+
+    <!-- OOBE：首次启动引导（HyperCeiler Provision 风格） -->
+    <string name="oobe_headline_welcome">欢迎使用</string>
+    <string name="oobe_welcome_subtitle">分步引导你完成刷写前的准备，所有内容都可以稍后在设置中调整。</string>
+    <string name="oobe_terms_title">条款与声明</string>
+    <string name="oobe_terms_agree">我已阅读并同意上述条款</string>
+    <string name="oobe_terms_agree_next">同意并继续</string>
+    <string name="oobe_term_agreement">用户协议</string>
+    <string name="oobe_term_agreement_desc">使用 Devices Tool 刷写分区镜像即表示你已知悉修改设备的相关风险，并承诺遵守适用法律法规。</string>
+    <string name="oobe_term_disclaimer">免责声明</string>
+    <string name="oobe_term_disclaimer_desc">刷写操作存在变砖与数据丢失风险，请确保镜像与设备完全匹配，并提前备份重要数据。</string>
+    <string name="oobe_term_privacy">隐私说明</string>
+    <string name="oobe_term_privacy_desc">应用不收集、不上传任何数据，所有检测与刷写操作均在本地完成。</string>
+    <string name="oobe_settings_title">基础设置</string>
+    <string name="oobe_permission_title">权限说明</string>
+    <string name="oobe_permission_hint">以下检查仅在本地执行，结果不会上传。Root 可稍后授予，授予后会自动检测。</string>
+    <string name="oobe_check_root">Root 权限</string>
+    <string name="oobe_check_root_ok">已获得授权</string>
+    <string name="oobe_check_root_wait">正在检测…</string>
+    <string name="oobe_check_root_fail">未检测到 Root</string>
+    <string name="oobe_theme_hint">浅色、深色或跟随系统，之后可随时在设置中修改。</string>
+    <string name="oobe_complete_title">设置完成！</string>
+    <string name="oobe_complete_subtitle">一切就绪，开始体验吧。</string>
+    <string name="oobe_btn_continue">继续</string>
+    <string name="oobe_back">返回</string>
+    <string name="oobe_btn_start">开始使用</string>
+
+    <!-- 检查更新（GitHub Releases） -->
+    <string name="check_update">检查更新</string>
+    <string name="check_update_summary">当前版本 %1$s</string>
+    <string name="update_checking">正在检查更新…</string>
+    <string name="update_available_title">发现新版本</string>
+    <string name="update_version_summary">版本 %1$s</string>
+    <string name="update_notes_empty">该版本没有填写更新说明。</string>
+    <string name="update_cancel">取消</string>
+    <string name="update_download_install">下载并安装</string>
+    <string name="update_downloading">正在下载更新</string>
+    <string name="update_percent">%1$d%%</string>
+    <string name="update_cancel_download">取消下载</string>
+    <string name="update_close">关闭</string>
+    <string name="update_latest_title">已是最新版本</string>
+    <string name="update_latest_message">当前已是最新版本（%1$s）。</string>
+    <string name="update_failed_title">检查更新失败</string>
+    <string name="update_no_apk">该版本没有附带 APK，请到 Releases 页面手动下载。</string>
+    <string name="update_permission_title">需要授予安装权限</string>
+    <string name="update_permission_message">请在系统设置里允许 Devices Tool 安装未知应用，然后再次点击「下载并安装」。</string>
+    <string name="update_no_installer">这台设备上没有可以安装 APK 的应用。</string>
+    <string name="update_download_failed">下载失败：%1$s</string>
+    <!-- ROM 查询（移植自 YuKongA/Updater-KMP 的 miotaV3 查询能力） -->
+    <string name="rom_query_title">ROM 查询</string>
+    <string name="rom_query_subtitle">查澎湃 / 小米官方 ROM 版本信息</string>
+    <string name="rom_query_entry_summary">查最新官方 ROM、包大小与下载链接</string>
+    <string name="rom_section_version">版本信息</string>
+    <string name="rom_field_code_name">设备代号</string>
+    <string name="rom_field_code_name_placeholder">例如 fuxi</string>
+    <string name="rom_field_code_name_hint">小写设备代号。不确定的话用下面的设备列表按机型名挑一台。</string>
+    <string name="rom_field_device">从设备列表选择</string>
+    <string name="rom_field_device_empty">点这里按机型选择</string>
+    <string name="rom_field_region">区域</string>
+    <string name="rom_field_carrier">渠道</string>
+    <string name="rom_field_android">Android 版本</string>
+    <string name="rom_field_system_version">当前系统版本</string>
+    <string name="rom_field_system_version_placeholder">例如 OS3.0.2.0.WGHCNXM</string>
+    <string name="rom_field_system_version_hint">设置 → 我的设备 → 详细参数 里的版本号。结尾写 AUTO 会自动补全设备后缀。</string>
+    <string name="rom_action_query">查询</string>
+    <string name="rom_state_loading_short">查询中…</string>
+    <string name="rom_state_loading">正在连接小米更新服务器…</string>
+    <string name="rom_state_idle">填好上面的条件，然后点「查询」。</string>
+    <string name="rom_query_hint">只查询公开信息：未登录（匿名态）就能拿到版本号、包大小、MD5 与下载链接。</string>
+    <string name="rom_device_table">设备表：%1$s</string>
+    <string name="rom_state_empty_title">没有查到结果</string>
+    <string name="rom_state_empty_body">该设备 / 版本组合在小米服务器上没有对应记录。请检查设备代号、当前系统版本号与区域是否匹配。</string>
+    <string name="rom_state_error_title">查询失败</string>
+    <string name="rom_error_network">网络不可达，请检查网络后重试。</string>
+    <string name="rom_error_empty_response">服务器返回了空响应，接口可能暂时不可用。</string>
+    <string name="rom_error_parse">响应解析失败，接口可能已改版。</string>
+    <string name="rom_error_unknown_device">设备表里没有这台设备，无法补全 AUTO 后缀。请改填完整版本号。</string>
+    <string name="rom_error_bad_input">请填写设备代号与当前系统版本号。</string>
+    <string name="rom_result_title">查询结果</string>
+    <string name="rom_notice_title">小米温馨提示</string>
+    <string name="rom_kind_current">当前版本</string>
+    <string name="rom_kind_latest">最新版本</string>
+    <string name="rom_kind_incremental">增量包</string>
+    <string name="rom_kind_cross">跨版本包</string>
+    <string name="rom_branch_stable">稳定版</string>
+    <string name="rom_branch_dev">开发版</string>
+    <string name="rom_label_size">大小</string>
+    <string name="rom_label_md5">MD5</string>
+    <string name="rom_label_android">Android</string>
+    <string name="rom_label_file">文件名</string>
+    <string name="rom_label_downloads">下载线路</string>
+    <string name="rom_download_hint">链接里带服务端临时签名（?t=…&amp;s=…），过期后重新查询即可。</string>
+    <string name="rom_no_downloads">该条目没有可用的下载链接（未登录时部分条目只返回版本号）。</string>
+    <string name="rom_official_unavailable">服务端没有下发可下载的文件名（已按 RNA 策略用「不带分支」的请求补查一次），因此省略两条官方直链，只保留 CDN 线路。</string>
+    <string name="rom_action_copy">复制</string>
+    <string name="rom_action_open">打开</string>
+    <string name="rom_copied">链接已复制</string>
+    <string name="rom_open_failed">没有可用的浏览器打开该链接</string>
+    <string name="rom_changelog_title">更新日志</string>
+    <!-- 小米账号登录（登录态查询） -->
+    <string name="rom_login_title">小米账号登录</string>
+    <string name="rom_login_summary">登录后用登录态查询：可拿到内测通道与部分跨版本包。账号密码只在本机使用。</string>
+    <string name="rom_login_state_anonymous">未登录 · 匿名查询</string>
+    <string name="rom_login_state_anonymous_summary">现在只能查到公开信息；登录后可查需要账号的条目。</string>
+    <string name="rom_login_state_logged_in">已登录</string>
+    <string name="rom_login_state_expired">登录已过期</string>
+    <string name="rom_login_state_expired_summary">serviceToken 已失效，请重新登录。</string>
+    <string name="rom_login_action">登录</string>
+    <string name="rom_login_action_loading">登录中…</string>
+    <string name="rom_login_logout">退出登录</string>
+    <string name="rom_account_label">小米账号</string>
+    <string name="rom_account_placeholder">手机号 / 邮箱 / 账号 ID</string>
+    <string name="rom_password_label">密码</string>
+    <string name="rom_password_placeholder">账号密码</string>
+    <string name="rom_login_global">国际版账号</string>
+    <string name="rom_login_global_summary">用 miuiota_intl 通道登录（非国行账号请打开）</string>
+    <string name="rom_login_save_password">保存密码</string>
+    <string name="rom_login_save_password_summary">用 AndroidKeyStore 加密后保存在本机</string>
+    <string name="rom_login_two_factor_hint">该账号需要两步验证，请选择一种方式接收验证码。</string>
+    <string name="rom_login_send_phone">发送手机验证码</string>
+    <string name="rom_login_send_email">发送邮箱验证码</string>
+    <string name="rom_login_ticket_label">验证码</string>
+    <string name="rom_login_submit_ticket">提交验证码并登录</string>
+    <!-- 两步验证阶段：与账号密码阶段互斥，同一时刻只有一个登录弹窗可见 -->
+    <string name="rom_login_two_factor_title">两步验证</string>
+    <string name="rom_login_two_factor_summary">输入手机或邮箱收到的验证码即可完成登录。</string>
+    <string name="rom_login_two_factor_sent">验证码已发出，请输入刚刚收到的验证码。</string>
+    <string name="rom_login_back_to_credentials">返回账号密码</string>
+    <!-- 文本选择工具条（自实现的 TextToolbar，外观走 miuix 胶囊） -->
+    <string name="text_toolbar_copy">复制</string>
+    <string name="text_toolbar_cut">剪切</string>
+    <string name="text_toolbar_paste">粘贴</string>
+    <string name="text_toolbar_select_all">全选</string>
+    <string name="rom_login_error_empty">账号或密码为空</string>
+    <string name="rom_login_error_network">网络异常，登录失败</string>
+    <string name="rom_login_error_failed">登录失败：账号或密码不正确</string>
+    <string name="rom_login_error_security">登录安全校验失败（没拿到 serviceToken）</string>
+    <string name="rom_login_error_two_factor">该账号启用了验证器两步验证，暂不支持</string>
+    <string name="rom_login_error_code">验证码错误</string>
+    <!-- 登录被服务端拒绝时按「服务端到底说了什么」分类，不再一律显示密码错 -->
+    <string name="rom_login_error_captcha">小米要求本次登录输入图形验证码</string>
+    <string name="rom_login_error_captcha_hint">这不是密码错误：服务端要求人机校验（新设备登录或多次尝试后常见）。本版本还没有接入验证码图片，所以这里无法继续登录。</string>
+    <string name="rom_login_error_locked">账号已被锁定或冻结</string>
+    <string name="rom_login_error_server">服务端返回：%1$s</string>
+    <!-- 服务端拒绝但没给原话：不带占位符，避免弹窗里出现「%1$s」 -->
+    <string name="rom_login_error_server_generic">服务端拒绝了这次登录，但没有返回原因。</string>
+    <string name="rom_login_detail_copy">复制服务端响应</string>
+    <string name="rom_login_error_server_detail">服务端返回：%1$s</string>
+    <!-- 复制诊断信息：完整 URL / 请求字段名 / HTTP 状态 / Content-Type / 响应前 1KB（已脱敏） -->
+    <string name="rom_login_diag_copy">复制诊断信息</string>
+    <!-- 上次运行崩溃：进程已死，只能在下次打开弹窗时把栈带出来 -->
+    <string name="rom_login_crash_notice">上次运行崩溃了 —— 点「复制诊断信息」把崩溃栈发给开发者</string>
+    <!-- HTTP 200 但响应体为空：必须明确说出来，而不是只说「登录失败」 -->
+    <string name="rom_login_error_empty_response">服务端返回空响应（HTTP %1$d）</string>
+    <string name="rom_login_error_not_found">该小米账号不存在（手机号 / 邮箱可能写错了）</string>
+    <string name="rom_login_error_rate_limited">登录尝试太频繁，请稍后再试</string>
+    <string name="rom_login_error_busy">小米服务器繁忙或暂时不可达，请稍后重试</string>
+    <string name="rom_notice_logging_in">正在登录…</string>
+    <string name="rom_notice_login_ok">登录成功</string>
+    <string name="rom_notice_logout_ok">已退出登录</string>
+    <string name="rom_notice_session_expired">登录已过期，请重新登录</string>
+    <string name="rom_notice_send_code_failed">验证码发送失败</string>
+    <!-- 填入当前设备信息（移植自 Updater-KMP：getDeviceInfo / decodeVersionInfo / applyCurrentDevice） -->
+    <string name="rom_fill_current">填入当前设备信息</string>
+    <string name="rom_fill_current_summary">读取本机型号、设备代号、区域与 Android 版本</string>
+    <string name="rom_fill_done">已填入 %1$s</string>
+    <string name="rom_fill_unknown">未在设备表中找到，使用系统代号</string>
+    <!-- 查询历史（移植自 Updater-KMP 的 searchHistory；本项目用 SharedPreferences + org.json） -->
+    <string name="rom_history_title">查询历史</string>
+    <string name="rom_history_empty">还没有查询记录，查询成功后会出现在这里。</string>
+    <string name="rom_history_clear">清空历史</string>
+    <string name="rom_history_cleared">已清空查询历史</string>
+    <string name="rom_history_build">当前版本 %1$s</string>
+    <string name="rom_history_results">%1$d 条结果</string>
+    <string name="rom_history_time_now">刚刚</string>
+    <string name="rom_history_time_minutes">%1$d 分钟前</string>
+    <string name="rom_history_time_hours">%1$d 小时前</string>
+    <string name="rom_history_time_yesterday">昨天</string>
+
+    <!-- ———— 结果卡片补全字段（对齐官方 Updater 的结果页） ———— -->
+    <string name="rom_label_device">设备代号</string>
+    <string name="rom_label_branch">分支版本</string>
+    <string name="rom_label_system_version">系统版本</string>
+    <string name="rom_label_big_version">主要版本</string>
+    <string name="rom_label_type">包类型</string>
+    <string name="rom_label_tags">标记</string>
+    <string name="rom_label_sdk">SDK 版本</string>
+    <string name="rom_label_patch">安全补丁</string>
+    <string name="rom_label_fingerprint">指纹信息</string>
+    <string name="rom_label_build_time">构建时间</string>
+    <string name="rom_value_unknown">—</string>
+    <string name="rom_ota_meta_loading">读取中…</string>
+    <string name="rom_ota_meta_failed">包元数据获取失败：%1$s</string>
+    <string name="rom_ota_meta_no_link">该条目没有下载链接，读不到包内的元数据（SDK 版本 / 安全补丁 / 指纹信息 / 构建时间）。</string>
+    <string name="rom_tag_beta">内测</string>
+    <string name="rom_tag_gov">政企</string>
+    <string name="rom_type_full">整包</string>
+    <string name="rom_type_incremental">增量包</string>
+    <string name="rom_action_expand">展开剩余 %1$d 行</string>
+    <string name="rom_action_collapse">收起</string>
+    <string name="rom_action_retry">重试</string>
+
+    <!-- ———— XMS 安装包区块 ———— -->
+    <string name="rom_xms_title">XMS · 安装包</string>
+    <string name="rom_xms_loading">正在获取 XMS 安装包列表…</string>
+    <string name="rom_xms_not_available">本次查询没有 XMS 内容（该机型 / 该版本不下发 XMS 安装包）。</string>
+    <string name="rom_xms_failed">XMS 获取失败：%1$s</string>
+    <string name="rom_xms_target_version">目标版本</string>
+    <string name="rom_xms_current_version">当前版本</string>
+    <string name="rom_xms_package_count">安装包数量</string>
+    <string name="rom_xms_prio">优先级</string>
+    <string name="rom_xms_packages">安装包</string>
+    <string name="rom_xms_packages_empty">服务端没有下发安装包明细。</string>
+</resources>

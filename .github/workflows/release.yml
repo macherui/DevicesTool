@@ -1,0 +1,80 @@
+name: 发布
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
+jobs:
+  release:
+    name: 编译并发布 Release 包
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 赋予 gradlew 执行权限
+        run: chmod +x gradlew
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 接受 Android SDK 许可并生成 local.properties
+        run: |
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+          fi
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: 配置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 编译 Release
+        run: ./gradlew :app:assembleRelease --console=plain --stacktrace
+
+      - name: 收集 APK
+        run: |
+          mkdir -p 产物
+          cp app/build/outputs/apk/release/*.apk 产物/
+          ls -la 产物
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: 产物/*.apk
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          body: |
+            ## 本次更新
+
+            - 分区刷写：选择目标分区与镜像后写入，可选刷写后回读校验
+            - 内核刷入：支持 boot / dtbo 镜像与 AnyKernel3 压缩包
+            - USB 线刷：通过 USB 连接目标设备执行 fastboot 刷写
+            - 终端：root 与普通模式，输出同步到应用内日志
+            - 小米 ROM 查询：匿名与账号登录查询，包内 OTA 元数据、XMS 安装包列表
+            - 界面：MIUIX 0.9.5-rc02，一镜到底转场、预测性返回、玻璃材质
+            - 自定义背景：可选系统图片作为背景，遮挡强度可调
+            - 开发者选项：用 root 打开 USB 调试与无线调试
+            - 应用内日志：可调详细程度，便于排查问题
+
+            ## 安装说明
+
+            1. 下载下方 APK 附件
+            2. 手机允许安装未知来源应用后安装
+            3. 刷写功能需要 root；刷本机分区还需 Bootloader 已解锁
+
+            ## 注意
+
+            刷机有风险，请确认分区与镜像匹配后再写入，数据丢失或设备无法开机需自行承担。
