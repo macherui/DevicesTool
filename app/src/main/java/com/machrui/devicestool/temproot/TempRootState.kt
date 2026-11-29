@@ -73,6 +73,14 @@ enum class TempRootFailureReason(val text: String) {
      * 本身就是一个明确的失败原因，而不是笼统的「启动失败」。
      */
     ShizukuUnavailable("未授权或未运行 Shizuku，无法以 shell 身份执行"),
+
+    /**
+     * 选了 root 通道，但执行前 `su -c id` 没有再返回 uid=0（root 授权被撤销 / su 被移除）。
+     *
+     * 与 [AlreadyRooted] 是相反的一对：那条是「非 root 通道但设备其实已经有 root」，
+     * 这条是「root 通道但设备其实已经没有 root」。
+     */
+    RootUnavailable("未检测到 root（su 不可用或授权被拒），无法以 root 身份执行"),
 }
 
 /** 临时 Root 的状态（UI 直接观察这个）。 */

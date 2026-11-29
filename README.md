@@ -144,6 +144,28 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
   从本地解压的上游仓库打包（**只生成包，不内置到 APK**）。包来自应用外部，
   **导入前后都请自行校验来源**，见 [SECURITY.md](SECURITY.md)。
 
+- **执行通道（v2.7.x：root 优先，不需要 Shizuku）**：设备上**已经有 root** 时完全不需要 Shizuku。通道卡会
+  自动探测 `su`（复用 `flash/` 的 root 探测，判据是 `su -c id` 是否为 uid=0），命中就走 **Root 通道**：
+  链路二进制直接导出到 `filesDir/temproot/run/<entryId>/` —— **不用**搬去 `/data/local/tmp`（root 无视应用私有
+  目录的权限位），`chmod 755` 后以 `su -c "<env 前缀 + 入口 + 参数>"` 运行（uid 0，权限高于 shell），
+  **结束后无论成败都删掉运行目录**。优先级：profile 匹配 → 有 root 走 Root → Shizuku 已授权走 Shizuku →
+  都没有则提示安装 / 授权 Shizuku，或勾选兜底走应用内（几乎必然失败）。实现见
+  `temproot/TempRootChannel.kt`（`ExecutionChannel.Root` / `RootShellCommand` / `RootShellHost` /
+  `TempRootRootLayout`）与 `TempRootChannelPolicy.decide(rootAvailable = …)`；
+- **可行性结论：能不能「不装 Shizuku APK 却拿到 shell 能力」**：解包 `assets/shizuku/shizuku-v13.6.0.apk` 后确认
+  它**没有** `assets/shizuku_server` / `assets/start.sh` / `starter.jar`：服务端就是 APK 自己 `classes.dex` 里的
+  `rikka.shizuku.server.ShizukuService`，启动器是原生库 `lib/<abi>/libshizuku.so`（arm64 16,680 字节，
+  armeabi-v7a 11,716，x86 13,876，x86_64 16,384），它 `exec` 的是
+  `/system/bin/app_process -Djava.class.path=<manager.apk> -Dshizuku.library.path=<dir> /system/bin
+  --nice-name=shizuku_server rikka.shizuku.server.ShizukuService`（字符串证据来自 `libshizuku.so`；
+  同一套 `app_process` 逻辑的 shell 版样例是包内 `assets/rish`，882 字节）。
+  而**授权只能由 manager 包给出**：server 内置 `ConfigManager` 做权限判定（配置落在
+  `/data/user_de/0/<server uid>/shizuku.json`），确认回调 `dispatchPermissionConfirmationResult`
+  只认 `moe.shizuku.privileged.api`（`moe.shizuku.manager.permission.MANAGER`），权限请求走
+  `moe.shizuku.privileged.api.intent.action.REQUEST_PERMISSION` 广播 + `RequestPermissionActivity`。
+  不装 manager 包就没有任何组件能替我们「确认授权」，我们的应用作为唯一客户端也永远拿不到
+  `checkPermission == GRANTED`，`newProcess` 一律被拒 —— **在不改写 server 的前提下，这条路做不到**。
+  已经 root 的设备则完全绕开这件事：`su -c` 直接就是 uid 0（比 shell 更高），用它跑链路即可，这就是上面的 Root 通道；
 - **执行通道（Shizuku，v2.6 内追加）**：三族链路入口都在 shell 域（uid 2000），应用进程没有 `/dev/uhid` /
   tracefs 授权，所以页面新增「执行通道」卡：装了 Shizuku 并授权后，链路二进制由 Shizuku **以 shell 身份**执行；
   未授权时「开始」禁用（可勾选「仍然尝试应用内执行（几乎必然失败）」强行尝试）。
@@ -160,6 +182,36 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
   `ACTION_VIEW` + `application/vnd.android.package-archive` 交系统安装器（`ACTION_INSTALL_PACKAGE` 兜底）；
   没开「安装未知应用」时先跳系统开关页。实现见 `temproot/ShizukuInstaller.kt`，来源与合规说明见
   [SECURITY.md](SECURITY.md)。
+
+### 无线调试（v2.8 未发布，免装 Shizuku）
+
+「临时 Root」的执行通道卡里多了第三个选项：**无线调试（免装 Shizuku）**。思路与官方 Shizuku 的「无线调试」
+完全相同 —— 内置一个 adb 客户端，用 `adb pair`（TLS + SPAKE2）配对，再用 `adb connect` 连本机 adbd，
+拿到 **uid 2000（shell 域）** 的 shell 流。区别在于：**这套流程不依赖 Shizuku 的 binder 或 manager 包**，
+所以本应用自己就能做完。
+
+**用法（不需要电脑，全部在手机上）**
+
+1. 设置 → 开发者选项 → **无线调试**（打开开关）；
+2. 点「无线调试」进入子页 → **使用配对码配对设备** → 弹出「IP 地址和端口」+ 6 位配对码；
+3. 回到本页「执行通道」卡 → 无线调试区块：填 **配对 IP:端口** 与 **6 位配对码** → 点「配对」
+   （也可以点「自动发现」用 mDNS 找端口；配对端口只在弹窗打开期间存在，弹窗关了就没了）；
+4. 关掉弹窗，回到无线调试子页看**连接端口**（形如 `192.168.1.5:37xxx`）→ 填进「连接 IP:端口」→ 点「连接」；
+5. 连接成功后区块里会显示 `id` 的实际输出（`uid=2000(shell) …`）作为证明，此时「开始」可用，
+   链路会走无线调试通道执行。
+
+**结论（第一阶段的 5 个问题）**
+
+| 问题 | 结论 |
+|---|---|
+| `dev.rikka.shizuku:adb` 有没有发布到 Maven Central？ | **没有**。Maven Central 上 `dev/rikka/shizuku/` 只有 `aidl/ api/ provider/ shared/` 四个 artifact；adb 客户端在 Shizuku 的 `manager/` 模块里（`moe.shizuku.manager.adb`），不在任何公开坐标中，只能 vendor |
+| 配对协议怎么实现？ | TLS 1.3 客户端认证（自签证书）→ 口令 = 6 位配对码 ‖ `exporter("adb-label\0", 64B)` → SPAKE2（curve25519）→ HKDF-SHA256 → AES-128-GCM 加密的 PeerInfo 交换。SPAKE2/AEAD 在 native `libadb.so` 里，TLS exporter 来自平台 conscrypt 的隐藏 API |
+| 配对后怎么开 shell？ | `A_CNXN host::` → 设备回 `A_STLS` → 本端回 `A_STLS` 并在**同一连接**上做 TLS 握手（客户端证书 = adb 公钥）→ 设备回 `A_CNXN`（横幅带 `features`）→ `A_OPEN "shell,v2,raw:<cmd>"`，按 `STDOUT/STDERR/EXIT` 分包读回退出码 |
+| 非 root、非 Shizuku 的普通应用真的可行吗？ | **可行**，前提是 Android 11+。应用只需要 `INTERNET`（连 127.0.0.1）；adbd 的 shell 服务对"已认证的主机"一视同仁，不看对端是不是本机应用；SELinux 不需要额外授权（进程是 adbd fork 出来的 shell 域）。真正的限制有三个：① 必须 Android 11+（TLS exporter + 无线调试都是 11 起）；② pairing 端口只在配对弹窗打开时存在（所以要抢时间或先开弹窗）；③ 依赖一个未公开 API（`Conscrypt#exportKeyingMaterial`），未来 Android 版本可能变更 |
+| 体积代价 | `libadb.so` 四个 ABI 合计 **401,452 B**（arm64 90,792 / armv7 62,624 / x86 109,948 / x86_64 138,088）；新增 Kotlin 代码 3,144 行（另有 892 行单测）、无新增第三方依赖（自签证书用自写 DER，省掉 BouncyCastle 的约 8 MB）；`conscrypt-stub.jar` 1,294 B 只在编译期存在 |
+
+**边界与取舍**（详见 [SECURITY.md](SECURITY.md)）：配对码不落盘、日志脱敏；host/port 只在内存；
+真正拨号永远是 `127.0.0.1`（数据不出设备）；adb 私钥用 AndroidKeyStore 加密后持久化（否则每次都要重新配对）。
 
 ### 外观：主题与自定义背景
 
@@ -326,6 +378,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | `app/src/main/.../ui/component/miuix/effect/` | HyperNavBar → HyperMusicCover → 本项目 | OS2/OS3 背景碎形着色器（AGSL），文件头保留 `SPDX-License-Identifier: Apache-2.0` |
 | `app/src/main/.../ui/welcome/` + `res/raw/glow.glsl` | HyperMusicCover | 欢迎页流动光效与凝聚动画，按 Apache-2.0 兼容方式移植 |
 | `app/src/main/.../ui/util/SeamlessNavigation.kt`、`MomentumPredictiveBack.kt` | HyperChanger | 一镜到底转场与动量预测性返回，逐段移植后按本项目结构改写 |
+| `app/src/main/jniLibs/*/libadb.so` | Shizuku（Rikka，Apache-2.0）/ AOSP `system/core/adb` | SPAKE2 配对所需的原生库，**从本仓库内置的官方 Shizuku APK 里原样提取、未修改**（sha256 与 APK 内条目逐字节一致，见 [SECURITY.md](SECURITY.md)）；Kotlin 侧的配对 / shell 通道按 AOSP adb 协议自行实现，不含 Shizuku 的 Kotlin 源码 |
 
 如果你认为上述某一处与上游许可证不符，请开 issue 指出，我们会**立即调整或移除**。
 

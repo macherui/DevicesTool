@@ -45,6 +45,13 @@ import com.machrui.devicestool.R
 import com.machrui.devicestool.logging.AppLog
 import com.machrui.devicestool.temproot.AndroidDeviceFacts
 import com.machrui.devicestool.temproot.DeviceFacts
+import com.machrui.devicestool.adbwireless.WirelessAdbChannelBlock
+import com.machrui.devicestool.adbwireless.WirelessAdbMdns
+import com.machrui.devicestool.adbwireless.WirelessAdbProcessHost
+import com.machrui.devicestool.adbwireless.WirelessAdbSession
+import com.machrui.devicestool.adbwireless.WirelessAdbState
+import com.machrui.devicestool.adbwireless.WirelessTempRootFactory
+import com.machrui.devicestool.adbwireless.isConnected
 import com.machrui.devicestool.temproot.ExecutionChannel
 import com.machrui.devicestool.temproot.ShizukuBridge
 import com.machrui.devicestool.temproot.ShizukuInstaller
@@ -70,6 +77,7 @@ import com.machrui.devicestool.temproot.TempRootRunnerFactory
 import com.machrui.devicestool.temproot.TempRootSession
 import com.machrui.devicestool.temproot.TempRootState
 import com.machrui.devicestool.temproot.TempRootStream
+import com.machrui.devicestool.temproot.TempRootVerdict
 import com.machrui.devicestool.ui.component.InfoRow
 import com.machrui.devicestool.ui.component.SettingsText
 import com.machrui.devicestool.ui.util.AppCard
@@ -81,6 +89,7 @@ import com.machrui.devicestool.ui.util.nextCard
 import com.machrui.devicestool.ui.util.pageColumn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
@@ -158,6 +167,8 @@ fun TempRootScreen(
     // 初值先给「未安装」（fail-closed）：binder 事务不进主线程，状态在 IO 上读回来再刷新。
     var shizukuStatus by remember { mutableStateOf<ShizukuStatus>(ShizukuStatus.NotInstalled) }
     var allowInApp by remember { mutableStateOf(false) }
+    // v2.7：设备上是否已有可用的 root（su -c id == uid=0）。有 root 就默认走 Root 通道，不需要 Shizuku。
+    var rootAvailable by remember { mutableStateOf(false) }
     // v2.7：内置安装器。installedShizukuVersion = null 表示「设备上没装」，
     // 空串表示「装了但读不到 versionName」，两者在 UI 上要区分开。
     var installedShizukuVersion by remember { mutableStateOf<String?>(null) }
@@ -167,12 +178,18 @@ fun TempRootScreen(
     /** 重新读一次 Shizuku 状态：pingBinder / checkSelfPermission 都是 binder 事务，一律放 IO。 */
     fun refreshShizuku() {
         scope.launch {
-            // 一次 IO 往返同时读「状态」和「已装版本」：PackageManager 查询也不该在主线程
-            val (status, version) = withContext(Dispatchers.IO) {
-                readShizukuStatus() to ShizukuInstaller.installedVersion(context)
+            // 一次 IO 往返同时读「Shizuku 状态」「已装版本」「有没有 root」：
+            // PackageManager 查询与 su 探测都不该在主线程（su 没被授权时最多等 15s）
+            val probe = withContext(Dispatchers.IO) {
+                Triple(
+                    readShizukuStatus(),
+                    ShizukuInstaller.installedVersion(context),
+                    TempRootVerdict.isRoot(AndroidDeviceFacts.suId()),
+                )
             }
-            shizukuStatus = status
-            installedShizukuVersion = version
+            shizukuStatus = probe.first
+            installedShizukuVersion = probe.second
+            rootAvailable = probe.third
         }
     }
     LaunchedEffect(Unit) { refreshShizuku() }
@@ -205,6 +222,64 @@ fun TempRootScreen(
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         clipboard?.setPrimaryClip(ClipData.newPlainText("temproot", text))
         onMessage(context.getString(R.string.temproot_copied))
+    }
+
+    // ———— v2.8（未发布）：无线调试（免装 Shizuku）————
+    // 会话只活在进程内：配对码不落盘、host/port 不进 SharedPreferences（见 adbwireless/WirelessAdbSession）。
+    // adb 私钥例外 —— 设备信任的是那把公钥，所以它用 AndroidKeyStore 加密后持久化。
+    val wireless = remember { WirelessAdbSession(context) }
+    var wirelessState by remember { mutableStateOf<WirelessAdbState>(WirelessAdbState.NotPaired) }
+    var wirelessDiscovering by remember { mutableStateOf(false) }
+    var wirelessPort by remember { mutableStateOf<Int?>(null) }
+    var wirelessMdns by remember { mutableStateOf<WirelessAdbMdns?>(null) }
+    LaunchedEffect(wireless) {
+        wireless.logSink = { line -> push(line) }
+        wireless.state.collect { wirelessState = it }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            wirelessMdns?.stop()
+            wireless.logSink = null
+        }
+    }
+
+    /**
+     * mDNS 自动发现端口（_adb-tls-pairing / _adb-tls-connect）。
+     *
+     * 找到就停；15 秒没找到也停 —— 一直转圈只会让人以为卡死。
+     * mDNS 只是「少抄一次端口」的便利，手填永远可用（配对端口本来就只在弹窗期间存在）。
+     */
+    fun discoverWirelessPort(pairing: Boolean) {
+        wirelessMdns?.stop()
+        wirelessMdns = null
+        wirelessPort = null
+        wirelessDiscovering = true
+        val mdns = try {
+            WirelessAdbMdns(
+                context,
+                if (pairing) WirelessAdbMdns.TLS_PAIRING else WirelessAdbMdns.TLS_CONNECT,
+            ) { port ->
+                if (port > 0) {
+                    wirelessPort = port
+                    wirelessDiscovering = false
+                    wirelessMdns?.stop()
+                    wirelessMdns = null
+                }
+            }
+        } catch (t: Throwable) {
+            wirelessDiscovering = false
+            return
+        }
+        wirelessMdns = mdns
+        runCatching { mdns.start() }
+        scope.launch {
+            delay(15_000)
+            if (wirelessDiscovering) {
+                wirelessMdns?.stop()
+                wirelessMdns = null
+                wirelessDiscovering = false
+            }
+        }
     }
 
     // Shizuku 的「授权结果」与「binder 到达」都是系统回调，注册在这里，页面销毁时取消。
@@ -420,15 +495,23 @@ fun TempRootScreen(
                 return@launch
             }
             // —— 执行通道门禁（点「开始」时再判一次：进页面到此刻 Shizuku 可能被关掉 / 撤销授权）——
-            val fresh = withContext(Dispatchers.IO) { readShizukuStatus() }
+            // 门禁里的两件事都要现读：Shizuku 可能被关掉 / 撤销授权，root 也可能被撤销
+            val (fresh, freshRoot) = withContext(Dispatchers.IO) {
+                readShizukuStatus() to TempRootVerdict.isRoot(AndroidDeviceFacts.suId())
+            }
             shizukuStatus = fresh
+            rootAvailable = freshRoot
             val decision = TempRootChannelPolicy.decide(
                 profileSupported = true,
                 shizuku = fresh,
                 allowInAppFallback = allowInApp,
+                rootAvailable = freshRoot,
             )
+            // v2.8：无线调试已连接 → 跳过 Shizuku / root 门禁，直接走无线通道
+            // （连接时已经用 id 验证过执行身份是 uid=2000(shell)，等价于 Shizuku 的 shell 域）
+            val wirelessHost = if (wirelessState.isConnected) WirelessAdbProcessHost(wireless) else null
             val channel = decision.channelOrNull
-            if (!decision.isAllowed || channel == null) {
+            if (wirelessHost == null && (!decision.isAllowed || channel == null)) {
                 val rejected = decision as? TempRootChannelDecision.Rejected
                 val reason = rejected?.reason ?: TempRootFailureReason.ShizukuUnavailable
                 val detail = rejected?.detail.orEmpty()
@@ -442,11 +525,14 @@ fun TempRootScreen(
             push(
                 TempRootLog.line(
                     TempRootStream.App,
-                    "==== 开始执行 " + entry.id + "（" + source.display + "） · 通道=" + channel.logTag + " ====",
+                    "==== 开始执行 " + entry.id + "（" + source.display + "） · 通道=" +
+                        (if (wirelessHost != null) "无线调试" else channel!!.logTag) + " ====",
                 ),
             )
             val outcome = withContext(Dispatchers.IO) {
-                val runner = runnerOverride ?: TempRootChannelFactory.create(context, channel)
+                val runner = runnerOverride
+                    ?: wirelessHost?.let { WirelessTempRootFactory.create(context, it) }
+                    ?: TempRootChannelFactory.create(context, channel!!)
                 runner.execute(entry, source) { stream, text ->
                     push(TempRootLog.line(stream, text))
                 }
@@ -494,6 +580,7 @@ fun TempRootScreen(
         onDeletePack = { family -> deletePack(family) },
         shizukuStatus = shizukuStatus,
         allowInAppFallback = allowInApp,
+        rootAvailable = rootAvailable,
         onAllowInAppFallbackChange = { allowInApp = it },
         onRequestShizukuPermission = { requestShizuku() },
         onOpenShizuku = { openShizuku() },
@@ -505,6 +592,13 @@ fun TempRootScreen(
         shizukuInstallNotice = shizukuInstallNotice,
         onInstallShizuku = { installBundledShizuku() },
         onOpenShizukuProject = { openShizukuProject() },
+        wirelessState = wirelessState,
+        wirelessDiscovering = wirelessDiscovering,
+        wirelessPort = wirelessPort,
+        onWirelessPair = { address, code -> scope.launch { wireless.pair(address, code) } },
+        onWirelessConnect = { address -> scope.launch { wireless.connect(address) } },
+        onWirelessDisconnect = { wireless.disconnect() },
+        onWirelessDiscover = { pairing -> discoverWirelessPort(pairing) },
     )
 }
 
@@ -548,6 +642,8 @@ fun TempRootPage(
     onRequestShizukuPermission: () -> Unit = {},
     onOpenShizuku: () -> Unit = {},
     onRefreshShizuku: () -> Unit = {},
+    // ———— v2.7：root 通道（已 root 的设备不需要 Shizuku；默认 false = 老行为）————
+    rootAvailable: Boolean = false,
     // ———— v2.7：内置 Shizuku 安装器（同样全部带默认值，截图 / 单测不必传）————
     bundledShizukuVersion: String = ShizukuInstaller.bundledVersion(),
     bundledShizukuSize: String = ShizukuInstaller.bundledSizeLabel(),
@@ -556,15 +652,24 @@ fun TempRootPage(
     shizukuInstallNotice: String? = null,
     onInstallShizuku: () -> Unit = {},
     onOpenShizukuProject: () -> Unit = {},
+    // ———— v2.8（未发布）：无线调试（免装 Shizuku）通道（全部带默认值，截图 / 单测不必传）————
+    wirelessState: WirelessAdbState = WirelessAdbState.NotPaired,
+    wirelessDiscovering: Boolean = false,
+    wirelessPort: Int? = null,
+    onWirelessPair: (String, String) -> Unit = { _, _ -> },
+    onWirelessConnect: (String) -> Unit = {},
+    onWirelessDisconnect: () -> Unit = {},
+    onWirelessDiscover: (Boolean) -> Unit = {},
 ) {
     val entry = match.entryOrNull
     val readiness = entry?.let { TempRootPacks.readiness(it, packs) }
     val canRun = readiness is TempRootReadiness.Ready
-    // 执行通道门禁：profile 命中 && (Shizuku 已授权 || 用户勾选「仍然尝试应用内」)
+    // 执行通道门禁：profile 命中 && (已有 root → Root｜Shizuku 已授权 → Shizuku｜勾选兜底 → 应用内)
     val gate = TempRootChannelPolicy.decide(
         profileSupported = entry != null,
         shizuku = shizukuStatus,
         allowInAppFallback = allowInAppFallback,
+        rootAvailable = rootAvailable,
     )
     val logScroll = rememberScrollState()
     LaunchedEffect(logLines.size) {
@@ -766,26 +871,58 @@ fun TempRootPage(
                         value = stringResource(shizukuStatusText(shizukuStatus)),
                     )
                     InfoRow(
-                        label = stringResource(R.string.temproot_channel_value),
+                        label = stringResource(R.string.temproot_root_state),
                         value = stringResource(
-                            when (gate.channelOrNull) {
-                                ExecutionChannel.Shizuku -> R.string.temproot_channel_shizuku
-                                ExecutionChannel.InApp -> R.string.temproot_channel_inapp
-                                null -> R.string.temproot_channel_not_ready
+                            if (rootAvailable) {
+                                R.string.temproot_root_detected
+                            } else {
+                                R.string.temproot_root_absent
                             },
                         ),
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.temproot_shizuku_hint),
-                        style = SettingsText.summary(),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    InfoRow(
+                        label = stringResource(R.string.temproot_channel_value),
+                        value = if (wirelessState.isConnected) {
+                            // 无线调试已连接、且 id 已验证是 uid=2000：通道就是它，不必等 Shizuku / root
+                            stringResource(R.string.adbwireless_title)
+                        } else {
+                            stringResource(
+                                when (gate.channelOrNull) {
+                                    ExecutionChannel.Root -> R.string.temproot_channel_root
+                                    ExecutionChannel.Shizuku -> R.string.temproot_channel_shizuku
+                                    ExecutionChannel.InApp -> R.string.temproot_channel_inapp
+                                    null -> R.string.temproot_channel_not_ready
+                                },
+                            )
+                        },
                     )
-                    val hintRes = when (shizukuStatus) {
-                        is ShizukuStatus.NotInstalled -> R.string.temproot_shizuku_install_hint
-                        is ShizukuStatus.NotRunning -> R.string.temproot_shizuku_start_hint
-                        is ShizukuStatus.PermissionDenied -> R.string.temproot_shizuku_denied_hint
-                        is ShizukuStatus.Authorized -> null
+                    Spacer(Modifier.height(6.dp))
+                    // 有 root 时第一句就说明白「不需要 Shizuku」；没 root 时才讲 shell 域与 Shizuku
+                    Text(
+                        text = stringResource(
+                            if (rootAvailable) {
+                                R.string.temproot_channel_root_hint
+                            } else {
+                                R.string.temproot_shizuku_hint
+                            },
+                        ),
+                        style = SettingsText.summary(),
+                        color = if (rootAvailable) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        },
+                    )
+                    // 已有 root 时「没装 / 没运行 / 没授权 Shizuku」不再是待处理项，不标红、不催办
+                    val hintRes = if (rootAvailable) {
+                        null
+                    } else {
+                        when (shizukuStatus) {
+                            is ShizukuStatus.NotInstalled -> R.string.temproot_shizuku_install_hint
+                            is ShizukuStatus.NotRunning -> R.string.temproot_shizuku_start_hint
+                            is ShizukuStatus.PermissionDenied -> R.string.temproot_shizuku_denied_hint
+                            is ShizukuStatus.Authorized -> null
+                        }
                     }
                     if (hintRes != null) {
                         Spacer(Modifier.height(6.dp))
@@ -798,6 +935,15 @@ fun TempRootPage(
                     }
                     // ———— v2.7：内置 Shizuku 安装器 ————
                     // 没装的人不必先去商店 / 网页找包：assets 里就是官方 13.6.0，点一下走系统安装器。
+                    // 已经有 root 时整块降级为「可选」：Root 通道根本不碰 Shizuku 的 binder。
+                    if (rootAvailable) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.temproot_shizuku_optional),
+                            style = SettingsText.summary(),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                     ShizukuInstallBlock(
                         bundledVersion = bundledShizukuVersion,
                         bundledSize = bundledShizukuSize,
@@ -851,7 +997,19 @@ fun TempRootPage(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
-                    if (!gate.isAllowed) {
+                    // ———— v2.8（未发布）：无线调试（免装 Shizuku）————
+                    // 整块的实现与状态机都在 com.machrui.devicestool.adbwireless；
+                    // 这里只是通道卡的第三个入口，接入点保持一行调用。
+                    WirelessAdbChannelBlock(
+                        state = wirelessState,
+                        discovering = wirelessDiscovering,
+                        discoveredPort = wirelessPort,
+                        onPair = onWirelessPair,
+                        onConnect = onWirelessConnect,
+                        onDisconnect = onWirelessDisconnect,
+                        onDiscover = onWirelessDiscover,
+                    )
+                    if (!gate.isAllowed && !wirelessState.isConnected) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.temproot_channel_gate),
@@ -869,7 +1027,8 @@ fun TempRootPage(
                     Button(
                         onClick = onStartClick,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                        enabled = canRun && gate.isAllowed && !state.isBusy,
+                        // 无线调试已连接（id 已验证 uid=2000）时也允许开始：走无线通道
+                        enabled = canRun && (gate.isAllowed || wirelessState.isConnected) && !state.isBusy,
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     ) {
                         Text(stringResource(R.string.temproot_action_start), fontSize = 16.sp)
@@ -1209,6 +1368,7 @@ private fun failureText(reason: TempRootFailureReason): Int = when (reason) {
     TempRootFailureReason.PackInvalid -> R.string.temproot_fail_pack_invalid
     TempRootFailureReason.PackChanged -> R.string.temproot_fail_pack_changed
     TempRootFailureReason.ShizukuUnavailable -> R.string.temproot_fail_shizuku
+    TempRootFailureReason.RootUnavailable -> R.string.temproot_fail_root_unavailable
 }
 
 /** 「执行通道」卡的测试标记（截图用例按它裁图，别改字符串）。 */

@@ -64,6 +64,7 @@ class TempRootChannelScreenshotTest {
         allowInApp: Boolean = false,
         installedVersion: String? = if (status is ShizukuStatus.NotInstalled) null else "13.6.0",
         installNotice: String? = null,
+        rootAvailable: Boolean = false,
     ) {
         composeRule.setContent {
             DevicesToolTheme {
@@ -87,6 +88,7 @@ class TempRootChannelScreenshotTest {
                         allowInAppFallback = allowInApp,
                         installedShizukuVersion = installedVersion,
                         shizukuInstallNotice = installNotice,
+                        rootAvailable = rootAvailable,
                     )
                 }
             }
@@ -169,7 +171,30 @@ class TempRootChannelScreenshotTest {
         composeRule.onNodeWithText("Update Shizuku").assertDoesNotExist()
     }
 
-    // ———— 三张截图 ————
+    // ———— v2.7：root 通道（已 root 的设备不需要 Shizuku）————
+
+    /** 已有 root：通道显示「Root（推荐）」，执行身份写明「已检测到」，没装 Shizuku 也能点开始。 */
+    @Test
+    fun rootChannelIsRecommendedWithoutShizuku() {
+        setPage(ShizukuStatus.NotInstalled, rootAvailable = true)
+        composeRule.onNodeWithText("Root (recommended)").assertExists()
+        composeRule.onNodeWithText("Root (uid 0), detected").assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertExists().assertIsEnabled()
+        // 已有 root 时安装块降级为「可选」，但仍可主动安装（不会藏起来）
+        composeRule.onNodeWithText("Shizuku (optional when not rooted)").assertExists()
+        composeRule.onNodeWithText("Install Shizuku").assertExists()
+    }
+
+    /** 没有 root 时不能声称 Root 通道可用（仍然走 Shizuku 门禁）。 */
+    @Test
+    fun withoutRootTheChannelIsNotRoot() {
+        setPage(ShizukuStatus.NotInstalled, rootAvailable = false)
+        composeRule.onNodeWithText("No root (su unavailable)").assertExists()
+        composeRule.onNodeWithText("Root (recommended)").assertDoesNotExist()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
+    }
+
+    // ———— 截图 ————
 
     /**
      * 截「执行通道」卡本身。
@@ -193,6 +218,13 @@ class TempRootChannelScreenshotTest {
     fun shizukuNotInstalledScreenshot() {
         setPage(ShizukuStatus.NotInstalled)
         captureChannelCard("93-temproot-shizuku-not-installed")
+    }
+
+    /** 已有 root：通道卡截图（v2.7 的核心状态）。 */
+    @Test
+    fun rootRecommendedScreenshot() {
+        setPage(ShizukuStatus.NotInstalled, rootAvailable = true)
+        captureChannelCard("96-temproot-root-recommended")
     }
 
     @Test

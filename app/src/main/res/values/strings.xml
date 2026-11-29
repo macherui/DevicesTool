@@ -676,6 +676,10 @@
     <string name="temproot_channel_not_ready">Not ready</string>
     <string name="temproot_channel_value">Channel</string>
     <string name="temproot_channel_shizuku">Shizuku (shell domain)</string>
+    <string name="temproot_channel_root">Root (recommended)</string>
+    <string name="temproot_root_state">Execution identity</string>
+    <string name="temproot_root_detected">Root (uid 0), detected</string>
+    <string name="temproot_root_absent">No root (su unavailable)</string>
     <string name="temproot_channel_inapp">In-app (almost certainly fails)</string>
     <string name="temproot_shizuku_not_installed">Not installed</string>
     <string name="temproot_shizuku_not_running">Not running</string>
@@ -688,8 +692,11 @@
     <string name="temproot_shizuku_start_hint">Shizuku is not running. Start it once over ADB (adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh), then come back and refresh.</string>
     <string name="temproot_shizuku_install_hint">Shizuku is not installed. Tap "Install Shizuku" below — the bundled 13.6.0 is handed to the system installer.</string>
     <string name="temproot_shizuku_denied_hint">Shizuku is running but this app is not authorized. Tap "Authorize Shizuku" and confirm the dialog.</string>
+    <string name="temproot_channel_root_hint">Root detected (su available): the chain runs as uid 0, so no Shizuku is needed — and the binary can stay in the app private directory (root ignores permission bits).</string>
+    <string name="temproot_shizuku_optional">Shizuku (optional when not rooted)</string>
     <string name="temproot_channel_allow_inapp">Still try in-app execution (almost certainly fails)</string>
-    <string name="temproot_channel_gate">Authorize Shizuku to enable "Start" — or tick the box above to try the app process anyway (the chain needs the shell domain, so it will fail).</string>
+    <string name="temproot_channel_gate">Neither root nor an authorized Shizuku is available. Install and authorize Shizuku — or tick the box above to try the app process anyway (the chain needs root or the shell domain, so it will fail).</string>
+    <string name="temproot_fail_root_unavailable">Root is no longer available (su missing or denied)</string>
     <string name="temproot_fail_shizuku">Shizuku is not available (not installed / not running / not authorized), so the binary cannot run as shell</string>
 
     <!-- v2.7：内置 Shizuku 安装器（官方 APK 原样打进 assets，本应用只负责「装」） -->
@@ -705,4 +712,49 @@
     <string name="temproot_shizuku_install_permission">Allow "install unknown apps" for this app first. The system setting page was opened; come back and tap "Install Shizuku" again.</string>
     <string name="temproot_shizuku_install_failed">Could not export the bundled APK: %1$s</string>
     <string name="temproot_shizuku_open_failed">No app can open this link</string>
+<!-- v2.8（未发布）：无线调试（免装 Shizuku）执行通道 -->
+    <string name="adbwireless_title">Wireless debugging (no Shizuku needed)</string>
+    <string name="adbwireless_guide">Settings → Developer options → Wireless debugging → “Pair device with pairing code”. Copy the IP:port and the 6-digit code into the two fields below, then tap Pair. Afterwards read the port shown on the Wireless debugging screen and tap Connect.</string>
+    <string name="adbwireless_state">Wireless ADB</string>
+    <string name="adbwireless_state_not_paired">Not paired</string>
+    <string name="adbwireless_state_pairing">Pairing…</string>
+    <string name="adbwireless_state_paired">Paired — ready to connect</string>
+    <string name="adbwireless_state_connecting">Connecting…</string>
+    <string name="adbwireless_state_connected">Connected</string>
+    <string name="adbwireless_state_failed">Failed</string>
+    <string name="adbwireless_pair_address">Pairing IP:port</string>
+    <string name="adbwireless_pair_code">6-digit pairing code</string>
+    <string name="adbwireless_pair">Pair</string>
+    <string name="adbwireless_pairing">Pairing…</string>
+    <string name="adbwireless_connect_address">Connect IP:port</string>
+    <string name="adbwireless_connect">Connect</string>
+    <string name="adbwireless_connecting">Connecting…</string>
+    <string name="adbwireless_disconnect">Disconnect</string>
+    <string name="adbwireless_discover">Auto-detect</string>
+    <string name="adbwireless_discovering">Searching…</string>
+    <string name="adbwireless_identity">Execution identity</string>
+    <string name="adbwireless_identity_pending">Not verified yet</string>
+    <string name="adbwireless_proof_title">Proof (output of id)</string>
+    <string name="adbwireless_connected_hint">Start is available now: the chain runs through the wireless-debugging channel (uid 2000 shell), no Shizuku involved.</string>
+    <string name="adbwireless_start_hint">Pair and connect first — both steps are required before this channel can execute anything.</string>
+    <string name="adbwireless_privacy">Loopback only — the socket always dials 127.0.0.1, so nothing leaves the device. The pairing code is never written to disk or logs; host and port live in memory only. The adb private key is persisted because the device trusts that public key, and it is encrypted with AndroidKeyStore.</string>
+    <string name="adbwireless_error_address_missing">Enter the IP:port shown in the pairing dialog.</string>
+    <string name="adbwireless_error_address_malformed">That is not host:port. Use e.g. 192.168.1.5:37123 (IPv6 needs brackets).</string>
+    <string name="adbwireless_error_port_out_of_range">The port must be between 1 and 65535.</string>
+    <string name="adbwireless_error_pairing_code_malformed">The pairing code is exactly 6 digits (ASCII digits, not full-width).</string>
+    <string name="adbwireless_error_unsupported_android">Wireless debugging needs Android 11 or newer.</string>
+    <string name="adbwireless_error_abi_unsupported">This device ABI has no bundled SPAKE2 library (only arm64-v8a, armeabi-v7a, x86, x86_64).</string>
+    <string name="adbwireless_error_native_unavailable">The bundled SPAKE2 library (libadb.so) could not be loaded.</string>
+    <string name="adbwireless_error_tls_exporter">This build has no TLS exporter, so the pairing password cannot be derived. Pairing is impossible here.</string>
+    <string name="adbwireless_error_keystore">AndroidKeyStore is unavailable, so the adb key cannot be stored safely (no plaintext fallback).</string>
+    <string name="adbwireless_error_port_unreachable">Nothing is listening on that port. Re-open “Pair device with pairing code” and try again — the pairing port disappears when the dialog closes.</string>
+    <string name="adbwireless_error_pairing_code_rejected">The pairing code was rejected — check the 6 digits and try again.</string>
+    <string name="adbwireless_error_pairing_refused">The device refused the pairing handshake (protocol version or packet type mismatch).</string>
+    <string name="adbwireless_error_tls_failed">TLS handshake failed — that port is probably not adbd’s pairing service.</string>
+    <string name="adbwireless_error_auth_rejected">adb rejected this app’s key. Pair again.</string>
+    <string name="adbwireless_error_shell">Connected, but the shell service is unavailable on this adbd.</string>
+    <string name="adbwireless_error_selinux">SELinux denied the command.</string>
+    <string name="adbwireless_error_timeout">Timed out.</string>
+    <string name="adbwireless_error_connection_lost">The connection dropped (wireless debugging turned off, or adbd restarted).</string>
+    <string name="adbwireless_error_unknown">Unknown error.</string>
 </resources>

@@ -1,5 +1,74 @@
 # 更新日志
 
+## v2.8（2026-11-29）
+
+
+### 新增：无线调试执行通道（免装 Shizuku）
+
+> 目标：**彻底不依赖安装 Shizuku** 也能拿到 shell（uid 2000）执行能力。已核实：官方 Shizuku 的「无线调试」就是
+> 内置了一套 adb 客户端（`libadb.so` + `adb/` 包的 Kotlin 实现），用 `adb pair` 配对后再用 `adb connect`
+> 连本机 adbd —— 这一步完全不依赖 Shizuku 的 binder / manager 包，所以可以独立移植。
+
+- **执行通道卡新增第三个选项「无线调试（免装 Shizuku）」**：配对 → 连接 → `id` 验证 `uid=2000(shell)` →
+  「开始」可用，链路走无线调试通道执行（不装 Shizuku、也不需要 root）。旧行为完全不变（新参数全部带默认值）；
+- 新增 `adbwireless/` 包（14 个文件，均为本项目自研的 Kotlin 实现）：
+  - `WirelessAdbPairing.kt`：配对（TLS 1.3 客户端认证 + SPAKE2 + PeerInfo 交换；口令 = 6 位配对码 ‖ TLS
+    exporter 64 B），报文格式与 Shizuku 的 `AdbPairingClient` 逐字段对齐；
+  - `WirelessAdbShell.kt`：`A_CNXN → A_STLS → TLS → A_CNXN` 后用 `shell,v2,raw:` 执行命令，
+    按 `STDOUT/STDERR/EXIT` 分包读回**真实退出码**；对端没有 `shell_v2` 时退回 `shell:` 并明确标「未知退出码」，
+    同时提供 stdin 通道（`cat > 远端路径`）把近 2 MB 的链路二进制搬进 `/data/local/tmp`；
+  - `WirelessAdbProtocol.kt`：24 字节小端报文头、`magic = command xor 0xFFFFFFFF`、
+    「逐字节无符号求和」的历史校验和、shell v2 的 5 字节分包与 EXIT 退出码、命令行的 POSIX 单引号转义；
+  - `WirelessAdbState.kt`：六态状态机（未配对 / 配对中 / 已配对 / 连接中 / 已连接 / 失败），
+    非法事件返回原状态而不抛异常（用户连点、adbd 中途被关都会走到这里）；
+  - `WirelessAdbEndpoint.kt`：`IP:端口` 与 6 位配对码校验（**拦全角数字**：中文输入法的「１２３４５６」
+    会让配对"看起来没错但一定失败"）、20 类失败原因、日志脱敏（配对码与"像配对码的 6 位数字"都抹掉）；
+  - `WirelessAdbKey.kt` + `WirelessAdbCrypto.kt`：自签证书（自写 DER 拼接，**不引 BouncyCastle**，
+    省下约 8 MB）、AOSP `android_pubkey` 524 字节结构体、PKCS#1 v1.5 的 adb 认证签名、
+    adb 私钥用 AndroidKeyStore 的 AES-256-GCM 加密后持久化（keystore 不可用则直接失败，不降级明文）；
+  - `WirelessAdbProcessHost.kt` + `WirelessTempRootFactory.kt`：把无线通道接成 `TempRootProcessHost`，
+    执行前复核（profile / 包校验 / sha256）与另外两条通道完全一致，结束后 `rm -rf` 远端目录；
+  - `WirelessAdbMdns.kt`：`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp` 自动发现端口（可选，手填永远可用）；
+  - `WirelessAdbCard.kt`：区块 UI（引导文案 / 两个输入框 / 配对 / 连接 / 断开 / 自动发现 / `id` 证明 / 失败原因）；
+- **内置 native 库**：从包内官方 Shizuku APK 原样提取 `libadb.so` 四个 ABI（arm64-v8a 90,792 B、
+  armeabi-v7a 62,624 B、x86 109,948 B、x86_64 138,088 B，合计 401,452 B），**未做任何修改**
+  （sha256 与 APK 内条目逐字节一致，见 SECURITY.md）；
+- **编译期隐藏 API 桩**：`app/libs/conscrypt-stub.jar`（1,294 B，`compileOnly`，**不进 APK**），
+  用于解析平台 conscrypt 的 `exportKeyingMaterial`（Android 11+，Shizuku 用的同一行）；
+- 新增 **79 例测试**：4 个纯 JVM 单测 73 例（配对参数校验 / 状态机 / 命令串构造与 POSIX 转义 /
+  报文编解码与 shell v2 分包 / 失败分类 / 脱敏 / 自签证书解析+自验 / android_pubkey 布局 / PKCS#1 签名结构）
+  + `WirelessAdbScreenshotTest` 6 例（未配对 / 已连接 / 失败三态截图 + 3 条门禁断言）。
+- **没有改动 `temproot/` 的通道枚举与 `TempRootChannel.kt`**：无线通道用自己实现的 `TempRootProcessHost` +
+  自己的 Runner 工厂接入，页面只新增一个区块与若干带默认值的参数。
+
+
+
+### 新增
+
+- **root 执行通道（ExecutionChannel.Root）**：设备上已经有 root 时，用现成的 su -c 通道以 **uid 0** 执行链路
+  （uid 0 的权限是 shell 域 uid 2000 的严格超集），**不需要安装、也不需要授权 Shizuku**；
+- **通道优先级改为「profile 匹配 → 有 root 走 Root → 否则 Shizuku 已授权走 Shizuku → 都没有则提示装 Shizuku，
+  或勾选兜底走应用内」**：已有 root 的设备默认命中「Root（推荐）」，Shizuku 相关按钮整块降级为「未 root 时可选」；
+- **root 通道的二进制发布更简单**：直接导出到 filesDir/temproot/run/<entryId>/（root 不看应用私有目录的权限位），
+  入口 chmod 755，用 su -c "<env 前缀 + 入口 + 参数>" 执行，结束（无论成败）删除整个运行目录 ——
+  不再需要像 Shizuku 通道那样先搬到 /data/local/tmp 再回读校验字节数；
+- 新增失败原因 RootUnavailable（选了 root 通道但执行前 su -c id 已不是 uid=0）；
+- 通道卡新增「执行身份」一行（「Root（uid 0）已检测到」/「无 root（su 不可用）」），有 root 时首句就写明「无需 Shizuku」；
+- 新增 22 例纯 JVM 单测：temproot/TempRootRootChannelTest.kt（通道优先级矩阵 / root 命令构造 / 导出路径与清理 /
+  执行器整链 / 判定规则），并给「执行通道」卡补了 2 个断言用例 + 1 张截图。
+
+### 变更
+
+- **root 通道的结论看链路退出码**：执行前 root 已经确认过，拿「有 root」当成功依据会让崩溃的链路显示成功；
+  其它通道（Shizuku / 应用内）的判定规则完全不变（执行后 su -c id 必须是 uid=0）；
+- 非 root 通道遇到「设备已经有 root」仍然跳过（AlreadyRooted），但日志改为提示「请改用 root 通道，不需要 Shizuku」；
+- TempRootVerdict.classify 的 channel 参数放在**末尾且带默认值**，2.6 的位置参数调用一行都不用改。
+
+### 说明
+
+- 内置的 Shizuku APK 与安装器都保留（未 root 的用户仍然需要它），已有 root 的用户完全不会用到它；
+- 未实现「内置 Shizuku server（免装 APK 直接用 binder）」：解包结论见 README 里的可行性结论。
+
 ## v2.7（2026-11-29）
 
 ### 新增

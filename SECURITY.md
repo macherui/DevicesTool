@@ -85,6 +85,19 @@
     不通过就报 `ShizukuUnavailable` 并停手 —— **不会**偷偷改成「应用内执行」把失败原因糊成
     「permission denied」。授权弹窗由 Shizuku 自己弹出，本应用无法绕过；不授权就完全不执行。
 
+### 执行通道：root（v2.7.x 内追加）
+
+- **权限边界没有变大**：root 通道只是把「以 root 身份执行用户自己导入 / 内置的链路二进制」这件事换了个执行身份
+  （`su -c`，uid 0）。本应用的刷写功能本来就要求 root，这条通道没有引入新的提权组件，也没有绕过任何系统限制；
+- **不需要第三方 APK**：有 root 的设备走这条通道，**既不安装也不调用 Shizuku**，`assets/shizuku/*.apk` 在这些设备上
+  完全不会被用到（内置安装器在 UI 上降级为「未 root 时可选」，但不会自动安装）；
+- **不往公共目录落盘**：与 Shizuku 通道不同，root 通道不需要把二进制复制到 `/data/local/tmp` —— root 可以直接执行
+  应用私有目录 `filesDir/temproot/run/<entryId>/` 里的文件。运行目录在**结束后无论成败都被删除**（`rm -rf` 兜底），
+  日志里会写明删了几个文件 / 多少字节；
+- **失败不静默降级**：选了 root 通道但执行前 `su -c id` 不再是 uid=0（授权被撤销 / su 被移除）时，直接报
+  `RootUnavailable` 并停手，**不会**偷偷换成 Shizuku 或应用内执行；
+- **授权弹窗归 su 管理器**（Magisk / KernelSU / 系统 su）：本应用只调用 `su -c`，不内置、不绕过、不模拟任何提权组件。
+
 ### 内置第三方 APK：Shizuku（v2.7 内追加）
 
 链路包**不内置**（见上一节），但 Shizuku manager 是内置的 —— 这是本仓库唯一随 APK 分发的第三方
@@ -110,6 +123,49 @@
   装完之后的启动（ADB）、授权、binder 生命周期全部由 Shizuku 自己管理，本应用只读状态；
 - **换版本要三处同步**：`ShizukuInstaller` 的 `ASSET_NAME` / `EXPECTED_BYTES` / `EXPECTED_SHA256`
   与本文表格、`README.md` 的致谢表；不一致时导出会直接失败（有单测覆盖）。
+
+## 执行通道：无线调试（v2.8 未发布，免装 Shizuku）
+
+「临时 Root」页的「执行通道」卡新增第三个选项：**无线调试（免装 Shizuku）**。它用 Android 11+ 开发者选项里的
+「无线调试」配对后，以 **uid 2000（shell 域）** 执行链路 —— 与 Shizuku 通道的身份完全相同，但**不需要装任何第三方应用**。
+
+- **配对码不落盘、不进日志**：6 位配对码只作为 `WirelessAdbPairingClient` 的构造参数存在，配对结束即随对象丢弃；
+  所有无线调试相关的日志都会过 `WirelessAdbRedaction`（先抹 secret，再抹"长得像配对码"的 6 位数字）；
+- **连接信息只在内存**：host / port 只活在 `WirelessAdbSession` 的 `StateFlow` 里，不写 SharedPreferences、不写文件；
+- **仅本机回环**：真正拨号的地址永远是 `127.0.0.1`（用户输入的 `192.168.x.x` 只用于回显）——
+  应用与 adbd 在同一台设备上，因此**一个字节都不出设备**，既不走局域网，也不依赖 Wi-Fi；
+- **adb 私钥是唯一持久化的东西**：设备在配对时把我们的**公钥**写进它的 adb_keys，私钥一换就得重新配对，
+  所以它必须持久化；保存方式是 AndroidKeyStore 里的 AES-256-GCM 加密后再落盘（与 Shizuku 同款），
+  **keystore 不可用时直接失败**（报 `KeystoreFailed`），不降级成明文；
+- **用到了一个未公开 API**：配对口令要拼上 TLS 导出密钥（RFC 5705），Java 标准库没有对应 API，
+  只能用平台 conscrypt 的 `com.android.org.conscrypt.Conscrypt#exportKeyingMaterial`（Android 11+，
+  Shizuku 也是调这一行）。它不是公开 API，未来版本可能变更或移除 —— 真移除时会在**配对前**以
+  `TlsExporterUnavailable` 明确失败，不会静默降级、也不会退化成不加密的配对。
+  实现上用 `app/libs/conscrypt-stub.jar`（1,294 B，`compileOnly`，**不进 APK**）提供编译期桩；
+  直接字节码引用不受 non-SDK 反射拦截，运行时解析到 boot classpath 上的真实现；
+- **内置 native 库的来源（合规重点）**：`libadb.so` 是 SPAKE2 的 native 实现，**从本仓库已内置的官方
+  Shizuku APK 里原样提取，未做任何修改**：
+
+  | ABI | 字节数 | sha256（APK 内条目 与 jniLibs 里的文件逐字节一致） |
+  |---|---|---|
+  | arm64-v8a | 90,792 | `a4257bc05ace812afa60a81e656724a07691edd08868dc90caab3bc6d0a49207` |
+  | armeabi-v7a | 62,624 | `9a73639175407e93a740c95b210f1485223a9bee1374b1bb7947984b436d6bba` |
+  | x86 | 109,948 | `1f2ea175eba5eb14a6a4e8e51c430809822dfdea4ac4b64922f3d346481daf9d` |
+  | x86_64 | 138,088 | `88fec6bfdd167a3115007dbc14b73587f1c1c70b95d0fe76ef8c49b8615a16c5` |
+
+  来源包：`app/src/main/assets/shizuku/shizuku-v13.6.0.apk`
+  （2,571,773 B，sha256 `6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f`，
+  上游 <https://github.com/RikkaApps/Shizuku>，Apache-2.0；native 代码本身衍生自 AOSP `system/core/adb`，同样 Apache-2.0）。
+  复核命令：`python -c "import zipfile,hashlib;z=zipfile.ZipFile('app/src/main/assets/shizuku/shizuku-v13.6.0.apk');print(hashlib.sha256(z.read('lib/arm64-v8a/libadb.so')).hexdigest())"`
+  与 `sha256sum app/src/main/jniLibs/arm64-v8a/libadb.so` 必须相同；
+- **不引入新的系统权限**：只用既有的 `android.permission.INTERNET`（回环 socket 需要它），
+  不申请 `WRITE_SECURE_SETTINGS` / `DUMP` 之类的特权。配对与执行都由 adbd 在**它自己的**身份下完成，
+  本应用进程仍然是普通 `untrusted_app`；
+- **失败不静默降级**：20 类失败原因分开报（端口不通 / TLS 失败 / 配对码被拒 / 认证被拒 / shell 不可用 /
+  SELinux 拒绝 / keystore 不可用 / ABI 不支持 / 系统版本过低…），不会因为"连上了"就当作成功 ——
+  连接后必须先用 `id` 验证 `uid=2000(shell)`，验证不通过就断开并报 `ShellUnavailable`；
+- **链路二进制仍然只临时存在**：无线通道与 Shizuku 通道一样，运行前把二进制经 stdin 写进
+  `/data/local/tmp/devicestool-temproot/<entryId>/`，`wc -c` 回读校验，**结束后无论成败 `rm -rf`**。
 
 ## 与漏洞报告相关的说明
 

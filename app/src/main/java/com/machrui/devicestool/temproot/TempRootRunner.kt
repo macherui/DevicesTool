@@ -209,6 +209,7 @@ object TempRootVerdict {
     /**
      * 分类。
      *
+     * @param channel 执行通道（root 通道的成功依据是链路退出码，不是「有 root」）
      * @param exitCode 退出码（[TempRootRunResult.exitCode]）
      * @param timedOut 是否超时被强杀
      * @param startError 进程起不来时的原因
@@ -224,9 +225,24 @@ object TempRootVerdict {
         output: List<String>,
         rootGranted: Boolean,
         inShellDomain: Boolean,
+        /**
+         * 执行通道（放在最后并带默认值：2.6 的位置参数调用一条都不用改）。
+         *
+         * root 通道（v2.7）的判定必须走另一条路：执行前 `su -c id` 就已经是 uid=0，
+         * 拿「有 root」当成功依据会让任何崩溃的链路都显示成功，所以那里只看链路自己的退出码。
+         */
+        channel: ExecutionChannel = ExecutionChannel.InApp,
     ): TempRootFailureReason? {
         if (startError != null) return TempRootFailureReason.ProcessStartFailed
         if (timedOut) return TempRootFailureReason.Timeout
+        if (channel.isRoot) {
+            if (looksPrecheckRefused(output)) return TempRootFailureReason.PrecheckRefused
+            if (exitCode == EXIT_KERNEL_MISMATCH || exitCode == EXIT_DEVICE_MISMATCH) {
+                return TempRootFailureReason.UnsupportedProfile
+            }
+            if (exitCode != 0) return TempRootFailureReason.NonZeroExit
+            return null
+        }
         if (rootGranted) return null
         if (looksPrecheckRefused(output)) return TempRootFailureReason.PrecheckRefused
         // 上游脚本的内核 / 机型门禁：退出码本身就说明了原因
@@ -342,10 +358,22 @@ class TempRootRunner(
             }
         }
 
-        // —— 2. 已经有 root 就别打了：利用链要求「非特权 shell 域」，以 root 身份执行反而危险 ——
+        // —— 2. root 探测（v2.7 起分两种语义）——
+        //  root 通道：root 就是执行身份，所以「已经有 root」是**前置条件**，不是跳过理由；
+        //  其它通道：设备已经有 root 时这条链路没有意义（利用链要的是非特权 shell 域），直接跳过。
         val suBefore = suProbe()
-        if (TempRootVerdict.isRoot(suBefore)) {
-            log("su -c id 已经是 uid=0，跳过执行")
+        val rootBefore = TempRootVerdict.isRoot(suBefore)
+        if (channel.isRoot) {
+            if (!rootBefore) {
+                log("root 通道不可用：su -c id 没有返回 uid=0")
+                return TempRootState.Failed(
+                    reason = TempRootFailureReason.RootUnavailable,
+                    detail = suBefore?.trim().orEmpty(),
+                )
+            }
+            log("已检测到 root（" + suBefore?.trim().orEmpty() + "）：以 root 身份执行，无需 Shizuku")
+        } else if (rootBefore) {
+            log("su -c id 已经是 uid=0，跳过执行（设备已有 root，请改用 root 通道，不需要 Shizuku）")
             return TempRootState.Failed(
                 reason = TempRootFailureReason.AlreadyRooted,
                 detail = suBefore?.trim().orEmpty(),
@@ -385,6 +413,7 @@ class TempRootRunner(
         val granted = TempRootVerdict.isRoot(suAfter)
         val inShell = TempRootVerdict.inShellDomain(selinuxProvider())
         val reason = TempRootVerdict.classify(
+            channel = channel,
             exitCode = result.exitCode,
             timedOut = result.timedOut,
             startError = result.startError,
@@ -392,11 +421,14 @@ class TempRootRunner(
             rootGranted = granted,
             inShellDomain = inShell,
         )
-        if (reason == null && granted) {
-            log("su -c id：" + (suAfter ?: "").trim())
+        if (reason == null) {
+            // root 通道的结论来自「链路退出码 0」（root 在执行前就已经确认过），
+            // 其它通道还要求执行后 `su -c id` 真的是 uid=0（那是链路的产出）。
+            val rootLine = (suAfter ?: "").trim()
+            if (granted) log("su -c id：" + rootLine)
             return TempRootState.Succeeded(
                 profileId = entry.id,
-                rootIdLine = (suAfter ?: "").trim(),
+                rootIdLine = if (granted) rootLine else "root",
                 elapsedMs = 0L,
             )
         }

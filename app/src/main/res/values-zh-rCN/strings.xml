@@ -676,6 +676,10 @@
     <string name="temproot_channel_not_ready">未就绪</string>
     <string name="temproot_channel_value">通道</string>
     <string name="temproot_channel_shizuku">Shizuku（shell 域）</string>
+    <string name="temproot_channel_root">Root（推荐）</string>
+    <string name="temproot_root_state">执行身份</string>
+    <string name="temproot_root_detected">Root（uid 0）已检测到</string>
+    <string name="temproot_root_absent">无 root（su 不可用）</string>
     <string name="temproot_channel_inapp">应用内（几乎必然失败）</string>
     <string name="temproot_shizuku_not_installed">未安装</string>
     <string name="temproot_shizuku_not_running">未运行</string>
@@ -688,8 +692,11 @@
     <string name="temproot_shizuku_start_hint">Shizuku 未运行。先用 ADB 启动一次（adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh），回来点刷新。</string>
     <string name="temproot_shizuku_install_hint">未安装 Shizuku。点下面的「安装 Shizuku」即可（内置 13.6.0，交给系统安装器完成）。</string>
     <string name="temproot_shizuku_denied_hint">Shizuku 在运行，但本应用还没被授权。点「授权 Shizuku」并在弹窗里确认。</string>
+    <string name="temproot_channel_root_hint">已检测到 root（su 可用）：链路以 uid 0 执行，无需 Shizuku；二进制也不必搬到 /data/local/tmp（root 不看权限位）。</string>
+    <string name="temproot_shizuku_optional">Shizuku（未 root 时可选）</string>
     <string name="temproot_channel_allow_inapp">仍然尝试应用内执行（几乎必然失败）</string>
-    <string name="temproot_channel_gate">授权 Shizuku 后才能点「开始」，或者勾选上面那项强行用应用进程执行（链路需要 shell 域，必然失败）。</string>
+    <string name="temproot_channel_gate">既没有 root，也没有授权 Shizuku。请安装并授权 Shizuku；或者勾选上面那项强行用应用进程执行（链路需要 root / shell 域，必然失败）。</string>
+    <string name="temproot_fail_root_unavailable">root 已不可用（su 缺失或授权被拒）</string>
     <string name="temproot_fail_shizuku">Shizuku 不可用（未安装 / 未运行 / 未授权），无法以 shell 身份执行</string>
 
     <!-- v2.7：内置 Shizuku 安装器（官方 APK 原样打进 assets，本应用只负责「装」） -->
@@ -705,4 +712,49 @@
     <string name="temproot_shizuku_install_permission">需要先允许本应用「安装未知应用」。已打开系统开关页，返回后再点一次「安装 Shizuku」。</string>
     <string name="temproot_shizuku_install_failed">导出内置安装包失败：%1$s</string>
     <string name="temproot_shizuku_open_failed">没有应用可以打开该链接</string>
+<!-- v2.8（未发布）：无线调试（免装 Shizuku）执行通道 -->
+    <string name="adbwireless_title">无线调试（免装 Shizuku）</string>
+    <string name="adbwireless_guide">设置 → 开发者选项 → 无线调试 → 「使用配对码配对设备」。把弹窗里的 IP:端口 和 6 位配对码填到下面两个输入框，点「配对」；然后回到无线调试主页面读连接端口，填进下面的连接框点「连接」。</string>
+    <string name="adbwireless_state">无线调试</string>
+    <string name="adbwireless_state_not_paired">未配对</string>
+    <string name="adbwireless_state_pairing">正在配对…</string>
+    <string name="adbwireless_state_paired">已配对，可以连接</string>
+    <string name="adbwireless_state_connecting">正在连接…</string>
+    <string name="adbwireless_state_connected">已连接</string>
+    <string name="adbwireless_state_failed">失败</string>
+    <string name="adbwireless_pair_address">配对 IP:端口</string>
+    <string name="adbwireless_pair_code">6 位配对码</string>
+    <string name="adbwireless_pair">配对</string>
+    <string name="adbwireless_pairing">配对中…</string>
+    <string name="adbwireless_connect_address">连接 IP:端口</string>
+    <string name="adbwireless_connect">连接</string>
+    <string name="adbwireless_connecting">连接中…</string>
+    <string name="adbwireless_disconnect">断开</string>
+    <string name="adbwireless_discover">自动发现</string>
+    <string name="adbwireless_discovering">正在搜索…</string>
+    <string name="adbwireless_identity">执行身份</string>
+    <string name="adbwireless_identity_pending">尚未验证</string>
+    <string name="adbwireless_proof_title">证明（id 输出）</string>
+    <string name="adbwireless_connected_hint">「开始」现在可用：链路会走无线调试通道（uid 2000 shell），全程不碰 Shizuku。</string>
+    <string name="adbwireless_start_hint">需要先配对、再连接；两步都完成之前，这条通道不会执行任何东西。</string>
+    <string name="adbwireless_privacy">仅本机回环——socket 永远连 127.0.0.1，数据不出设备。配对码不落盘、不进日志；IP 与端口只存在内存里。adb 私钥会持久化（设备信任的是那把公钥），用 AndroidKeyStore 加密后保存。</string>
+    <string name="adbwireless_error_address_missing">请填配对弹窗里的 IP:端口。</string>
+    <string name="adbwireless_error_address_malformed">不是 host:port 的格式，例如 192.168.1.5:37123（IPv6 要加方括号）。</string>
+    <string name="adbwireless_error_port_out_of_range">端口必须在 1..65535 之间。</string>
+    <string name="adbwireless_error_pairing_code_malformed">配对码是 6 位数字（半角，不要全角）。</string>
+    <string name="adbwireless_error_unsupported_android">无线调试需要 Android 11 及以上。</string>
+    <string name="adbwireless_error_abi_unsupported">这个设备的 ABI 没有内置 SPAKE2 库（只有 arm64-v8a / armeabi-v7a / x86 / x86_64）。</string>
+    <string name="adbwireless_error_native_unavailable">内置 SPAKE2 库（libadb.so）加载失败。</string>
+    <string name="adbwireless_error_tls_exporter">这个系统版本没有 TLS exporter，派生不出配对口令，本机无法配对。</string>
+    <string name="adbwireless_error_keystore">AndroidKeyStore 不可用，adb 私钥无法安全保存（不降级为明文）。</string>
+    <string name="adbwireless_error_port_unreachable">这个端口没人监听。请重新打开「使用配对码配对设备」再试——弹窗关掉配对端口就没了。</string>
+    <string name="adbwireless_error_pairing_code_rejected">配对码被拒绝，核对那 6 位数字后重试。</string>
+    <string name="adbwireless_error_pairing_refused">设备拒绝了配对握手（协议版本或报文类型不符）。</string>
+    <string name="adbwireless_error_tls_failed">TLS 握手失败——那个端口多半不是 adbd 的配对服务。</string>
+    <string name="adbwireless_error_auth_rejected">adb 拒绝了本应用的密钥，请重新配对。</string>
+    <string name="adbwireless_error_shell">已连接，但这个 adbd 没有可用的 shell 服务。</string>
+    <string name="adbwireless_error_selinux">被 SELinux 拒绝。</string>
+    <string name="adbwireless_error_timeout">超时。</string>
+    <string name="adbwireless_error_connection_lost">连接断了（无线调试被关掉，或 adbd 重启）。</string>
+    <string name="adbwireless_error_unknown">未知错误。</string>
 </resources>

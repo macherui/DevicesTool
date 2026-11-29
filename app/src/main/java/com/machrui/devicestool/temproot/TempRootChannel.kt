@@ -15,7 +15,7 @@ import android.os.Process as AndroidProcess
  * 起进程 —— 这就是上游 JANUS-KSU / XRING-KSU App 的做法。
  */
 enum class ExecutionChannel(
-    /** 日志里那一行的值：`通道=Shizuku` / `通道=应用内`。 */
+    /** 日志里那一行的值：`通道=Root` / `通道=Shizuku` / `通道=应用内`。 */
     val logTag: String,
 ) {
     /** 应用进程直接 exec（保留原实现；几乎必然失败，只作为用户显式勾选后的兜底）。 */
@@ -23,10 +23,32 @@ enum class ExecutionChannel(
 
     /** 经 Shizuku 以 shell 身份 exec。 */
     Shizuku("Shizuku"),
+
+    /**
+     * 直接用设备上已有的 root（`su -c`）执行（v2.7）。
+     *
+     * 为什么它比 Shizuku 更省事：链路入口要的是「比应用进程更高、且能碰 /dev/uhid 与 tracefs 的身份」，
+     * root（uid 0）在这两点上是 shell（uid 2000）的严格超集；而且 root 天生无视应用私有目录的
+     * 权限位，二进制不用像 Shizuku 通道那样先搬到 `/data/local/tmp`（见 [TempRootShellLayout]），
+     * 直接落在 `filesDir/temproot/run/<id>/` 就能执行。
+     *
+     * 结论：**设备已经 root 的用户完全不需要装 Shizuku**。
+     */
+    Root("Root"),
     ;
 
-    /** 是否是要借 shell 身份的通道。 */
-    val isShell: Boolean get() = this == Shizuku
+    /**
+     * 是否是「借更高身份」的通道：Shizuku 的 shell 域 / 设备已有的 root。
+     *
+     * 只有 [InApp] 是应用进程自己（`untrusted_app`，几乎必然失败）。
+     */
+    val isShell: Boolean get() = this != InApp
+
+    /** 是否是 root 通道（`su -c`，uid 0）。 */
+    val isRoot: Boolean get() = this == Root
+
+    /** 是否需要 Shizuku（只有 [Shizuku]；[Root] 与 [InApp] 都不碰 binder）。 */
+    val needsShizuku: Boolean get() = this == Shizuku
 }
 
 /**
@@ -56,12 +78,16 @@ sealed interface TempRootChannelDecision {
 /**
  * 通道决策（**纯函数**，门禁矩阵就在这一个函数里，单测逐格覆盖）。
  *
- * | profile 匹配 | Shizuku 状态 | 勾选「仍然尝试应用内」 | 结论 |
- * |---|---|---|---|
- * | ✗ | 任意 | 任意 | 拒绝（UnsupportedProfile） |
- * | ✓ | Authorized | 任意 | Shizuku |
- * | ✓ | 未安装 / 未运行 / 未授权 | ✗ | 拒绝（ShizukuUnavailable） |
- * | ✓ | 未安装 / 未运行 / 未授权 | ✓ | 应用内（InApp，几乎必然失败） |
+ * | profile 匹配 | 已有 root | Shizuku 状态 | 勾选「仍然尝试应用内」 | 结论 |
+ * |---|---|---|---|---|
+ * | ✗ | 任意 | 任意 | 任意 | 拒绝（UnsupportedProfile） |
+ * | ✓ | ✓ | 任意 | 任意 | **Root（推荐，不需要 Shizuku）** |
+ * | ✓ | ✗ | Authorized | 任意 | Shizuku |
+ * | ✓ | ✗ | 未安装 / 未运行 / 未授权 | ✗ | 拒绝（ShizukuUnavailable） |
+ * | ✓ | ✗ | 未安装 / 未运行 / 未授权 | ✓ | 应用内（InApp，几乎必然失败） |
+ *
+ * 第二行是 v2.7 的关键：**root 优先于 Shizuku**。已经 root 的设备用 `su -c` 直接跑链路即可，
+ * 既不用装 Shizuku、也不用授权；勾了「仍然尝试应用内」也仍然走 Root（root 严格优于 shell）。
  *
  * 第三条**不允许**悄悄降级成应用内：链路包 / 资产已经导出、二次确认也点过了，
  * 这时在应用进程里 exec 只会得到一条误导性的「permission denied」，
@@ -77,12 +103,22 @@ object TempRootChannelPolicy {
         shizuku: ShizukuStatus,
         /** 用户是否显式勾选了「仍然尝试应用内执行（几乎必然失败）」。 */
         allowInAppFallback: Boolean,
+        /**
+         * 设备上是否已有可用的 root（`su -c id` 返回 uid=0）。
+         *
+         * 默认 false：老调用点（以及 2.6 的单测矩阵）行为完全不变。
+         */
+        rootAvailable: Boolean = false,
     ): TempRootChannelDecision {
         if (!profileSupported) {
             return TempRootChannelDecision.Rejected(
                 reason = TempRootFailureReason.UnsupportedProfile,
                 detail = "profile 不匹配",
             )
+        }
+        // root 是 shell 的严格超集：已经有 root 就不必再装 / 授权 Shizuku（v2.7）
+        if (rootAvailable) {
+            return TempRootChannelDecision.Allowed(ExecutionChannel.Root)
         }
         if (shizuku.isAuthorized) {
             return TempRootChannelDecision.Allowed(ExecutionChannel.Shizuku)
@@ -645,6 +681,138 @@ class ShizukuShellHost(
     }
 }
 
+
+/**
+ * root 通道的命令构造（**纯函数**，单测逐条核对）。
+ *
+ * 与 Shizuku 通道最大的不同：**不需要发布**。Shizuku 的子进程是 shell（uid 2000），
+ * 读不到 `/data/user/0/<pkg>`（每一级目录的 x 位都不给它），所以要先经 stdin 把二进制
+ * 搬进 `/data/local/tmp`（见 [TempRootShellLayout]）；而 `su -c` 的子进程是 **uid 0**，
+ * 权限位对它不生效，直接 exec 应用私有目录里的文件即可 —— 少一次搬运、少一次回读校验、
+ * 也少一处会在设备上留下 exploit 的目录。
+ *
+ * 环境变量（KSU_MODULE / KSU_LABEL / KSUD_SRC）不能靠 ProcessBuilder 传：`su -c` 只收
+ * **一行字符串**，交给 sh 再解析。所以这里把它们拼成 `K=V K=V <入口> <参数…>` 的前缀，
+ * 每个值都过 [TempRootCommand.quote]（POSIX 单引号转义）。
+ */
+object RootShellCommand {
+
+    /** `su -c` 那一行：环境变量前缀 + 入口 + 参数（全部按 POSIX 规则转义）。 */
+    fun line(command: TempRootCommand): String {
+        val parts = mutableListOf<String>()
+        command.env.forEach { (key, value) -> parts += key + "=" + TempRootCommand.quote(value) }
+        parts += command.argv.joinToString(" ") { TempRootCommand.quote(it) }
+        return parts.joinToString(" ")
+    }
+
+    /** 完整的 argv：`[su, -c, <line>]`（与 flash/ 里的 `su -c` 通道形态一致）。 */
+    fun build(command: TempRootCommand, suBinary: String = "su"): List<String> =
+        listOf(suBinary, "-c", line(command))
+
+    /** 远端 / 私有目录的兜底清理：`su -c "rm -rf <dir>"`（正常路径由应用自己删）。 */
+    fun removeArgv(dir: String, suBinary: String = "su"): List<String> =
+        listOf(suBinary, "-c", "rm -rf " + TempRootCommand.quote(dir))
+}
+
+/**
+ * root 通道的目录布局与清理（纯逻辑，单测用临时目录跑）。
+ *
+ * 布局：`filesDir/temproot/run/<entryId>/`。
+ * 单独一层 `run/` 的原因：Shizuku 通道的导出目录直接是 `filesDir/temproot/<entryId>/`，
+ * 两者共用会互相覆盖（同一个 entryId 的二进制内容不同：root 通道不需要保证 shell 可读）。
+ */
+object TempRootRootLayout {
+
+    /** run 目录名。 */
+    const val RUN_DIR: String = "run"
+
+    /** run 根目录：`filesDir/temproot/run`。 */
+    fun runRoot(stageRoot: File): File = File(stageRoot, RUN_DIR)
+
+    /** 某条链路的运行目录：`filesDir/temproot/run/<entryId>`（段名经 [TempRootShellLayout.safeRelative]）。 */
+    fun runDir(stageRoot: File, entryId: String): File =
+        File(runRoot(stageRoot), TempRootShellLayout.safeRelative(entryId))
+
+    /** 清理结果（日志里报「删了几个文件、多少字节」）。 */
+    data class Cleanup(val files: Int, val bytes: Long, val ok: Boolean)
+
+    /**
+     * 删除运行目录。
+     *
+     * @param deleter 实际删除动作（单测可注入；生产用 [File.deleteRecursively]）
+     */
+    fun cleanup(dir: File, deleter: (File) -> Boolean = { it.deleteRecursively() }): Cleanup {
+        if (!dir.exists()) return Cleanup(files = 0, bytes = 0L, ok = true)
+        val files = dir.walkTopDown().filter { it.isFile }.toList()
+        val bytes = files.sumOf { it.length() }
+        return Cleanup(files = files.size, bytes = bytes, ok = deleter(dir))
+    }
+}
+
+/**
+ * root 通道的执行器：对 [TempRootRunner] 完全透明（与 [ShizukuShellHost] 同形）。
+ *
+ * 做三件事：
+ *  1. 把 runner 给的 argv / env 拼成一行 `su -c "<line>"`（[RootShellCommand]）；
+ *  2. 以 root 身份执行，读流 / 超时强杀的细节交给内层 [host]（生产 = [SystemTempRootProcessHost]）；
+ *  3. **无论成败**删掉 `filesDir/temproot/run/<id>/`（不在设备上留 exploit 二进制）。
+ *
+ * 运行前复核（内核后缀 / 文件是否在 / sha256 未变）仍由 [TempRootRunner] 在调用 [run]
+ * 之前完成 —— 通道分叉依旧位于「复核通过之后、真正 spawn 之前」。
+ */
+class RootShellHost(
+    /** 真正 spawn 的实现（单测注入假实现）。 */
+    private val host: TempRootProcessHost = SystemTempRootProcessHost(),
+    /** su 的位置（KernelSU / Magisk 的 su 在 PATH 里；这里允许覆盖）。 */
+    private val suBinary: String = "su",
+    /** 保留运行目录（默认 false：跑完就删）。 */
+    private val keepRunFiles: Boolean = false,
+    /** 删除动作（单测注入记录器）。 */
+    private val deleter: (File) -> Boolean = { it.deleteRecursively() },
+) : TempRootProcessHost {
+
+    override fun run(
+        argv: List<String>,
+        timeoutMs: Long,
+        onLine: (TempRootStream, String) -> Unit,
+    ): TempRootRunResult = run(argv, timeoutMs, emptyMap(), onLine)
+
+    override fun run(
+        argv: List<String>,
+        timeoutMs: Long,
+        env: Map<String, String>,
+        onLine: (TempRootStream, String) -> Unit,
+    ): TempRootRunResult {
+        fun app(text: String) = onLine(TempRootStream.App, text)
+
+        app("通道=" + ExecutionChannel.Root.logTag + "（su -c · uid 0 · 无需 Shizuku）")
+        if (argv.isEmpty()) {
+            return TempRootRunResult(exitCode = 127, startError = "argv 为空")
+        }
+        val entry = File(argv[0])
+        val localDir = entry.parentFile
+            ?: return TempRootRunResult(exitCode = 127, startError = "入口没有父目录：" + argv[0])
+        app("root 执行：" + localDir.absolutePath + "（应用私有目录，root 可读，无需搬运）")
+
+        val command = TempRootCommand(argv = argv, profileId = localDir.name, env = env)
+        val suArgv = RootShellCommand.build(command, suBinary)
+        val result = host.run(suArgv, timeoutMs, emptyMap(), onLine)
+
+        if (!keepRunFiles) {
+            val cleaned = TempRootRootLayout.cleanup(localDir, deleter)
+            app(
+                if (cleaned.ok) {
+                    "已清理运行目录：" + localDir.absolutePath +
+                        "（" + cleaned.files + " 个文件 / " + cleaned.bytes + " 字节）"
+                } else {
+                    "运行目录清理失败（可手动删除）：" + localDir.absolutePath
+                },
+            )
+        }
+        return result
+    }
+}
+
 /** 生产环境的执行器工厂（按通道选 host；逻辑与 [TempRootRunnerFactory] 一致）。 */
 object TempRootChannelFactory {
 
@@ -653,20 +821,38 @@ object TempRootChannelFactory {
      *
      * @param channel 页面门禁给出的通道（[TempRootChannelPolicy]）
      */
+    /**
+     * 导出根目录（**纯函数**，单测直接核对路径选择）。
+     *
+     * root 通道多套一层 `run/`：它的二进制只给 root 用（不用保证 shell 可读），
+     * 与 Shizuku 通道的 `filesDir/temproot/<entryId>/` 分开，避免同一个 entryId 的两个通道互相覆盖。
+     */
+    fun stageRootFor(temprootRoot: File, channel: ExecutionChannel): File =
+        if (channel.isRoot) File(temprootRoot, TempRootRootLayout.RUN_DIR) else temprootRoot
+
+    /** 已导入链路包目录：`filesDir/temproot/packs`（与通道无关）。 */
+    fun packRootFor(temprootRoot: File): File = File(temprootRoot, "packs")
+
     fun create(context: Context, channel: ExecutionChannel): TempRootRunner {
+        val root = File(context.filesDir, TempRootAssets.ROOT_DIR)
         val host: TempRootProcessHost = when (channel) {
+            ExecutionChannel.Root -> RootShellHost()
             ExecutionChannel.Shizuku -> ShizukuShellHost()
             ExecutionChannel.InApp -> SystemTempRootProcessHost()
         }
+        // root 通道：二进制落在 filesDir/temproot/run/<id>/（root 无视权限位，不用搬去 /data/local/tmp）
+        val stageRoot = stageRootFor(root, channel)
         return TempRootRunner(
             assetSource = AssetManagerTempRootAssetSource(context.assets),
             host = host,
-            stageRoot = File(context.filesDir, TempRootAssets.ROOT_DIR),
+            stageRoot = stageRoot,
             factsProvider = { AndroidDeviceFacts.read() },
             uidProvider = { AndroidProcess.myUid() },
             selinuxProvider = { AndroidDeviceFacts.selinuxContext() },
             suProbe = { AndroidDeviceFacts.suId() },
             afterChmod = { file -> chmod755(file) },
+            // 导入包永远在 filesDir/temproot/packs（root 通道的 stageRoot 只是它下面的 run/）
+            packRoot = packRootFor(root),
             // 只是为了让 Runner 在日志首行打对「通道=…」；真正的分叉在上面选的 host 上
             channel = channel,
         )

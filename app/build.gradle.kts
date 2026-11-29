@@ -6,7 +6,7 @@ plugins {
 }
 
 /** versionName 的唯一来源：defaultConfig 与 APK 文件名（DevicesTool-<版本>-<变体>.apk）都用它。 */
-val appVersionName = "2.7"
+val appVersionName = "2.8"
 
 android {
     namespace = "com.machrui.devicestool"
@@ -19,7 +19,7 @@ android {
         applicationId = "com.machrui.devicestool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 12
+        versionCode = 13
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -34,7 +34,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                // 无线调试（adbwireless）：libadb.so 的 JNI_OnLoad 里 RegisterNatives 写死了
+                // moe/shizuku/manager/adb/PairingContext 的类名 / 方法名，R8 一旦改名就会在
+                // release 里 loadLibrary 失败（debug 永远发现不了）。规则见该文件。
+                "proguard-wireless-adb.pro"
             )
         }
     }
@@ -122,4 +126,10 @@ dependencies {
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    // 无线调试的 SPAKE2 需要平台隐藏 API com.android.org.conscrypt.Conscrypt#exportKeyingMaterial
+    // （RFC 5705 的 TLS exporter；Java 标准库没有对应 API，Shizuku 也是调这一行）。
+    // android.jar 里没有这个类，于是用 1.3 KB 的 compileOnly 桩：编译期解析到桩，
+    // 运行期解析到 boot classpath 上的真实现。桩本身不进 APK。
+    compileOnly(files("libs/conscrypt-stub.jar"))
 }
