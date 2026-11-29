@@ -21,6 +21,13 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v5
 
+      - name: 输出本次构建信息（让每次日志可区分）
+        run: |
+          echo "标签：${GITHUB_REF_NAME}"
+          echo "提交：${GITHUB_SHA}"
+          echo "运行号：${GITHUB_RUN_NUMBER}"
+          echo "时间：$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
       - name: 赋予 gradlew 执行权限
         run: chmod +x gradlew
 
@@ -50,31 +57,42 @@ jobs:
           cp app/build/outputs/apk/release/*.apk 产物/
           ls -la 产物
 
+      - name: 从 CHANGELOG 生成本版本的发布说明
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          OUT="产物/RELEASE_BODY.md"
+          : > "$OUT"
+          if [ -f CHANGELOG.md ]; then
+            awk -v tag="$TAG" 'index($0, "## " tag) == 1 { f = 1; next } f && /^## / { exit } f { print }' CHANGELOG.md > "$OUT"
+          fi
+          if [ ! -s "$OUT" ]; then
+            printf "## %s\n\n本次发布未在 CHANGELOG.md 中找到对应条目，详细变更见仓库提交记录。\n" "$TAG" > "$OUT"
+          fi
+          {
+            echo ""
+            echo "---"
+            echo ""
+            echo "- 标签：\`${TAG}\`"
+            echo "- 提交：\`${GITHUB_SHA::7}\`"
+            echo "- 构建时间：$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+            echo "## 安装说明"
+            echo ""
+            echo "1. 下载下方 APK 附件"
+            echo "2. 手机允许安装未知来源应用后安装"
+            echo "3. 刷写功能需要 root；刷本机分区还需 Bootloader 已解锁"
+            echo ""
+            echo "## 注意"
+            echo ""
+            echo "刷机有风险，请确认分区与镜像匹配后再写入，数据丢失或设备无法开机需自行承担。"
+          } >> "$OUT"
+          echo "----- 发布说明预览 -----"
+          cat "$OUT"
+
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: 产物/*.apk
+          body_path: 产物/RELEASE_BODY.md
           generate_release_notes: false
           fail_on_unmatched_files: true
-          body: |
-            ## 本次更新
-
-            - 分区刷写：选择目标分区与镜像后写入，可选刷写后回读校验
-            - 内核刷入：支持 boot / dtbo 镜像与 AnyKernel3 压缩包
-            - USB 线刷：通过 USB 连接目标设备执行 fastboot 刷写
-            - 终端：root 与普通模式，输出同步到应用内日志
-            - 小米 ROM 查询：匿名与账号登录查询，包内 OTA 元数据、XMS 安装包列表
-            - 界面：MIUIX 0.9.5-rc02，一镜到底转场、预测性返回、玻璃材质
-            - 自定义背景：可选系统图片作为背景，遮挡强度可调
-            - 开发者选项：用 root 打开 USB 调试与无线调试
-            - 应用内日志：可调详细程度，便于排查问题
-
-            ## 安装说明
-
-            1. 下载下方 APK 附件
-            2. 手机允许安装未知来源应用后安装
-            3. 刷写功能需要 root；刷本机分区还需 Bootloader 已解锁
-
-            ## 注意
-
-            刷机有风险，请确认分区与镜像匹配后再写入，数据丢失或设备无法开机需自行承担。

@@ -7,14 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -25,6 +19,10 @@ import com.machrui.devicestool.R
 import com.machrui.devicestool.ui.component.InfoRow
 import com.machrui.devicestool.ui.component.RowDivider
 import com.machrui.devicestool.ui.component.SettingsText
+import com.machrui.devicestool.ui.util.AppDialog
+import com.machrui.devicestool.ui.util.LocalAppDialogDismiss
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -38,41 +36,47 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *    把整块逻辑收在自己的包里，接入点只是页面里**一行调用**，冲突面最小；
  *  - 截图 / 单测可以直接渲染这个块，不需要构造整个页面。
  *
- * 显示的四态与 [WirelessAdbState] 一一对应（未配对 / 已配对 / 已连接 / 失败），
- * 所有按钮的可用性由状态派生（见 [WirelessAdbState.isBusy] 等），不在 UI 里另存布尔量。
+ * ## 配对不再「就地填码」（v2.8 改法）
  *
- * @param state 当前状态（页面从 [WirelessAdbSession.state] 订阅）
- * @param discovering 是否正在 mDNS 自动发现端口
- * @param discoveredPort 自动发现到的端口（用于回填输入框）
- * @param onPair (配对地址, 6 位配对码)
+ * 系统的「使用配对码配对设备」是一张系统浮层，浮层关掉配对端口就没了。所以：
+ * 点「配对」只做一件事 —— 校验端口、发通知（见 [WirelessPairingService]），
+ * **配对码输入框放到通知里**：用户抄完码，下拉通知栏点那条通知回到本应用，
+ * 页面识别到 [PairingPromptState.AwaitingCode] 才把这个弹框打开。
+ *
+ * 端口仍然**手填**（也保留手工改连接端口）：不再做 mDNS 自动扫描 / 发现。
+ *
+ * @param state 当前无线调试状态（页面从 [WirelessAdbSession.state] 订阅）
+ * @param prompt 通知式配对的状态（页面从 [WirelessPairingService.prompt] 订阅）
+ * @param notificationsEnabled 通知是否可用（API 33+ 未授权 POST_NOTIFICATIONS 时为 false，
+ *   此时只能点下面的「输入配对码」按钮，页面会额外给一句说明）
+ * @param codeDialogVisible 配对码弹框是否打开（由页面控制：ON_RESUME 时打开）
+ * @param onRequestPairing (配对地址) —— 只发通知，不弹框
+ * @param onSubmitPairingCode (6 位配对码)
+ * @param onCancelPairing 取消本次配对（撤通知）
+ * @param onOpenCodeDialog 用户主动点「输入配对码」
+ * @param onDismissCodeDialog 关掉弹框
  * @param onConnect (连接地址)
- * @param onDiscover (true = 找配对端口, false = 找连接端口)
  */
 @Composable
 fun WirelessAdbChannelBlock(
     state: WirelessAdbState,
-    discovering: Boolean = false,
-    discoveredPort: Int? = null,
-    onPair: (String, String) -> Unit = { _, _ -> },
+    prompt: PairingPromptState = PairingPromptState.Idle,
+    notificationsEnabled: Boolean = true,
+    codeDialogVisible: Boolean = false,
+    onRequestPairing: (String) -> Unit = {},
+    onSubmitPairingCode: (String) -> Unit = {},
+    onCancelPairing: () -> Unit = {},
+    onOpenCodeDialog: () -> Unit = {},
+    onDismissCodeDialog: () -> Unit = {},
     onConnect: (String) -> Unit = {},
     onDisconnect: () -> Unit = {},
-    onDiscover: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val pairAddress = rememberTextFieldState("")
-    val pairCode = rememberTextFieldState("")
     val connectAddress = rememberTextFieldState("")
 
-    // 自动发现到的端口回填到两个输入框（用户仍可手改）
-    LaunchedEffect(discoveredPort) {
-        val port = discoveredPort ?: return@LaunchedEffect
-        val text = WirelessAdbEndpoint.LOOPBACK + ":" + port
-        pairAddress.setTextAndPlaceCursorAtEnd(text)
-        connectAddress.setTextAndPlaceCursorAtEnd(text)
-    }
-
     val busy = state.isBusy
-    var lastPairAddress by remember { mutableStateOf("") }
+    val waitingCode = prompt is PairingPromptState.AwaitingCode
 
     Column(modifier = modifier.testTag(WIRELESS_ADB_BLOCK_TAG)) {
         Spacer(Modifier.height(8.dp))
@@ -121,21 +125,13 @@ fun WirelessAdbChannelBlock(
             },
         )
 
+        // ———— 1. 配对：手填配对端口 → 发通知 ————
         Spacer(Modifier.height(8.dp))
         TextField(
             state = pairAddress,
             lineLimits = TextFieldLineLimits.SingleLine,
-            enabled = !busy,
+            enabled = !busy && !waitingCode,
             label = stringResource(R.string.adbwireless_pair_address),
-            useLabelAsPlaceholder = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(6.dp))
-        TextField(
-            state = pairCode,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            enabled = !busy,
-            label = stringResource(R.string.adbwireless_pair_code),
             useLabelAsPlaceholder = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -149,24 +145,39 @@ fun WirelessAdbChannelBlock(
                         R.string.adbwireless_pair
                     },
                 ),
-                enabled = !busy,
-                onClick = {
-                    val address = pairAddress.text.toString()
-                    lastPairAddress = address
-                    onPair(address, pairCode.text.toString())
-                },
+                enabled = !busy && !waitingCode,
+                onClick = { onRequestPairing(pairAddress.text.toString()) },
             )
             Spacer(Modifier.weight(1f))
-            TextButton(
-                text = stringResource(
-                    if (discovering) R.string.adbwireless_discovering else R.string.adbwireless_discover,
-                ),
-                enabled = !discovering,
-                onClick = { onDiscover(true) },
-            )
+            // 通知式配对的显式入口：通知被关掉、或用户懒得上通知栏时走这里
+            if (waitingCode) {
+                TextButton(
+                    text = stringResource(R.string.adbwireless_code_dialog_open),
+                    onClick = onOpenCodeDialog,
+                )
+            }
         }
 
-        Spacer(Modifier.height(6.dp))
+        // 通知已发 → 明确告诉用户"浮层别关，去通知栏点一下"
+        if (waitingCode) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.adbwireless_pair_hint_notification),
+                style = SettingsText.summary(),
+                color = MiuixTheme.colorScheme.primary,
+            )
+            if (!notificationsEnabled) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.adbwireless_notifications_disabled),
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
+        }
+
+        // ———— 2. 连接（端口同样手填，不再自动扫描）————
+        Spacer(Modifier.height(8.dp))
         TextField(
             state = connectAddress,
             lineLimits = TextFieldLineLimits.SingleLine,
@@ -195,14 +206,6 @@ fun WirelessAdbChannelBlock(
                     onClick = { onConnect(connectAddress.text.toString()) },
                 )
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                text = stringResource(
-                    if (discovering) R.string.adbwireless_discovering else R.string.adbwireless_discover,
-                ),
-                enabled = !discovering,
-                onClick = { onDiscover(false) },
-            )
         }
 
         if (state is WirelessAdbState.Failed) {
@@ -246,6 +249,65 @@ fun WirelessAdbChannelBlock(
             modifier = Modifier.padding(bottom = 2.dp),
         )
     }
+
+    // ———— 配对码输入框（通知点回来 / 主动点「输入配对码」时打开）————
+    if (codeDialogVisible) {
+        PairingCodeDialog(
+            port = (prompt as? PairingPromptState.AwaitingCode)?.port,
+            onConfirm = onSubmitPairingCode,
+            onCancel = { onDismissCodeDialog() },
+        )
+    }
+}
+
+/**
+ * 配对码输入弹框。
+ *
+ * 只做三件事：收 6 位码、确认、取消；校验仍在 [WirelessAdbPairingCode]（纯 JVM 单测覆盖），
+ * 这里不重复实现一遍规则（否则两处规则迟早会不一致）。
+ */
+@Composable
+private fun PairingCodeDialog(
+    port: Int?,
+    onConfirm: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val dismiss = LocalAppDialogDismiss.current
+    val code = rememberTextFieldState("")
+    AppDialog(
+        show = true,
+        title = stringResource(R.string.adbwireless_code_dialog_title),
+        summary = if (port != null) {
+            stringResource(R.string.adbwireless_code_dialog_summary, port)
+        } else {
+            stringResource(R.string.adbwireless_code_dialog_summary_noport)
+        },
+        onDismissRequest = onCancel,
+        modifier = Modifier.testTag(WIRELESS_ADB_CODE_DIALOG_TAG),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            TextField(
+                state = code,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.adbwireless_pair_code),
+                useLabelAsPlaceholder = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onConfirm(code.text.toString()) },
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(stringResource(R.string.adbwireless_code_dialog_confirm), fontSize = 14.sp)
+            }
+            TextButton(
+                text = stringResource(R.string.adbwireless_code_dialog_cancel),
+                onClick = { dismiss?.invoke() ?: onCancel() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 /** 状态 → 文案。 */
@@ -283,3 +345,6 @@ internal fun wirelessErrorText(error: WirelessAdbError): Int = when (error) {
 
 /** 块级测试标记（截图用例按它裁图）。 */
 const val WIRELESS_ADB_BLOCK_TAG: String = "temproot-wireless-adb-block"
+
+/** 配对码弹框的测试标记（截图用例按它裁图）。 */
+const val WIRELESS_ADB_CODE_DIALOG_TAG: String = "temproot-wireless-adb-code-dialog"

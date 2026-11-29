@@ -204,10 +204,26 @@ class WirelessAdbKey(
      *  - TrustManager：**全部信任**。adbd 用的是自签证书，没有可校验的信任链；
      *    真正的身份保证来自「只有配对过的公钥才能通过 A_CNXN 后的认证」。
      */
-    val sslContext: SSLContext by lazy {
-        val ssl = SSLContext.getInstance("TLSv1.3")
+    val sslContext: SSLContext by lazy { sslContextFor(null) }
+
+    /**
+     * 用指定 provider 建 TLS 客户端上下文（[provider] = null 用平台默认实现）。
+     *
+     * exporter 的探测必须**配对**使用：平台 conscrypt 的 socket 只能被平台
+     * `com.android.org.conscrypt.Conscrypt` 导出，独立 conscrypt 的 socket 只能被
+     * `org.conscrypt.Conscrypt` 导出（见 [TlsExporter] 的路径清单）。
+     */
+    fun sslContextFor(provider: java.security.Provider?): SSLContext {
+        val ssl = if (provider == null) {
+            SSLContext.getInstance("TLSv1.3")
+        } else {
+            // 独立 conscrypt 2.5.2 的 Provider 只注册了 "TLS"，没有 "TLSv1.3" 别名；
+            // 先试 1.3、失败退回 "TLS"，然后再在 socket 上把协议锁成 TLSv1.3。
+            runCatching { SSLContext.getInstance("TLSv1.3", provider) }
+                .getOrElse { SSLContext.getInstance("TLS", provider) }
+        }
         ssl.init(arrayOf(ClientKeyManager(rsaPrivate, certificate)), arrayOf(TrustAllManager), SecureRandom())
-        ssl
+        return ssl
     }
 
     private class ClientKeyManager(

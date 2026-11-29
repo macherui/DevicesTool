@@ -20,6 +20,11 @@ androidxTestJunit = "1.3.0"
 # 应用进程（untrusted_app）拿不到这些权限，只能借 Shizuku 以 shell 身份起进程。
 # 13.1.5 是 dev.rikka.shizuku 目前在 Maven Central 上的 latest（maven-metadata.xml 可核对）。
 shizuku = "13.1.5"
+# conscrypt（独立实现，非平台隐藏 API）：提供 RFC 5705 的 TLS exporter。
+# 平台 com.android.org.conscrypt.Conscrypt#exportKeyingMaterial 在 Android 16/17 的
+# conscrypt APEX 里已被移除（真机报 NoSuchMethodError），因此自带一份。
+# 2.5.2 是 2.x 线最后一个带 4 ABI native 的稳定版（2.6+ 需要更高的 API 目标）。
+conscrypt = "2.5.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -47,6 +52,10 @@ miuix-glass-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-icons
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 # Shizuku provider：rikka.shizuku.ShizukuProvider（清单里注册，负责把 manager 的 binder 交到应用进程）
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+
+# conscrypt-android：org.conscrypt.Conscrypt 的独立实现，自带 libconscrypt_jni.so。
+# 用 Conscrypt.newProvider() 建 SSLContext → socket 是 conscrypt 实现 → exporter 可用。
+conscrypt-android = { group = "org.conscrypt", name = "conscrypt-android", version.ref = "conscrypt" }
 
 # 截图测试
 junit = { group = "junit", name = "junit", version.ref = "junit" }

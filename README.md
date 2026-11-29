@@ -105,6 +105,47 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - 需要 root，写入后立即生效：开发者选项总开关、USB 调试、无线调试（`adb_wifi_enabled`）；
 - 每项都显示当前值，写入后回读确认；另有「重启 adbd」让改过的 USB 调试开关真正生效。
 
+### 临时 Root → 提权工作台（v2.9，结构对齐月虹提权助手）
+
+页面已从「一张长表」改成**工作台**：顶部选模式，下面**只显示当前模式的控件**。
+
+| 模式 | 执行身份 | 前置条件（不满足时页面给具体原因） |
+|---|---|---|
+| 已 root | `su -c`（uid 0） | 设备已 root |
+| 无线调试 | adb over TLS（uid 2000） | Android 11（API 30）及以上 |
+| Shizuku | binder 借 shell 域 | Shizuku 已安装 / 运行 / 本应用已授权 |
+| 外部载荷包 | root 或 Shizuku | 载荷库非空 + 至少一个身份 |
+
+每个模式的卡里依次是：**前置条件检查结果**（内核范围 / 系统版本 / ABI / 页大小 / 需要的东西，
+逐项「期望 vs 实际」）→ 设备与链路匹配 → 操作按钮 → 日志。风险卡与合规说明保留在顶部，可折叠。
+
+#### 载荷库（`temproot/payload/`）
+
+- **不内置任何载荷**：APK 里没有一个字节的第三方提权二进制。载荷由你在应用内导入 `.dtpack`。
+- **命名规则**（对齐月虹 `assistant/src/main/jniLibs/arm64-v8a/` 的 118 个 `libksu_*`）：
+  `libksu_<vendor>_<device>_<kernelHint>[_<tag>].so`，`kernelHint` 可为 `any` / `6657` /
+  `k66118-android15` / `a15` / `-abogki553682993-4k`；`tag` 用于同名消歧
+  （同一 `pixel7` 有两份 `any` 载荷 `b0d4` / `e3df`）。
+- **匹配**：ABI → `ro.product.device` → `uname -r`，三层判据，结论是
+  `Matched` / `DeviceMismatch` / `KernelMismatch` / `AbiMismatch` / `NoPayload`，
+  不匹配时页面给出「期望 / 实际」。
+- **装载方式**（照参考实现的实测结论，不是猜的）：
+
+  | 载荷 | ELF `e_type` | 调用方式 |
+  |---|---|---|
+  | `libksu_*`（118 个） | `3`（ET_DYN 共享对象） | `LD_PRELOAD=<payload> /system/bin/id`，经 `sh -c` 以 shell / root 身份执行 |
+  | `libdfroot.so` / `libbootstrap.so` | `2`（ET_EXEC） | 拷到可写目录 `setExecutable` 后 `ProcessBuilder` 直接 exec |
+
+  依据：`bundled_payloads.json` 里每条 `command` 都是 `LD_PRELOAD=<payload> /system/bin/id`；
+  `StellarShellController.kt` 的 `STELLAR_PAYLOAD_DESTINATION = /data/local/tmp/preload.so` 与
+  `cat > … && chmod 0755 …`；`PrivilegeEscalator.kt` 的 `Stellar.newProcess(["sh","-c",cmd])`；
+  `DirtyFragVrRunner.java` 的 `stageBinary()` + `ProcessBuilder(bin…)`。
+- **打包自己的载荷**：`scripts/build_payload_pack.sh --source <上游 jniLibs 目录> --out dist/x.dtpack`
+  （产出 `payloads.json` + 平铺 `.so` + `SHA256SUMS`；只打包，不内置）。
+- **许可证**：月虹根许可 MPL-2.0，但 GhostKey 上游无正式许可证、DirtyFrag VR / DFRoot 是 GPL-2.0、
+  GhostLock / KSuRoot 是 Apache-2.0；因此本仓库**不复制**其 `.so` / `.c` / `.kt`，
+  载荷来源与许可证责任由用户承担（见 [SECURITY.md](SECURITY.md)）。
+
 ### 临时 Root（v2.6 新增，可选高级功能 · 支持链路包导入）
 
 - 功能页「工具」组新增入口；**默认不执行**，每次都要点「开始」并二次确认；
@@ -175,13 +216,11 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - **Shizuku 依赖**：`dev.rikka.shizuku:api` + `dev.rikka.shizuku:provider` **13.1.5**（合计约 32 KB），
   清单里注册 `rikka.shizuku.ShizukuProvider`（`authorities=${applicationId}.shizuku`，
   权限 `android.permission.INTERACT_ACROSS_USERS_FULL`，只有 shell / root 身份的 Shizuku 调得进来）。
-- **内置 Shizuku 安装器（v2.7 内追加）**：把官方 manager **v13.6.0** 的 APK 原样打进
-  `app/src/main/assets/shizuku/shizuku-v13.6.0.apk`（2,571,773 字节，sha256 `6e273ab0…b7b790f`，
-  未重签名 / 未重压缩），执行通道卡里直接给「安装 Shizuku / 更新 Shizuku」，不必先去商店：
-  导出到 `cacheDir/shizuku/`（逐字节校验大小与 sha256）→ FileProvider（只暴露这一个子目录）→
-  `ACTION_VIEW` + `application/vnd.android.package-archive` 交系统安装器（`ACTION_INSTALL_PACKAGE` 兜底）；
-  没开「安装未知应用」时先跳系统开关页。实现见 `temproot/ShizukuInstaller.kt`，来源与合规说明见
-  [SECURITY.md](SECURITY.md)。
+- **不再内置 Shizuku 安装器（v2.8 删除）**：v2.7 曾把官方 manager v13.6.0 的 APK
+  （2,571,773 字节，sha256 `6e273ab0…b7b790f`）打进 `assets/shizuku/` 并给「安装 / 更新」按钮。
+  v2.8 把这份资产、`temproot/ShizukuInstaller.kt`、`res/xml/file_paths.xml` 里的 `cache/shizuku/`、
+  相关文案与单测**全部删除**。**Shizuku 通道本身保留**：设备上已经装了 Shizuku 并授权，通道卡照旧
+  检测并走它的 binder，只是本应用不再提供安装动作；没装时页面只给一句提示，不再引导到内置安装包。
 
 ### 无线调试（v2.8 未发布，免装 Shizuku）
 
@@ -194,11 +233,24 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 1. 设置 → 开发者选项 → **无线调试**（打开开关）；
 2. 点「无线调试」进入子页 → **使用配对码配对设备** → 弹出「IP 地址和端口」+ 6 位配对码；
-3. 回到本页「执行通道」卡 → 无线调试区块：填 **配对 IP:端口** 与 **6 位配对码** → 点「配对」
-   （也可以点「自动发现」用 mDNS 找端口；配对端口只在弹窗打开期间存在，弹窗关了就没了）；
-4. 关掉弹窗，回到无线调试子页看**连接端口**（形如 `192.168.1.5:37xxx`）→ 填进「连接 IP:端口」→ 点「连接」；
-5. 连接成功后区块里会显示 `id` 的实际输出（`uid=2000(shell) …`）作为证明，此时「开始」可用，
+3. 回到本页「执行通道」卡 → 无线调试区块：把浮层上的 **配对 IP:端口** 填进去 → 点「配对」；
+4. 这时只发一条**通知**（前台服务，形如「输入配对码以完成配对」）：下拉通知栏点它回到本页 →
+   自动弹出配对码输入框 → 填 6 位码 → 「配对」；
+   *（通知被系统关掉时，卡片里的「输入配对码」按钮效果相同；通知里还有「取消」动作）*
+5. 配对成功后回到无线调试子页看**连接端口**（形如 `192.168.1.5:37xxx`）→ 填进「连接 IP:端口」→ 点「连接」；
+6. 连接成功后区块里会显示 `id` 的实际输出（`uid=2000(shell) …`）作为证明，此时「开始」可用，
    链路会走无线调试通道执行。
+
+> **为什么配对码要经过通知（v2.8 改法）**：系统的「使用配对码配对设备」是一张**系统浮层**，
+> 浮层一关配对端口就没了。点「配对」就地弹输入框会把浮层挤到后台，用户抄完码回来端口已经关闭。
+> 所以照 Shizuku 的做法：点「配对」只发通知（前台服务 + 通知），让浮层继续留着；用户抄完码点通知
+> 回到本应用才弹输入框。实现见 `adbwireless/WirelessPairingService.kt`（前台服务 + 通知）与
+> `adbwireless/WirelessPairingPrompt.kt`（纯逻辑状态机，单测覆盖）；权限只用
+> `POST_NOTIFICATIONS` + `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_CONNECTED_DEVICE`。
+> 前台服务被新系统拒绝 / 通知被关掉时自动退化为「普通通知 + 页面里的『输入配对码』按钮」。
+>
+> **自动发现（mDNS）已删除**：不再扫描 `_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`，
+> 配对端口与连接端口**一律手填**（`WirelessAdbMdns.kt` 与其用例、两个「自动发现」按钮、相关文案一并删除）。
 
 **结论（第一阶段的 5 个问题）**
 
@@ -357,11 +409,12 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | [tiann/KernelSU](https://github.com/tiann/KernelSU) | MIUIX 交互实践（日志跟随、非打断式重启入口） | GPL-3.0 |
 | [libxzr/HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher) | 刷写流程与分区处理参考 | GPL-3.0 |
 | [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3) | AnyKernel3 内核包格式 | 见上游仓库 |
-| [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | **内置安装包**：官方 v13.6.0 原包（`assets/shizuku/shizuku-v13.6.0.apk`，未修改） | Apache-2.0 |
+| [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | **二进制来源**：`jniLibs/*/libadb.so` 从官方 v13.6.0 APK 原样提取；**v2.8 起不再内置该 APK**（见下） | Apache-2.0 |
 
 > 以上只做**思路参考**（协议行为、交互范式、包格式），本仓库不包含它们的源码。
-> 唯一例外是**二进制**：Shizuku manager v13.6.0 的官方 APK 原样内置在 `assets/shizuku/`（Apache-2.0，
-> 不重签名、不修改），用于「没装 Shizuku 的设备一键安装」，详见 [SECURITY.md](SECURITY.md)。
+> 唯一例外是**二进制**：`jniLibs/*/libadb.so` 从 Shizuku manager v13.6.0 的官方 APK 里原样提取
+> （Apache-2.0，未修改，sha256 见 [SECURITY.md](SECURITY.md)）。**该 APK 本身在 v2.8 已从仓库删除**
+> —— 不再内置安装器，只保留提取出来的 native 库。
 > 例外：`app/src/main/java/com/machrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
 > 效果衍生自 HyperNavBar 与 MIUIX（均为 Apache-2.0），经 HyperMusicCover 适配；这些文件头部保留
 > 原协议的 Apache-2.0 声明（`SPDX-License-Identifier: Apache-2.0`）。
@@ -378,7 +431,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | `app/src/main/.../ui/component/miuix/effect/` | HyperNavBar → HyperMusicCover → 本项目 | OS2/OS3 背景碎形着色器（AGSL），文件头保留 `SPDX-License-Identifier: Apache-2.0` |
 | `app/src/main/.../ui/welcome/` + `res/raw/glow.glsl` | HyperMusicCover | 欢迎页流动光效与凝聚动画，按 Apache-2.0 兼容方式移植 |
 | `app/src/main/.../ui/util/SeamlessNavigation.kt`、`MomentumPredictiveBack.kt` | HyperChanger | 一镜到底转场与动量预测性返回，逐段移植后按本项目结构改写 |
-| `app/src/main/jniLibs/*/libadb.so` | Shizuku（Rikka，Apache-2.0）/ AOSP `system/core/adb` | SPAKE2 配对所需的原生库，**从本仓库内置的官方 Shizuku APK 里原样提取、未修改**（sha256 与 APK 内条目逐字节一致，见 [SECURITY.md](SECURITY.md)）；Kotlin 侧的配对 / shell 通道按 AOSP adb 协议自行实现，不含 Shizuku 的 Kotlin 源码 |
+| `app/src/main/jniLibs/*/libadb.so` | Shizuku（Rikka，Apache-2.0）/ AOSP `system/core/adb` | SPAKE2 配对所需的原生库，**从 Shizuku v13.6.0 官方 APK 里原样提取、未修改**（提取时逐字节核对 sha256，见 [SECURITY.md](SECURITY.md)；该 APK 自 v2.8 起不再随仓库分发）；Kotlin 侧的配对 / shell 通道按 AOSP adb 协议自行实现，不含 Shizuku 的 Kotlin 源码 |
 
 如果你认为上述某一处与上游许可证不符，请开 issue 指出，我们会**立即调整或移除**。
 

@@ -577,7 +577,7 @@
     <string name="rom_xms_packages_empty">服务端没有下发安装包明细。</string>
     <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
     <string name="temproot_title">临时 Root（实验性）</string>
-    <string name="temproot_subtitle">可选高级功能 · 多机型族 + 链路包导入 · 需 shell 域 · 每次都要二次确认</string>
+    <string name="temproot_subtitle">可选高级功能 · 一个工作台、四种提权模式 · 载荷需导入、不内置 · 每次都要二次确认</string>
     <string name="temproot_risk_title">⚠ 风险提示</string>
     <string name="temproot_risk_body">临时提权会利用系统漏洞，仅在你自己的设备上使用；可能失败、重启或造成不稳定；成功后为临时 root，重启失效。</string>
     <string name="temproot_compliance">本功能为可选高级功能，利用公开漏洞（CVE-2026-99491），仅限自有设备；分发渠道政策风险自负。不采集、不上传任何数据。</string>
@@ -690,7 +690,7 @@
     <string name="temproot_shizuku_refresh">刷新</string>
     <string name="temproot_shizuku_hint">三族链路的入口都要 shell 域（uid 2000）与 /dev/uhid，应用进程拿不到这些权限，所以借 Shizuku 以 shell 身份执行。Shizuku 需要先用 ADB 启动一次，并在本页授权。</string>
     <string name="temproot_shizuku_start_hint">Shizuku 未运行。先用 ADB 启动一次（adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh），回来点刷新。</string>
-    <string name="temproot_shizuku_install_hint">未安装 Shizuku。点下面的「安装 Shizuku」即可（内置 13.6.0，交给系统安装器完成）。</string>
+    <string name="temproot_shizuku_install_hint">未安装 Shizuku。本应用不再内置安装器——想用这条通道请自行从官方（github.com/RikkaApps/Shizuku）安装，装好后其通道可直接使用。</string>
     <string name="temproot_shizuku_denied_hint">Shizuku 在运行，但本应用还没被授权。点「授权 Shizuku」并在弹窗里确认。</string>
     <string name="temproot_channel_root_hint">已检测到 root（su 可用）：链路以 uid 0 执行，无需 Shizuku；二进制也不必搬到 /data/local/tmp（root 不看权限位）。</string>
     <string name="temproot_shizuku_optional">Shizuku（未 root 时可选）</string>
@@ -699,22 +699,14 @@
     <string name="temproot_fail_root_unavailable">root 已不可用（su 缺失或授权被拒）</string>
     <string name="temproot_fail_shizuku">Shizuku 不可用（未安装 / 未运行 / 未授权），无法以 shell 身份执行</string>
 
-    <!-- v2.7：内置 Shizuku 安装器（官方 APK 原样打进 assets，本应用只负责「装」） -->
-    <string name="temproot_shizuku_bundled_title">内置安装器</string>
-    <string name="temproot_shizuku_bundled">内置 Shizuku %1$s</string>
-    <string name="temproot_shizuku_install">安装 Shizuku</string>
-    <string name="temproot_shizuku_update">更新 Shizuku</string>
-    <string name="temproot_shizuku_installed">已安装</string>
-    <string name="temproot_shizuku_installed_version">已安装 %1$s</string>
-    <string name="temproot_shizuku_update_available">可更新到 %1$s</string>
-    <string name="temproot_shizuku_license">Shizuku 为第三方开源应用（Apache-2.0），由 Rikka 开发，本应用只负责安装，权限与运行状态由 Shizuku 自己管理</string>
-    <string name="temproot_shizuku_install_started">已发起安装，请按系统提示完成</string>
-    <string name="temproot_shizuku_install_permission">需要先允许本应用「安装未知应用」。已打开系统开关页，返回后再点一次「安装 Shizuku」。</string>
-    <string name="temproot_shizuku_install_failed">导出内置安装包失败：%1$s</string>
-    <string name="temproot_shizuku_open_failed">没有应用可以打开该链接</string>
-<!-- v2.8（未发布）：无线调试（免装 Shizuku）执行通道 -->
+    <!--
+      v2.8 起**不再内置 Shizuku 安装器**：assets/shizuku/shizuku-v13.6.0.apk 已删除，
+      temproot/ShizukuInstaller.kt 与其单测一并删除。Shizuku 通道本身保留 ——
+      设备上已经装了 Shizuku 就直接用它的 binder，只是本应用不再提供"安装 / 更新"动作。
+    -->
+<!-- v2.8：无线调试（免装 Shizuku）执行通道 —— 通知式配对 -->
     <string name="adbwireless_title">无线调试（免装 Shizuku）</string>
-    <string name="adbwireless_guide">设置 → 开发者选项 → 无线调试 → 「使用配对码配对设备」。把弹窗里的 IP:端口 和 6 位配对码填到下面两个输入框，点「配对」；然后回到无线调试主页面读连接端口，填进下面的连接框点「连接」。</string>
+    <string name="adbwireless_guide">设置 → 开发者选项 → 无线调试 → 「使用配对码配对设备」，并让那张系统浮层一直开着。把浮层上的 IP:端口 填进下面的配对框点「配对」——随后会发一条通知索要 6 位配对码：下拉通知栏点它，回到本页时会弹出输入框。配对成功后回到无线调试主页面读连接端口，填进连接框点「连接」。</string>
     <string name="adbwireless_state">无线调试</string>
     <string name="adbwireless_state_not_paired">未配对</string>
     <string name="adbwireless_state_pairing">正在配对…</string>
@@ -730,8 +722,27 @@
     <string name="adbwireless_connect">连接</string>
     <string name="adbwireless_connecting">连接中…</string>
     <string name="adbwireless_disconnect">断开</string>
-    <string name="adbwireless_discover">自动发现</string>
-    <string name="adbwireless_discovering">正在搜索…</string>
+    <string name="adbwireless_pair_hint_notification">配对通知已发出。请让系统浮层保持打开，下拉通知栏点「输入配对码」——回到本页时会自动弹出输入框。</string>
+    <string name="adbwireless_notifications_disabled">本应用的通知被关掉了，通知栏里的提示发不出来。请改用下面的「输入配对码」按钮（并到系统设置里给本应用打开通知，下次就能用通知流程）。</string>
+    <string name="adbwireless_code_dialog_open">输入配对码</string>
+    <string name="adbwireless_code_dialog_title">输入 6 位配对码</string>
+    <string name="adbwireless_code_dialog_summary">在系统「使用配对码配对设备」浮层上——配对端口 %1$d</string>
+    <string name="adbwireless_code_dialog_summary_noport">在系统「使用配对码配对设备」浮层上</string>
+    <string name="adbwireless_code_dialog_confirm">配对</string>
+    <string name="adbwireless_code_dialog_cancel">取消</string>
+    <string name="adbwireless_notif_channel">无线调试配对</string>
+    <string name="adbwireless_notif_channel_desc">在系统配对浮层保持打开期间索要 6 位配对码。</string>
+    <string name="adbwireless_notif_title_awaiting">输入配对码以完成配对</string>
+    <string name="adbwireless_notif_text_awaiting">点此填写 6 位配对码——配对端口 %1$d</string>
+    <string name="adbwireless_notif_title_pairing">正在配对…</string>
+    <string name="adbwireless_notif_text_pairing">正在与 adbd 握手（端口 %1$d）…</string>
+    <string name="adbwireless_notif_title_success">配对成功</string>
+    <string name="adbwireless_notif_text_success">端口 %1$d 已配对——回到应用点「连接」</string>
+    <string name="adbwireless_notif_title_failed">配对失败</string>
+    <string name="adbwireless_notif_text_failed">配对失败：%1$s</string>
+    <string name="adbwireless_notif_title_cancelled">已取消配对</string>
+    <string name="adbwireless_notif_text_cancelled">本次没有执行配对。</string>
+    <string name="adbwireless_notif_cancel">取消</string>
     <string name="adbwireless_identity">执行身份</string>
     <string name="adbwireless_identity_pending">尚未验证</string>
     <string name="adbwireless_proof_title">证明（id 输出）</string>
@@ -743,9 +754,9 @@
     <string name="adbwireless_error_port_out_of_range">端口必须在 1..65535 之间。</string>
     <string name="adbwireless_error_pairing_code_malformed">配对码是 6 位数字（半角，不要全角）。</string>
     <string name="adbwireless_error_unsupported_android">无线调试需要 Android 11 及以上。</string>
-    <string name="adbwireless_error_abi_unsupported">这个设备的 ABI 没有内置 SPAKE2 库（只有 arm64-v8a / armeabi-v7a / x86 / x86_64）。</string>
+    <string name="adbwireless_error_abi_unsupported">这个设备的 ABI 没有内置 SPAKE2 库（只打包了 arm64-v8a / armeabi-v7a）。</string>
     <string name="adbwireless_error_native_unavailable">内置 SPAKE2 库（libadb.so）加载失败。</string>
-    <string name="adbwireless_error_tls_exporter">这个系统版本没有 TLS exporter，派生不出配对口令，本机无法配对。</string>
+    <string name="adbwireless_error_tls_exporter">拿不到 TLS exporter（自带的 conscrypt 与平台 conscrypt 都失败），派生不出配对口令，本机无法配对——日志里会列出尝试过的每一条路径。</string>
     <string name="adbwireless_error_keystore">AndroidKeyStore 不可用，adb 私钥无法安全保存（不降级为明文）。</string>
     <string name="adbwireless_error_port_unreachable">这个端口没人监听。请重新打开「使用配对码配对设备」再试——弹窗关掉配对端口就没了。</string>
     <string name="adbwireless_error_pairing_code_rejected">配对码被拒绝，核对那 6 位数字后重试。</string>
@@ -757,4 +768,68 @@
     <string name="adbwireless_error_timeout">超时。</string>
     <string name="adbwireless_error_connection_lost">连接断了（无线调试被关掉，或 adbd 重启）。</string>
     <string name="adbwireless_error_unknown">未知错误。</string>
+
+    <!-- v2.9（未发布）：临时 Root → 提权工作台 -->
+    <string name="temproot_mode_section">提权模式</string>
+    <string name="temproot_mode_root">已 root</string>
+    <string name="temproot_mode_wireless">无线调试</string>
+    <string name="temproot_mode_shizuku">Shizuku</string>
+    <string name="temproot_mode_payload">外部载荷包</string>
+    <string name="temproot_mode_switch_hint">只显示当前模式的控件。用不了的模式会被禁用，并写清楚具体原因。</string>
+    <string name="temproot_mode_blocker_no_root">未检测到 root（su 不可用）</string>
+    <string name="temproot_mode_blocker_android">需要 Android 11（API 30）及以上</string>
+    <string name="temproot_mode_blocker_shizuku_missing">未安装 Shizuku</string>
+    <string name="temproot_mode_blocker_shizuku_not_running">Shizuku 未运行</string>
+    <string name="temproot_mode_blocker_shizuku_denied">本应用还没有被 Shizuku 授权</string>
+    <string name="temproot_mode_blocker_payload_empty">载荷库为空，先导入载荷包</string>
+    <string name="temproot_mode_blocker_no_identity">既没有 root，也没有授权 Shizuku</string>
+    <string name="temproot_prereq_title">前置条件</string>
+    <string name="temproot_prereq_kernel">内核范围</string>
+    <string name="temproot_prereq_system">系统版本</string>
+    <string name="temproot_prereq_abi">ABI</string>
+    <string name="temproot_prereq_page">页大小</string>
+    <string name="temproot_prereq_tool">需要的东西</string>
+    <string name="temproot_prereq_ok">满足</string>
+    <string name="temproot_prereq_fail">不满足</string>
+    <string name="temproot_tool_su">su（root 授权）</string>
+    <string name="temproot_tool_shizuku">Shizuku</string>
+    <string name="temproot_tool_wireless">无线调试配对</string>
+    <string name="temproot_tool_payload">匹配的载荷</string>
+    <string name="temproot_tool_identity">执行身份</string>
+    <string name="temproot_risk_summary_short">会触发内核漏洞 · 仅限自有设备 · 临时生效，重启失效。</string>
+    <string name="temproot_risk_expand">展开详情</string>
+    <string name="temproot_risk_collapse">收起</string>
+    <string name="temproot_payload_section">载荷库</string>
+    <string name="temproot_payload_hint">载荷一律不随应用发布：这里只做扫描、匹配、按参考实现的方式加载（共享对象走 LD_PRELOAD 套系统二进制，可执行文件直接 exec）。来源与许可证责任在你。非商用、仅限自有设备。</string>
+    <string name="temproot_payload_none">还没有载荷。导入一个 .dtpack 后这里会列出可用的载荷。</string>
+    <string name="temproot_payload_import">导入载荷包（.dtpack）…</string>
+    <string name="temproot_payload_imported">已导入载荷包</string>
+    <string name="temproot_payload_import_ok">载荷包已导入</string>
+    <string name="temproot_payload_delete_ok">载荷包已删除</string>
+    <string name="temproot_payload_delete">删除</string>
+    <string name="temproot_payload_match_ok">匹配</string>
+    <string name="temproot_payload_match_none">未匹配</string>
+    <string name="temproot_payload_reason_device">机型对不上任何载荷</string>
+    <string name="temproot_payload_reason_kernel">内核不在任何载荷的提示范围内</string>
+    <string name="temproot_payload_reason_abi">没有载荷适配本机的 ABI</string>
+    <string name="temproot_payload_reason_empty">载荷库是空的</string>
+    <string name="temproot_payload_expected">期望</string>
+    <string name="temproot_payload_actual">实际</string>
+    <string name="temproot_payload_kind">调用方式</string>
+    <string name="temproot_payload_command">命令</string>
+    <string name="temproot_payload_sha256">SHA-256</string>
+    <string name="temproot_payload_kernel">内核提示</string>
+    <string name="temproot_payload_size">体积</string>
+    <string name="temproot_payload_cve">CVE</string>
+    <string name="temproot_payload_run">执行载荷（需二次确认）</string>
+    <string name="temproot_payload_wireless_unsupported">无线调试没法把载荷搬到设备上：既没有把字节写进 /data/local/tmp 的 stdin 管道，shell 用户也读不到应用私有目录。请切到「已 root」或「Shizuku」模式。</string>
+    <string name="temproot_payload_rejected">未纳入索引</string>
+    <string name="temproot_payload_cve_unknown">未标注 CVE</string>
+    <string name="temproot_payload_identity">执行身份</string>
+    <string name="temproot_confirm_payload_title">执行这个导入的载荷？</string>
+    <string name="temproot_confirm_payload_summary">载荷来自应用外部，来源与许可证责任由你承担。</string>
+    <string name="temproot_confirm_payload_risk_1">它是共享对象，通过 LD_PRELOAD 套在 /system/bin/id 上执行，与参考实现一致。</string>
+    <string name="temproot_confirm_payload_risk_2">它以 root 或 shell 身份运行，可能导致崩溃、panic 或重启。</string>
+    <string name="temproot_confirm_payload_risk_3">本应用不审核、不签名、不内置任何第三方载荷。</string>
+    <string name="temproot_log_section_shared">日志</string>
 </resources>

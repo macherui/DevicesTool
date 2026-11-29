@@ -16,6 +16,17 @@
     <!-- 安装下载好的 APK（API 26+ 还需用户在「安装未知应用」里为本 App 放行） -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!--
+      通知式配对（无线调试）：点「配对」→ 前台服务 + 通知索要 6 位配对码。
+      - POST_NOTIFICATIONS：API 33+ 需要运行时授权；没授权时退化为「点按钮填码」；
+      - FOREGROUND_SERVICE：前台服务的基础权限。
+      类型选 shortService（见下面 <service>）—— 配对是"必须尽快跑完的短任务"，
+      connectedDevice 在 API 34+ 需要额外的运行前置权限（BLUETOOTH_* / CHANGE_WIFI_STATE 等），
+      本应用一个都不需要，硬凑只会被系统拒绝；dataSync 又带 6 小时超时语义，同样不合适。
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -67,6 +78,18 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!--
+          通知式配对的前台服务（照 Shizuku 的做法）：点「配对」→ 先发前台通知索要 6 位配对码，
+          系统的「使用配对码配对设备」浮层保持打开；用户点通知回到本应用才弹输入框。
+          shortService：只允许在前台启动、约 3 分钟后由系统回调 Service.onTimeout —— 服务在这两种
+          情况下都会退化成普通通知（见 adbwireless/WirelessPairingService.kt 的 startForegroundSafely
+          与 onTimeout），所以配对提示不会因为前台服务被回收而消失。
+        -->
+        <service
+            android:name=".adbwireless.WirelessPairingService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
     </application>
 
 </manifest>

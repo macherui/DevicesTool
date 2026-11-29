@@ -5,7 +5,6 @@ import androidx.annotation.RequiresApi
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.net.ssl.SSLSocket
@@ -29,7 +28,8 @@ import moe.shizuku.manager.adb.PairingContext
  * ## 与 Shizuku 实现的差异
  *
  *  - 不引 BouncyCastle：证书由 [SelfSignedCertificate] 拼 DER（见该文件 KDoc）；
- *  - 不引 hiddenapi-stub：exporter 走 [TlsExporter]（直调编译期桩）；
+ *  - 不引 hiddenapi-stub 的第三方库：exporter 走 [TlsExporter] 的多路径探测（独立 conscrypt 优先，
+ *    平台隐藏 API 直调 / 反射兜底）；
  *  - 配对码只在本类的局部变量里存在，绝不进日志（日志走 [WirelessAdbRedaction]）。
  */
 @RequiresApi(Build.VERSION_CODES.R)
@@ -52,7 +52,6 @@ internal class WirelessAdbPairingClient(
     /** 上限（AOSP 的 kMaxPayloadSize）。 */
     private val maxPayload = peerInfoSize * 2
 
-    private var plainSocket: Socket? = null
     private var tlsSocket: SSLSocket? = null
     private var input: DataInputStream? = null
     private var output: DataOutputStream? = null
@@ -65,21 +64,24 @@ internal class WirelessAdbPairingClient(
      */
     fun pair() {
         try {
-            val socket = Socket()
-            socket.tcpNoDelay = true
-            socket.connect(java.net.InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-            socket.soTimeout = READ_TIMEOUT_MS
-            plainSocket = socket
-
-            val tls = key.sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
-            tls.soTimeout = READ_TIMEOUT_MS
+            // 建连 + TLS 握手 + exporter 一起做：不同 conscrypt 实现必须配各自的 SSLContext，
+            // 所以「换一条 exporter 路径」等于「重开一条 TLS 连接」（adbd 的配对端口在弹窗
+            // 打开期间一直 listen，多连一次无害）。路径顺序与失败日志见 TlsExporter。
+            val session = TlsExporter.open(
+                host = host,
+                port = port,
+                key = key,
+                log = log,
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                readTimeoutMs = READ_TIMEOUT_MS,
+            )
+            val tls = session.socket
             tlsSocket = tls
-            tls.startHandshake()
             input = DataInputStream(tls.inputStream)
             output = DataOutputStream(tls.outputStream)
-            log("TLS 1.3 握手完成（自签证书，对端是 adbd）")
+            log("TLS 1.3 握手完成（自签证书，对端是 adbd）· exporter=" + session.pathId)
 
-            val exporter = TlsExporter.export(tls)
+            val exporter = session.keyingMaterial
             val password = pairingCode.toByteArray(Charsets.US_ASCII) + exporter
             val pairing = PairingContext.create(password)
                 ?: throw WirelessAdbException(
@@ -183,8 +185,8 @@ internal class WirelessAdbPairingClient(
     override fun close() {
         runCatching { input?.close() }
         runCatching { output?.close() }
+        // createSocket(..., autoClose = true)：关掉 TLS socket 就会关掉底层 TCP
         runCatching { tlsSocket?.close() }
-        runCatching { plainSocket?.close() }
     }
 
     private companion object {

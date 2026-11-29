@@ -577,7 +577,7 @@
     <string name="rom_xms_packages_empty">The server returned no package details.</string>
     <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
     <string name="temproot_title">Temporary root (experimental)</string>
-    <string name="temproot_subtitle">Optional advanced feature · multi-family profiles + chain pack import · needs the shell domain</string>
+    <string name="temproot_subtitle">Optional advanced feature · one workbench, four elevation modes · payloads are imported, never bundled</string>
     <string name="temproot_risk_title">⚠ Risk</string>
     <string name="temproot_risk_body">Temporary elevation exploits a kernel vulnerability. Use it only on a device you own: it may fail, reboot the device, or leave the system unstable. What you get is a temporary root, and a reboot removes it.</string>
     <string name="temproot_compliance">Optional advanced feature built on the public CVE-2026-99491. Own devices only, at your own risk — including any distribution-channel policy risk. No data is collected and nothing is uploaded.</string>
@@ -690,7 +690,7 @@
     <string name="temproot_shizuku_refresh">Refresh</string>
     <string name="temproot_shizuku_hint">The entry points of all three chains need the shell domain (uid 2000) and /dev/uhid. The app process cannot get them, so Shizuku is used to run the binary as shell. Shizuku must be started once over ADB and authorized here.</string>
     <string name="temproot_shizuku_start_hint">Shizuku is not running. Start it once over ADB (adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh), then come back and refresh.</string>
-    <string name="temproot_shizuku_install_hint">Shizuku is not installed. Tap "Install Shizuku" below — the bundled 13.6.0 is handed to the system installer.</string>
+    <string name="temproot_shizuku_install_hint">Shizuku is not installed. This app no longer bundles an installer — install it from the official source (github.com/RikkaApps/Shizuku) if you want to use its channel.</string>
     <string name="temproot_shizuku_denied_hint">Shizuku is running but this app is not authorized. Tap "Authorize Shizuku" and confirm the dialog.</string>
     <string name="temproot_channel_root_hint">Root detected (su available): the chain runs as uid 0, so no Shizuku is needed — and the binary can stay in the app private directory (root ignores permission bits).</string>
     <string name="temproot_shizuku_optional">Shizuku (optional when not rooted)</string>
@@ -699,22 +699,14 @@
     <string name="temproot_fail_root_unavailable">Root is no longer available (su missing or denied)</string>
     <string name="temproot_fail_shizuku">Shizuku is not available (not installed / not running / not authorized), so the binary cannot run as shell</string>
 
-    <!-- v2.7：内置 Shizuku 安装器（官方 APK 原样打进 assets，本应用只负责「装」） -->
-    <string name="temproot_shizuku_bundled_title">Built-in installer</string>
-    <string name="temproot_shizuku_bundled">Bundled Shizuku %1$s</string>
-    <string name="temproot_shizuku_install">Install Shizuku</string>
-    <string name="temproot_shizuku_update">Update Shizuku</string>
-    <string name="temproot_shizuku_installed">Installed</string>
-    <string name="temproot_shizuku_installed_version">Installed %1$s</string>
-    <string name="temproot_shizuku_update_available">Can update to %1$s</string>
-    <string name="temproot_shizuku_license">Shizuku is a third-party open-source app (Apache-2.0) by Rikka. This app only installs it; permissions and the running state are managed by Shizuku itself.</string>
-    <string name="temproot_shizuku_install_started">Installation started — finish it in the system prompt</string>
-    <string name="temproot_shizuku_install_permission">Allow "install unknown apps" for this app first. The system setting page was opened; come back and tap "Install Shizuku" again.</string>
-    <string name="temproot_shizuku_install_failed">Could not export the bundled APK: %1$s</string>
-    <string name="temproot_shizuku_open_failed">No app can open this link</string>
-<!-- v2.8（未发布）：无线调试（免装 Shizuku）执行通道 -->
+    <!--
+      v2.8 起**不再内置 Shizuku 安装器**：assets/shizuku/shizuku-v13.6.0.apk 已删除，
+      temproot/ShizukuInstaller.kt 与其单测一并删除。Shizuku 通道本身保留 ——
+      设备上已经装了 Shizuku 就直接用它的 binder，只是本应用不再提供"安装 / 更新"动作。
+    -->
+<!-- v2.8：无线调试（免装 Shizuku）执行通道 —— 通知式配对 -->
     <string name="adbwireless_title">Wireless debugging (no Shizuku needed)</string>
-    <string name="adbwireless_guide">Settings → Developer options → Wireless debugging → “Pair device with pairing code”. Copy the IP:port and the 6-digit code into the two fields below, then tap Pair. Afterwards read the port shown on the Wireless debugging screen and tap Connect.</string>
+    <string name="adbwireless_guide">Settings → Developer options → Wireless debugging → “Pair device with pairing code”, and keep that system sheet open. Type its IP:port into the pairing field and tap Pair — a notification then asks for the 6-digit code, so pull down the shade and tap it (the dialog appears when you are back here). Afterwards read the connect port on the Wireless debugging screen and tap Connect.</string>
     <string name="adbwireless_state">Wireless ADB</string>
     <string name="adbwireless_state_not_paired">Not paired</string>
     <string name="adbwireless_state_pairing">Pairing…</string>
@@ -730,8 +722,27 @@
     <string name="adbwireless_connect">Connect</string>
     <string name="adbwireless_connecting">Connecting…</string>
     <string name="adbwireless_disconnect">Disconnect</string>
-    <string name="adbwireless_discover">Auto-detect</string>
-    <string name="adbwireless_discovering">Searching…</string>
+    <string name="adbwireless_pair_hint_notification">Pairing notification sent. Keep the system pairing sheet open, pull down the notification shade and tap “Enter pairing code” — the dialog shows up when you come back to this page.</string>
+    <string name="adbwireless_notifications_disabled">Notifications are off for this app, so the shade prompt cannot be shown. Tap “Enter pairing code” here instead (and enable notifications in system settings for future attempts).</string>
+    <string name="adbwireless_code_dialog_open">Enter pairing code</string>
+    <string name="adbwireless_code_dialog_title">Enter the 6-digit pairing code</string>
+    <string name="adbwireless_code_dialog_summary">Shown in the system pairing sheet — pairing port %1$d</string>
+    <string name="adbwireless_code_dialog_summary_noport">Shown in the system pairing sheet</string>
+    <string name="adbwireless_code_dialog_confirm">Pair</string>
+    <string name="adbwireless_code_dialog_cancel">Cancel</string>
+    <string name="adbwireless_notif_channel">Wireless pairing</string>
+    <string name="adbwireless_notif_channel_desc">Asks for the 6-digit code while the system pairing sheet stays open.</string>
+    <string name="adbwireless_notif_title_awaiting">Enter the pairing code</string>
+    <string name="adbwireless_notif_text_awaiting">Tap to enter the 6-digit code — pairing port %1$d</string>
+    <string name="adbwireless_notif_title_pairing">Pairing…</string>
+    <string name="adbwireless_notif_text_pairing">Talking to adbd on port %1$d…</string>
+    <string name="adbwireless_notif_title_success">Paired</string>
+    <string name="adbwireless_notif_text_success">Port %1$d paired — go back to the app and tap Connect</string>
+    <string name="adbwireless_notif_title_failed">Pairing failed</string>
+    <string name="adbwireless_notif_text_failed">Pairing failed: %1$s</string>
+    <string name="adbwireless_notif_title_cancelled">Pairing cancelled</string>
+    <string name="adbwireless_notif_text_cancelled">No pairing was performed.</string>
+    <string name="adbwireless_notif_cancel">Cancel</string>
     <string name="adbwireless_identity">Execution identity</string>
     <string name="adbwireless_identity_pending">Not verified yet</string>
     <string name="adbwireless_proof_title">Proof (output of id)</string>
@@ -743,9 +754,9 @@
     <string name="adbwireless_error_port_out_of_range">The port must be between 1 and 65535.</string>
     <string name="adbwireless_error_pairing_code_malformed">The pairing code is exactly 6 digits (ASCII digits, not full-width).</string>
     <string name="adbwireless_error_unsupported_android">Wireless debugging needs Android 11 or newer.</string>
-    <string name="adbwireless_error_abi_unsupported">This device ABI has no bundled SPAKE2 library (only arm64-v8a, armeabi-v7a, x86, x86_64).</string>
+    <string name="adbwireless_error_abi_unsupported">This device ABI has no bundled SPAKE2 library (only arm64-v8a and armeabi-v7a are shipped).</string>
     <string name="adbwireless_error_native_unavailable">The bundled SPAKE2 library (libadb.so) could not be loaded.</string>
-    <string name="adbwireless_error_tls_exporter">This build has no TLS exporter, so the pairing password cannot be derived. Pairing is impossible here.</string>
+    <string name="adbwireless_error_tls_exporter">No TLS exporter is available (its own conscrypt and the platform conscrypt both failed), so the pairing password cannot be derived. Pairing is impossible here — see the log line for every path that was tried.</string>
     <string name="adbwireless_error_keystore">AndroidKeyStore is unavailable, so the adb key cannot be stored safely (no plaintext fallback).</string>
     <string name="adbwireless_error_port_unreachable">Nothing is listening on that port. Re-open “Pair device with pairing code” and try again — the pairing port disappears when the dialog closes.</string>
     <string name="adbwireless_error_pairing_code_rejected">The pairing code was rejected — check the 6 digits and try again.</string>
@@ -757,4 +768,68 @@
     <string name="adbwireless_error_timeout">Timed out.</string>
     <string name="adbwireless_error_connection_lost">The connection dropped (wireless debugging turned off, or adbd restarted).</string>
     <string name="adbwireless_error_unknown">Unknown error.</string>
+
+    <!-- v2.9（未发布）：临时 Root → 提权工作台 -->
+    <string name="temproot_mode_section">Elevation mode</string>
+    <string name="temproot_mode_root">Rooted</string>
+    <string name="temproot_mode_wireless">Wireless debugging</string>
+    <string name="temproot_mode_shizuku">Shizuku</string>
+    <string name="temproot_mode_payload">External payload</string>
+    <string name="temproot_mode_switch_hint">Only the controls of the selected mode are shown. Modes you cannot use are disabled with the exact reason.</string>
+    <string name="temproot_mode_blocker_no_root">No root detected (su unavailable)</string>
+    <string name="temproot_mode_blocker_android">Needs Android 11 (API 30) or newer</string>
+    <string name="temproot_mode_blocker_shizuku_missing">Shizuku is not installed</string>
+    <string name="temproot_mode_blocker_shizuku_not_running">Shizuku is not running</string>
+    <string name="temproot_mode_blocker_shizuku_denied">Shizuku is not authorized for this app</string>
+    <string name="temproot_mode_blocker_payload_empty">Payload library is empty — import a payload pack first</string>
+    <string name="temproot_mode_blocker_no_identity">Neither root nor authorized Shizuku is available</string>
+    <string name="temproot_prereq_title">Prerequisites</string>
+    <string name="temproot_prereq_kernel">Kernel range</string>
+    <string name="temproot_prereq_system">System version</string>
+    <string name="temproot_prereq_abi">ABI</string>
+    <string name="temproot_prereq_page">Page size</string>
+    <string name="temproot_prereq_tool">Required</string>
+    <string name="temproot_prereq_ok">OK</string>
+    <string name="temproot_prereq_fail">Missing</string>
+    <string name="temproot_tool_su">su (root grant)</string>
+    <string name="temproot_tool_shizuku">Shizuku</string>
+    <string name="temproot_tool_wireless">Wireless pairing</string>
+    <string name="temproot_tool_payload">Matching payload</string>
+    <string name="temproot_tool_identity">Execution identity</string>
+    <string name="temproot_risk_summary_short">Hits a kernel bug · owned devices only · temporary, gone after reboot.</string>
+    <string name="temproot_risk_expand">Show details</string>
+    <string name="temproot_risk_collapse">Hide details</string>
+    <string name="temproot_payload_section">Payload library</string>
+    <string name="temproot_payload_hint">Payloads are never bundled with this app. The library only scans, matches and loads what you import — the same way the reference tool does it (LD_PRELOAD on a system binary, or exec for ET_EXEC). Origin and license responsibility stay with you.</string>
+    <string name="temproot_payload_none">No payload yet. Import a .dtpack to populate the library.</string>
+    <string name="temproot_payload_import">Import payload pack (.dtpack)…</string>
+    <string name="temproot_payload_imported">Imported packs</string>
+    <string name="temproot_payload_import_ok">Payload pack imported</string>
+    <string name="temproot_payload_delete_ok">Payload pack deleted</string>
+    <string name="temproot_payload_delete">Delete</string>
+    <string name="temproot_payload_match_ok">Matched</string>
+    <string name="temproot_payload_match_none">No match</string>
+    <string name="temproot_payload_reason_device">The device code matches no payload</string>
+    <string name="temproot_payload_reason_kernel">The kernel build is outside every payload hint</string>
+    <string name="temproot_payload_reason_abi">No payload fits this device ABI</string>
+    <string name="temproot_payload_reason_empty">The payload library is empty</string>
+    <string name="temproot_payload_expected">Expected</string>
+    <string name="temproot_payload_actual">Actual</string>
+    <string name="temproot_payload_kind">Invocation</string>
+    <string name="temproot_payload_command">Command</string>
+    <string name="temproot_payload_sha256">SHA-256</string>
+    <string name="temproot_payload_kernel">Kernel hint</string>
+    <string name="temproot_payload_size">Size</string>
+    <string name="temproot_payload_cve">CVE</string>
+    <string name="temproot_payload_run">Run payload (needs confirmation)</string>
+    <string name="temproot_payload_wireless_unsupported">Wireless debugging cannot stage a payload: there is no stdin pipe into /data/local/tmp and the app private directory is unreadable for the shell user. Switch to the Root or Shizuku mode.</string>
+    <string name="temproot_payload_rejected">Not indexed</string>
+    <string name="temproot_payload_cve_unknown">no CVE label</string>
+    <string name="temproot_payload_identity">Execution identity</string>
+    <string name="temproot_confirm_payload_title">Run this imported payload?</string>
+    <string name="temproot_confirm_payload_summary">The payload comes from outside this app. You are responsible for its origin and license.</string>
+    <string name="temproot_confirm_payload_risk_1">It is a shared object launched through LD_PRELOAD on /system/bin/id, exactly like the reference implementation.</string>
+    <string name="temproot_confirm_payload_risk_2">It runs with root or shell privileges and may crash, panic or reboot the device.</string>
+    <string name="temproot_confirm_payload_risk_3">This app does not vet, sign or review third-party payloads; nothing is bundled.</string>
+    <string name="temproot_log_section_shared">Log</string>
 </resources>

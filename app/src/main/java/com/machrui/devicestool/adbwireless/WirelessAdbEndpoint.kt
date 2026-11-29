@@ -17,7 +17,7 @@ package com.machrui.devicestool.adbwireless
  * 以及给"确实要走局域网"的场景留出余地；[loopback] 才是生产连接用的地址。
  */
 data class WirelessAdbEndpoint(
-    /** 用户输入（或 mDNS 解析出）的地址；只用于展示。 */
+    /** 用户输入的地址；只用于展示（v2.8 起不再有 mDNS 自动发现）。 */
     val host: String,
     /** 端口：配对端口（_adb-tls-pairing._tcp）或连接端口（_adb-tls-connect._tcp）。 */
     val port: Int,
@@ -39,7 +39,7 @@ data class WirelessAdbEndpoint(
         const val MIN_PORT: Int = 1
         const val MAX_PORT: Int = 65535
 
-        /** 构造一个回环地址（mDNS 只给端口，主机固定回环）。 */
+        /** 构造一个回环地址（配对 / 连接都只需要端口，主机固定回环）。 */
         fun loopback(port: Int): WirelessAdbEndpoint = WirelessAdbEndpoint(LOOPBACK, port)
 
         /**

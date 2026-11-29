@@ -89,8 +89,8 @@
 
 - **权限边界没有变大**：root 通道只是把「以 root 身份执行用户自己导入 / 内置的链路二进制」这件事换了个执行身份
   （`su -c`，uid 0）。本应用的刷写功能本来就要求 root，这条通道没有引入新的提权组件，也没有绕过任何系统限制；
-- **不需要第三方 APK**：有 root 的设备走这条通道，**既不安装也不调用 Shizuku**，`assets/shizuku/*.apk` 在这些设备上
-  完全不会被用到（内置安装器在 UI 上降级为「未 root 时可选」，但不会自动安装）；
+- **不需要第三方 APK**：有 root 的设备走这条通道，**既不安装也不调用 Shizuku**（v2.8 起本应用
+  也不再携带任何 Shizuku 安装包，见下节）；
 - **不往公共目录落盘**：与 Shizuku 通道不同，root 通道不需要把二进制复制到 `/data/local/tmp` —— root 可以直接执行
   应用私有目录 `filesDir/temproot/run/<entryId>/` 里的文件。运行目录在**结束后无论成败都被删除**（`rm -rf` 兜底），
   日志里会写明删了几个文件 / 多少字节；
@@ -98,31 +98,21 @@
   `RootUnavailable` 并停手，**不会**偷偷换成 Shizuku 或应用内执行；
 - **授权弹窗归 su 管理器**（Magisk / KernelSU / 系统 su）：本应用只调用 `su -c`，不内置、不绕过、不模拟任何提权组件。
 
-### 内置第三方 APK：Shizuku（v2.7 内追加）
+### 不再内置第三方 APK：Shizuku（v2.8 删除，替代 v2.7 的「内置安装器」）
 
-链路包**不内置**（见上一节），但 Shizuku manager 是内置的 —— 这是本仓库唯一随 APK 分发的第三方
-安卓应用安装包。原因：没装 Shizuku 的设备上「执行通道」整卡不可用，而商店版本滞后 / 非 GMS 设备
-没有商店。为此把**官方原包**原样打进 assets：
+v2.7 曾把官方 Shizuku manager v13.6.0 的整包 APK（2,571,773 字节，sha256
+`6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f`）打进
+`assets/shizuku/`，并在「执行通道」卡里提供「安装 / 更新」按钮。**v2.8 把这条链路整体删除**：
 
-| 项 | 值 |
-|---|---|
-| 上游 | <https://github.com/RikkaApps/Shizuku>（Rikka，Apache-2.0） |
-| 版本 | v13.6.0（versionCode 1086，versionName `13.6.0.r1086.2650830c`） |
-| 包名 | `moe.shizuku.privileged.api` |
-| 资产路径 | `app/src/main/assets/shizuku/shizuku-v13.6.0.apk` |
-| 字节数 | 2,571,773 |
-| sha256 | `6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f` |
-
-- **原样未修改**：不重签名、不二次压缩、不注入 dex。导出到 `cacheDir/shizuku/` 时逐字节复核大小与
-  sha256（`temproot/ShizukuInstaller.kt`），不符就报错**并删除该文件**，不会把「来历不明」的包
-  交给系统安装器；
-- **只暴露一个子目录**：`res/xml/file_paths.xml` 里只新增 `<cache-path name="shizuku" path="shizuku/" />`，
-  与既有的 `updates/` 并列；没有 `files-path` / `external-*` / `root-path`（有单测守着这条边界）；
-- **只负责安装**：`ACTION_VIEW` + `application/vnd.android.package-archive` 交系统安装器；未授予
-  「安装未知应用」时先跳 `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`，绝不循环弹安装器。
-  装完之后的启动（ADB）、授权、binder 生命周期全部由 Shizuku 自己管理，本应用只读状态；
-- **换版本要三处同步**：`ShizukuInstaller` 的 `ASSET_NAME` / `EXPECTED_BYTES` / `EXPECTED_SHA256`
-  与本文表格、`README.md` 的致谢表；不一致时导出会直接失败（有单测覆盖）。
+- 删除的资产：`app/src/main/assets/shizuku/shizuku-v13.6.0.apk`（2.5 MB，APK 内**不再有任何**第三方安装包）；
+- 删除的代码：`temproot/ShizukuInstaller.kt`（导出 / 校验 / 安装 intent）、`res/xml/file_paths.xml`
+  里的 `cache/shizuku/` 条目（FileProvider 可见范围随之收窄到只剩 `cache/updates/`）、UI 里的
+  「内置 Shizuku 13.6.0 · 安装 / 更新」区块、相关字符串与单测；
+- **权限面同时收窄**：不再需要 `REQUEST_INSTALL_PACKAGES` 之外的安装动作，也不再向系统安装器
+  交付任何资产；`ShizukuInstaller` 里「安装未知应用」开关页的跳转一并消失；
+- **Shizuku 通道本身保留**：设备上已经装了 Shizuku 并授权时，通道卡照旧检测 `pingBinder` /
+  `checkSelfPermission` 并经 binder 以 shell 身份执行；本应用只是不再替用户装 Shizuku。
+  没装时页面给一句提示 + 官方来源（<https://github.com/RikkaApps/Shizuku>），由用户自行安装。
 
 ## 执行通道：无线调试（v2.8 未发布，免装 Shizuku）
 
@@ -137,12 +127,26 @@
 - **adb 私钥是唯一持久化的东西**：设备在配对时把我们的**公钥**写进它的 adb_keys，私钥一换就得重新配对，
   所以它必须持久化；保存方式是 AndroidKeyStore 里的 AES-256-GCM 加密后再落盘（与 Shizuku 同款），
   **keystore 不可用时直接失败**（报 `KeystoreFailed`），不降级成明文；
-- **用到了一个未公开 API**：配对口令要拼上 TLS 导出密钥（RFC 5705），Java 标准库没有对应 API，
-  只能用平台 conscrypt 的 `com.android.org.conscrypt.Conscrypt#exportKeyingMaterial`（Android 11+，
-  Shizuku 也是调这一行）。它不是公开 API，未来版本可能变更或移除 —— 真移除时会在**配对前**以
-  `TlsExporterUnavailable` 明确失败，不会静默降级、也不会退化成不加密的配对。
-  实现上用 `app/libs/conscrypt-stub.jar`（1,294 B，`compileOnly`，**不进 APK**）提供编译期桩；
-  直接字节码引用不受 non-SDK 反射拦截，运行时解析到 boot classpath 上的真实现；
+- **TLS exporter 的来源（v2.8 重做）**：配对口令要拼上 TLS 导出密钥（RFC 5705），Java 标准库没有
+  这个 API。v2.7 直接链接平台隐藏 API `com.android.org.conscrypt.Conscrypt#exportKeyingMaterial`，
+  在 Android 16/17 上**该包已搬进 conscrypt APEX 且这个方法被删除**（真机日志：
+  `No static method exportKeyingMaterial(Ljavax/net/ssl/SSLSocket;Ljava/lang/String;[BI)[B in class
+  Lcom/android/org/conscrypt/Conscrypt; ... (declaration appears in
+  /apex/com.android.conscrypt/javalib/conscrypt.jar)`，而 TLS 1.3 握手本身成功）。
+  v2.8 改为**自带一份独立 conscrypt**（`org.conscrypt:conscrypt-android:2.5.2`，Apache-2.0）：
+  用 `Conscrypt.newProvider()` 建 `SSLContext`（保证 socket 是 conscrypt 实现），再调
+  `org.conscrypt.Conscrypt#exportKeyingMaterial(SSLSocket, String, byte[], int)`（签名已用 `javap`
+  核对：`(Ljavax/net/ssl/SSLSocket;Ljava/lang/String;[BI)[B`）；
+- **多路径探测、失败要具体**：`adbwireless/TlsExporter.kt` 依次尝试「独立 conscrypt → 平台隐藏 API 直调
+  （`conscrypt-stub.jar`，1,294 B，`compileOnly`，**不进 APK**）→ 平台反射（SSLSocket 签名）→
+  平台 SSLEngine 签名（仅探测，本端是流式会话不适用）→ 宽松签名扫描」，**第一条成功即止**；
+  每条失败都进日志，**全部失败**时报 `TlsExporterUnavailable` 并列出尝试过的类 / 方法 / 原因，
+  不会静默降级、也不会退化成不加密的配对；
+- **不引 BoringSSL 兜底**：`libadb.so` 只导出 `JNI_OnLoad`，没有 `SSL_export_keying_material` 动态符号，
+  从 Java 侧调它需要自建 NDK 模块（本项目不带 NDK），所以这条明确不做；
+- **体积换可靠性的取舍**：`conscrypt-android` 带 native 库（4 ABI 合计 8.1 MB），因此用
+  `abiFilters = arm64-v8a, armeabi-v7a` 只保留两个 ARM ABI（`libadb.so` 同样只留这两个）——
+  代价是 x86 / x86_64 模拟器上无线调试不可用；删掉内置 Shizuku APK 回收 2.5 MB，净增约 0.9 MB；
 - **内置 native 库的来源（合规重点）**：`libadb.so` 是 SPAKE2 的 native 实现，**从本仓库已内置的官方
   Shizuku APK 里原样提取，未做任何修改**：
 
@@ -153,10 +157,12 @@
   | x86 | 109,948 | `1f2ea175eba5eb14a6a4e8e51c430809822dfdea4ac4b64922f3d346481daf9d` |
   | x86_64 | 138,088 | `88fec6bfdd167a3115007dbc14b73587f1c1c70b95d0fe76ef8c49b8615a16c5` |
 
-  来源包：`app/src/main/assets/shizuku/shizuku-v13.6.0.apk`
-  （2,571,773 B，sha256 `6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f`，
-  上游 <https://github.com/RikkaApps/Shizuku>，Apache-2.0；native 代码本身衍生自 AOSP `system/core/adb`，同样 Apache-2.0）。
-  复核命令：`python -c "import zipfile,hashlib;z=zipfile.ZipFile('app/src/main/assets/shizuku/shizuku-v13.6.0.apk');print(hashlib.sha256(z.read('lib/arm64-v8a/libadb.so')).hexdigest())"`
+  来源包：Shizuku manager v13.6.0 官方 APK（2,571,773 B，sha256
+  `6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f`，
+  上游 <https://github.com/RikkaApps/Shizuku>，Apache-2.0；native 代码本身衍生自 AOSP `system/core/adb`，
+  同样 Apache-2.0）。**该 APK 自 v2.8 起不再随仓库分发**（内置安装器已删除），上面这张
+  sha256 表就是提取时的核对记录——需要复核请自行下载同版本官方 APK：
+  `python -c "import zipfile,hashlib;z=zipfile.ZipFile('shizuku-v13.6.0.apk');print(hashlib.sha256(z.read('lib/arm64-v8a/libadb.so')).hexdigest())"`
   与 `sha256sum app/src/main/jniLibs/arm64-v8a/libadb.so` 必须相同；
 - **不引入新的系统权限**：只用既有的 `android.permission.INTERNET`（回环 socket 需要它），
   不申请 `WRITE_SECURE_SETTINGS` / `DUMP` 之类的特权。配对与执行都由 adbd 在**它自己的**身份下完成，
@@ -166,6 +172,45 @@
   连接后必须先用 `id` 验证 `uid=2000(shell)`，验证不通过就断开并报 `ShellUnavailable`；
 - **链路二进制仍然只临时存在**：无线通道与 Shizuku 通道一样，运行前把二进制经 stdin 写进
   `/data/local/tmp/devicestool-temproot/<entryId>/`，`wc -c` 回读校验，**结束后无论成败 `rm -rf`**。
+
+## 载荷来源与许可证责任（用户承担）
+
+「临时 Root」页的**「外部载荷包」**模式的载荷**一律由用户导入**，本应用不内置、不签名、不审核任何第三方提权载荷。
+
+### 本应用做了什么 / 没做什么
+
+- **做**：扫描用户导入的 `filesDir/temproot/payloads/`（含每个 `.dtpack` 解出的子目录），
+  按文件名 `<vendor>_<device>_<hint>[_<tag>].so` 建索引，按 `ro.product.device` + `uname -r` + ABI
+  做匹配（`any` 可通配），并按参考实现的方式装载（共享对象 → `LD_PRELOAD=<payload> /system/bin/id`；
+  可执行文件 → 直接 exec）。执行前后各核对一次 `sha256`。
+- **不做**：不下载载荷、不内置载荷、不校验来源、不对载荷签名、不保证其可用性或安全性；
+  也不从任何第三方仓库复制 `.so` / `.c` / `.kt`。
+
+### 为什么必须这样（许可证事实）
+
+月虹提权助手（`yuehong-privilege-assistant`）根目录 `LICENSE` 是 **MPL-2.0**，但其
+`LICENSE_REVIEW.md` 明确记录：
+
+| 组件 | 许可证 |
+|---|---|
+| 项目自有集成 / Stellar 对应文件 | MPL-2.0 |
+| GhostLock / KSuRoot | Apache-2.0 |
+| DirtyFrag VR / DFRoot（`manager/src/main/jni/dfroot/`、`assistant/src/main/jni/vrext/`） | **GPL-2.0** |
+| GhostKey（`third_party/ghostkey/`） | **上游没有正式许可证**（仅该项目所有者取得单独再分发授权） |
+
+因此把它们的二进制或源码搬进本仓库 / 本 APK 会引入**无法在本项目许可证下消解**的义务
+（GPL-2.0 的传染性；GhostKey 无许可证因而无再分发权）。本应用的做法是：
+**只实现架构、命名解析、匹配与装载逻辑，载荷完全交给用户导入**，导入时只做结构校验（不是来源校验）。
+
+### 用户需要自己承担的事
+
+1. **来源**：只导入你信任的 `.dtpack`；包里放的就是能在你设备上拿到 root 的代码。
+2. **许可证**：如果你把某个上游（例如 GPL-2.0 的 DFRoot 系）的二进制打进 `.dtpack` 并分发，
+   **那是你在分发**，GPL-2.0 的义务（提供对应源码等）由你承担，与本应用无关。
+3. **风险**：载荷以 root / shell 身份运行，可能 panic、重启或损坏数据；仅限自有设备。
+
+> `scripts/build_payload_pack.sh` 只在你自己的机器上读你自己准备的上游目录并打包，
+> 不会把任何二进制写进本仓库。
 
 ## 与漏洞报告相关的说明
 

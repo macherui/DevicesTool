@@ -6,7 +6,7 @@ plugins {
 }
 
 /** versionName 的唯一来源：defaultConfig 与 APK 文件名（DevicesTool-<版本>-<变体>.apk）都用它。 */
-val appVersionName = "2.8"
+val appVersionName = "2.9"
 
 android {
     namespace = "com.machrui.devicestool"
@@ -19,10 +19,19 @@ android {
         applicationId = "com.machrui.devicestool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 13
+        versionCode = 14
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // conscrypt-android 自带 4 个 ABI 的 libconscrypt_jni.so（arm64-v8a 2,099,504 B /
+        // armeabi-v7a 1,279,936 B / x86 2,254,740 B / x86_64 2,501,448 B，合计 8,135,628 B）。
+        // 全带上只是给模拟器体积翻倍，真机只有两个 ARM ABI 有意义，所以只保留它们。
+        // 代价：x86 / x86_64 上无线调试与 SPAKE2 都不可用（libadb.so 同样只留两个 ARM ABI），
+        // 但应用本身仍可在模拟器安装运行（只是没有这条通道）。
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -59,6 +68,19 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+    }
+}
+
+// Robolectric 在搭建测试环境时会按 classpath 找 org.conscrypt.OpenSSLProvider
+// （AndroidTestEnvironment.createConscryptProvider）：classpath 上一旦出现独立 conscrypt 的类，
+// 它就会实例化 provider → NativeCrypto.<clinit> 去 System.loadLibrary("conscrypt_jni")，
+// 而宿主 JVM（Windows/Linux 的 JDK）上没有这个 Android native 库 → UnsatisfiedLinkError，
+// **所有** Robolectric 用例（不只是无线调试的）都会在 setUp 阶段挂掉。
+// 单元测试不需要真 conscrypt（exporter 的多路径逻辑用可注入的假路径测），所以从测试 classpath 排除它；
+// App 本身的 runtime classpath 不受影响（APK 里仍然带着它）。
+configurations.configureEach {
+    if (name.contains("UnitTest")) {
+        exclude(group = "org.conscrypt", module = "conscrypt-android")
     }
 }
 
@@ -127,9 +149,14 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // 无线调试的 SPAKE2 需要平台隐藏 API com.android.org.conscrypt.Conscrypt#exportKeyingMaterial
-    // （RFC 5705 的 TLS exporter；Java 标准库没有对应 API，Shizuku 也是调这一行）。
-    // android.jar 里没有这个类，于是用 1.3 KB 的 compileOnly 桩：编译期解析到桩，
-    // 运行期解析到 boot classpath 上的真实现。桩本身不进 APK。
+    // TLS exporter（RFC 5705）：adbd 的配对口令 = 配对码 ‖ exporter("adb-label\0", 64B)，
+    // Java 标准库没有这个 API。旧实现直接链接平台隐藏 API
+    // com.android.org.conscrypt.Conscrypt#exportKeyingMaterial（compileOnly 桩 + 1.3 KB jar），
+    // 在 Android 16/17 的 conscrypt APEX 上已报 NoSuchMethodError —— 方法被删了。
+    // 现在自带一份独立 conscrypt（org.conscrypt），由它提供 exporter；平台路径仍作为
+    // 第二优先级探测（见 adbwireless/TlsExporter.kt）。
+    implementation(libs.conscrypt.android)
+    // 平台隐藏 API 的编译期桩：TlsExporter 里「直调」那条路径仍需要它才能编译
+    // （运行期解析到 boot classpath）。桩本身不进 APK。
     compileOnly(files("libs/conscrypt-stub.jar"))
 }

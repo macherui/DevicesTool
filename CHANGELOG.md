@@ -1,7 +1,129 @@
 # 更新日志
 
+## 未发布
+
+### 变更：临时 Root → 提权工作台（架构与 UX 对齐，版本号不变）
+
+参照本地解压的月虹提权助手 v1.6.7（MPL-2.0）的**结构**重做了「临时 Root」页，**未复制其任何代码或二进制**：
+
+- **工作台结构**：顶部改成模式选择（`已 root` / `无线调试` / `Shizuku` / `外部载荷包`），
+  页面**只渲染当前模式的控件**；每个模式一张卡：前置条件检查结果 → 匹配 → 操作 → 日志。
+- **模式可用性自动判定**：无 root → Root 模式禁用并写明原因；API < 30 → 无线调试禁用；
+  Shizuku 未安装 / 未运行 / 未授权分别给不同原因；载荷库为空 → 外部载荷包禁用。
+- **前置条件展示**：内核范围 / 系统版本 / ABI / 页大小 / 需要的东西（su / Shizuku / 配对 / 载荷 / 执行身份），
+  逐项给出「期望 vs 实际」与是否满足。
+- **风险卡可折叠**：默认只留一行摘要，点开才展开完整风险正文与合规说明。
+- **新增载荷库（`temproot/payload/`）**：`PayloadEntry` / `PayloadName`（文件名解析）/
+  `PayloadLibrary`（索引、去重、与导入包合并）/ `PayloadMatcher`（Matched / DeviceMismatch /
+  KernelMismatch / AbiMismatch / NoPayload）/ `PayloadLaunch`（装载计划）/ `PayloadExecutor`（执行）。
+- **载荷调用方式按参考实现的实测结论做**：月虹的 118 个 `libksu_*` 载荷是 **ET_DYN 共享对象**，
+  其清单里每条 `command` 都是 `LD_PRELOAD=<payload> /system/bin/id`，由 shell / root 身份
+  `sh -c` 执行（**不是** `dlopen`、也不是 `System.loadLibrary`）；DirtyFrag VR 那类
+  `libdfroot.so` 是 ET_EXEC，`setExecutable` 之后用 `ProcessBuilder` 当可执行文件跑。
+  本实现按 ELF 的 `e_type` 自动选这两种形态。
+- **不内置任何载荷**：APK 里没有一个字节的第三方提权二进制；载荷只能由用户导入 `.dtpack`。
+  新增 `scripts/build_payload_pack.sh`，从用户自己准备的上游目录打包成 `.dtpack`（`payloads.json` + 平铺 `.so` + `SHA256SUMS`）。
+- **许可证边界写进代码与文档**：月虹根许可 MPL-2.0，但其中 GhostKey 上游**无正式许可证**、
+  DirtyFrag VR / DFRoot 是 **GPL-2.0**、GhostLock / KSuRoot 是 **Apache-2.0**（见其 `LICENSE_REVIEW.md`），
+  因此本仓库不复制其 `.so` / `.c` / `.kt`；载荷来源与许可证责任由用户承担（SECURITY.md 新增一节）。
+- **APK 体积**：无变化（未新增任何资产、未新增 native）。
+- **新增单测**：文件名解析 / 匹配矩阵 / 模式可用性 / 索引去重 / 包导入校验 / 模板校验。
+
+## v2.9（2026-11-29）
+
+### 修复
+
+- **无线调试配对失败（TLS exporter 不可用）**：Android 16/17 把 conscrypt 移入 APEX 后，平台隐藏方法 com.android.org.conscrypt.Conscrypt#exportKeyingMaterial 已被移除。改为打包独立 conscrypt（org.conscrypt:conscrypt-android:2.5.2）优先调用其公开 exporter，并保留 4 条平台反射兜底；每条路径的失败原因都会写进日志
+- **GitHub 发布说明每次相同**：改为从本文件按版本标签提取对应小节作为 Release 正文，并附带标签 / 提交 / 构建时间
+
+### 变更
+
+- **不再内置 Shizuku 安装包**（移除 2.5 MB 资产与安装器 UI）；如设备已安装 Shizuku 仍可直接使用其通道
+- **移除自动发现**：改为与 Shizuku 一致的通知式配对 —— 点配对后发通知「输入配对码以完成配对」，从通知回到应用再输入 6 位码（系统配对浮层需保持打开）
+- **ABI 调整为 arm64-v8a / armeabi-v7a**：不再为 x86 / x86_64 打包 adb 与 conscrypt native（模拟器上无线调试通道不可用，真机不受影响）
+
+### 说明
+
+- 配对成功后页面会显示 uid=2000(shell) 作为证明；连接端口需从系统无线调试页读取后手填
+- 无线调试需要 Android 11 及以上
+
+### 提权工作台（重构）
+
+- 「临时 Root」重构为工作台：四个模式（已 root / 无线调试 / Shizuku / 外部载荷包）卡片选择，**只显示当前模式的控件**，可用性与不可用原因直接标在卡上
+- 每个模式显示前置条件逐项判定（内核 / 系统版本 / ABI / 页大小 / 所需文件），不匹配时给出「期望 vs 实际」
+- **载荷库**：支持 `.dtpack` 载荷包导入，按「厂商 / 机型 / 内核提示 / ABI」自动匹配；支持 LD_PRELOAD 共享对象与可执行文件两种形态（按 ELF 类型自动判别），执行前后校验 sha256
+- 新增 `scripts/build_payload_pack.sh` 用于把自备载荷打包成 `.dtpack`
+- **不内置任何第三方提权载荷**：载荷来源与许可证责任由用户承担（详见 SECURITY.md）
+
 ## v2.8（2026-11-29）
 
+### 修复：无线调试在 Android 16/17 真机上配对失败（TLS exporter 不可用）
+
+> 真机日志（决定性）：
+> `13:09:54.064 配对失败：tls-exporter-unavailable · TLS exporter 不可用：No static method
+> exportKeyingMaterial(Ljavax/net/ssl/SSLSocket;Ljava/lang/String;[BI)[B in class
+> Lcom/android/org/conscrypt/Conscrypt; ... (declaration appears in
+> /apex/com.android.conscrypt/javalib/conscrypt.jar)`
+> TLS 1.3 握手是成功的（对端确实是 adbd，自签证书通过），差的只有 RFC 5705 的 exporter。
+
+- **根因**：Android 16/17 的 conscrypt 已搬进 APEX（`/apex/com.android.conscrypt/javalib/conscrypt.jar`），
+  平台隐藏 API `com.android.org.conscrypt.Conscrypt#exportKeyingMaterial` **被删除**；
+  v2.7 用 `compileOnly` 桩直接链接这一行，于是 `startHandshake()` 之后抛 `NoSuchMethodError`；
+- **修复**：新增依赖 `org.conscrypt:conscrypt-android:2.5.2`（Apache-2.0）。用 `Conscrypt.newProvider()`
+  建 `SSLContext`（保证 socket 是 conscrypt 实现），再调
+  `org.conscrypt.Conscrypt#exportKeyingMaterial(SSLSocket, String, byte[], int)` —— 签名解包 AAR 后
+  用 `javap` 核对过：`descriptor: (Ljavax/net/ssl/SSLSocket;Ljava/lang/String;[BI)[B`；
+- **多路径探测**（`adbwireless/TlsExporter.kt`，**全部失败才报错**，每条失败都写日志）：
+  ① 独立 conscrypt → ② 平台隐藏 API 直调（保留原有桩）→ ③ 平台反射 (SSLSocket 签名) →
+  ④ 平台 (SSLEngine 签名) 仅探测（本端是流式 SSLSocket，命中会记"跳过"）→ ⑤ 平台宽松签名扫描；
+  全失败抛 `TlsExporterUnavailable`，错误里列出每条「类#方法(签名) → 原因」；
+  **BoringSSL 兜底不做**：`libadb.so` 只导出 `JNI_OnLoad`，没有 `SSL_export_keying_material` 动态符号，
+  要做得自建 NDK 模块（本项目不带 NDK）；
+- **代价与体积**（release APK 实测）：6,277,959 → 7,785,099 B（**+1,507,140 B / +1.44 MB**）。
+  拆开：删 `assets/shizuku/shizuku-v13.6.0.apk` **−1,749,599 B**（该资产在 APK 内是 deflate，原始 2,571,773 B）；
+  新增 `libconscrypt_jni.so` 两个 ARM ABI **+3,379,440 B**（arm64 2,099,504 + armv7 1,279,936，APK 内不压缩）；
+  去掉 x86 / x86_64 的 `libadb.so` −248,036 B；dex/R8 增量 +125,335 B；
+- **ABI 取舍**：`ndk { abiFilters += ["arm64-v8a", "armeabi-v7a"] }` —— 代价是模拟器（x86 / x86_64）上
+  这条通道不可用（`libadb.so` 也一并只留两个 ARM）；
+- **R8**：`proguard-wireless-adb.pro` 增加 `-keep class org.conscrypt.** { *; }`（本工程用
+  `Class.forName` 反射调它、conscrypt 自己的 provider 按字符串注册 SPI、JNI 按名字找类）与
+  `-dontwarn org.apache.harmony.xnet.provider.jsse.**`（conscrypt 里 API 19 之前的适配器，AGP 自动生成的
+  `missing_rules.txt` 同款）；
+- **每条路径都会重开一条 TLS 连接**（不同 conscrypt 实现必须配各自 SSLContext）：adbd 的配对端口在浮层
+  打开期间一直 listen，多连一次无害；日志里会打印命中的路径 id（`exporter=...`）。
+
+### 删除：内置 Shizuku 安装器（Shizuku 通道本身保留）
+
+- 删除 `app/src/main/assets/shizuku/shizuku-v13.6.0.apk`（2,571,773 B）与 `temproot/ShizukuInstaller.kt`；
+- 删除「执行通道」卡里的「内置 Shizuku 13.6.0 · 安装 / 更新」区块、`res/xml/file_paths.xml` 的
+  `cache/shizuku/`（FileProvider 可见范围收窄到只剩 `cache/updates/`）、13 条安装器文案（中英各一份）、
+  `temproot/ShizukuInstallerTest.kt`（22 例）以及 `TempRootChannelScreenshotTest` 里 3 例安装器行为
+  + 2 张安装器截图；
+- **Shizuku 通道一行未改**：`ShizukuBridge` / `ShizukuShellHost` 照旧检测已安装的 Shizuku 并走 binder；
+  页面只是不再提供「安装 / 更新」，没装时给一句提示；
+- README / SECURITY 的措辞统一改为「不再内置安装器；如已安装 Shizuku 可直接使用其通道」，
+  并补了一条护栏用例（`bundledInstallerIsGone`）防止安装块被加回来。
+
+### 改造：去掉 mDNS 自动发现，改成 Shizuku 那样的「通知式配对」
+
+- 删除 `adbwireless/WirelessAdbMdns.kt`、两个「自动发现」按钮、`adbwireless_discover(ing)` 两条文案；
+  配对端口与连接端口**一律手填**，不再扫描 `_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`；
+- 新增通知式配对：
+  - `adbwireless/WirelessPairingPrompt.kt`：纯逻辑状态机（Idle → AwaitingCode → Pairing →
+    Succeeded / Failed / Cancelled）+ 通知规格（标题 / 正文键、是否进行中、是否带取消、是否自动消失）；
+  - `adbwireless/WirelessPairingService.kt`：前台服务 + 通知，`foregroundServiceType="shortService"`；
+- 流程：点「配对」→ 发通知「输入配对码以完成配对」（带「取消」动作）→ 系统「使用配对码配对设备」浮层
+  保持打开 → 用户抄完码点通知回到本应用 → 页面在 `ON_RESUME` 里认出 `AwaitingCode` 才弹配对码
+  `AppDialog` → 提交后通知变「正在配对…」→ 成功 / 失败改成一次性通知并撤掉前台服务；
+- 权限只加三条：`POST_NOTIFICATIONS`（API 33+ 运行时申请）、`FOREGROUND_SERVICE`、
+  服务的 `android:foregroundServiceType="shortService"`（无额外类型权限）；
+- **退化路径**（都实测可达）：前台服务被系统拒绝（`startForegroundSafely` 捕获）、通知被关掉、
+  shortService 到期（`onTimeout`）→ 一律退化成普通通知；卡片里另有「输入配对码」按钮，
+  流程不依赖通知也能走完；
+- 新增 **35 例**纯 JVM 单测：`TlsExporterTest`（17 例：路径顺序 / 兜底 / 分类 / 错误文案 / 日志 /
+  生产路径清单）+ `WirelessPairingPromptTest`（18 例：状态机转移 + 通知规格）；`WirelessAdbScreenshotTest`
+  6 → 10 例（新增：无自动发现、等码时页面里没有配对码输入框、通知关闭时的替代入口、弹框内容），
+  新增截图 `101-temproot-wireless-code-dialog.png`；`TempRootChannelScreenshotTest` 16 → 12 例。
 
 ### 新增：无线调试执行通道（免装 Shizuku）
 

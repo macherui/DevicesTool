@@ -11,7 +11,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import com.machrui.devicestool.adbwireless.PairingPromptState
 import com.machrui.devicestool.adbwireless.WIRELESS_ADB_BLOCK_TAG
 import com.machrui.devicestool.adbwireless.WirelessAdbError
 import com.machrui.devicestool.adbwireless.WirelessAdbState
@@ -30,15 +32,16 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import java.io.File
 
 /**
- * 无线调试区块的截图与门禁行为（v2.8 未发布）。
+ * 无线调试区块的截图与门禁行为（v2.8）。
  *
- * 三张图：未配对 / 已连接 / 失败。产物：
- * `app/build/screenshots/98..100-temproot-wireless-*.png`。
+ * 四张图：未配对 / 已连接 / 失败 / **通知式配对弹框**。产物：
+ * `app/build/screenshots/98..101-temproot-wireless-*.png`。
  *
  * 用的是 [TempRootPage]（纯展示）：不碰 binder、不连 adbd、不执行任何东西，也不需要真机。
- * 断言部分钉住两件最关键的事：
+ * 断言部分钉住三件事：
  *  - 没连接时「开始」必须禁用（不能靠"反正点了会失败"糊过去）；
- *  - **已连接（id 已验证 uid=2000）时「开始」可用**，且通道那一行显示无线调试。
+ *  - **已连接（id 已验证 uid=2000）时「开始」可用**，且通道那一行显示无线调试；
+ *  - **自动发现（mDNS）已删除**，配对码只在通知 + 弹框里输（页面里没有输入框）。
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,9 +65,15 @@ class WirelessAdbScreenshotTest {
 
     private val shellId = "uid=2000(shell) gid=2000(shell) groups=2000(shell) context=u:r:shell:s0"
 
-    private fun setPage(state: WirelessAdbState) {
+    private fun setPage(
+        state: WirelessAdbState,
+        prompt: PairingPromptState = PairingPromptState.Idle,
+        codeDialogVisible: Boolean = false,
+        notificationsEnabled: Boolean = true,
+    ) {
         composeRule.setContent {
             DevicesToolTheme {
+                // 官方弹窗要 Scaffold 的 popupHost 才画得出来（与 MainScreen 的层级一致）
                 Scaffold {
                     TempRootPage(
                         facts = supportedFacts,
@@ -80,6 +89,13 @@ class WirelessAdbScreenshotTest {
                         shizukuStatus = ShizukuStatus.NotInstalled,
                         rootAvailable = false,
                         wirelessState = state,
+                        pairingPrompt = prompt,
+                        codeDialogVisible = codeDialogVisible,
+                        notificationsEnabled = notificationsEnabled,
+                        // v2.9：工作台按模式渲染；本组用例全部固定在「无线调试」模式，
+                        // 并且给一个真实的 API 级别（否则模式会被判为「系统太老」而禁用）
+                        mode = com.machrui.devicestool.temproot.TempRootMode.Wireless,
+                        sdkInt = 35,
                     )
                 }
             }
@@ -94,6 +110,16 @@ class WirelessAdbScreenshotTest {
         node.performScrollTo()
         composeRule.waitForIdle()
         val bitmap = node.captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
+    }
+
+    /** 弹框是页面之上的浮层：截整屏（root），不是区块节点。 */
+    private fun captureScreen(name: String) {
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
         val file = File(outDir, name + ".png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
@@ -129,6 +155,57 @@ class WirelessAdbScreenshotTest {
         composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
     }
 
+    /** v2.8：mDNS「自动发现」两个按钮必须彻底消失（改成一通知式配对）。 */
+    @Test
+    fun autoDetectButtonsAreGone() {
+        setPage(WirelessAdbState.NotPaired)
+        composeRule.onNodeWithText("Auto-detect").assertDoesNotExist()
+        composeRule.onNodeWithText("Searching…").assertDoesNotExist()
+        // 手填端口仍然保留（配对 / 连接两个输入框）
+        composeRule.onNodeWithText("Pairing IP:port").assertExists()
+        composeRule.onNodeWithText("Connect IP:port").assertExists()
+    }
+
+    /**
+     * 通知式配对：等码时页面里**没有**配对码输入框，只有一个「输入配对码」入口。
+     *
+     * 这是「配对码输入搬进通知 + 弹框」这条需求的可执行断言 —— 页面里再冒出一个
+     * 常驻的 6 位码输入框就会失败。
+     */
+    @Test
+    fun awaitingCodeShowsNotificationHintInsteadOfInlineCodeField() {
+        setPage(WirelessAdbState.NotPaired, prompt = PairingPromptState.AwaitingCode(37123))
+        composeRule.onNodeWithText("Pairing notification sent", substring = true).assertExists()
+        composeRule.onNodeWithText("Enter pairing code").assertExists()
+        composeRule.onNodeWithText("6-digit pairing code").assertDoesNotExist()
+    }
+
+    /** 通知被关掉时给出替代入口的说明（不静默失败）。 */
+    @Test
+    fun notificationsDisabledShowsFallbackHint() {
+        setPage(
+            WirelessAdbState.NotPaired,
+            prompt = PairingPromptState.AwaitingCode(37123),
+            notificationsEnabled = false,
+        )
+        composeRule.onNodeWithText("Notifications are off for this app", substring = true).assertExists()
+        composeRule.onNodeWithText("Enter pairing code").assertExists()
+    }
+
+    /** 弹框打开时：标题、端口、确认 / 取消都在。 */
+    @Test
+    fun codeDialogShowsPortAndActions() {
+        setPage(
+            WirelessAdbState.NotPaired,
+            prompt = PairingPromptState.AwaitingCode(37123),
+            codeDialogVisible = true,
+        )
+        composeRule.onNodeWithText("Enter the 6-digit pairing code").assertExists()
+        composeRule.onNodeWithText("pairing port 37123", substring = true).assertExists()
+        composeRule.onNodeWithText("Cancel").assertExists()
+        composeRule.onNodeWithText("6-digit pairing code").assertExists()
+    }
+
     // ———— 截图 ————
 
     @Test
@@ -147,5 +224,16 @@ class WirelessAdbScreenshotTest {
     fun failedScreenshot() {
         setPage(WirelessAdbState.Failed(WirelessAdbError.PairingCodeRejected, "PeerInfo decrypt failed"))
         captureBlock("100-temproot-wireless-failed")
+    }
+
+    /** 通知式配对的弹框（需求里那张「通知点回来填配对码」的图）。 */
+    @Test
+    fun codeDialogScreenshot() {
+        setPage(
+            WirelessAdbState.NotPaired,
+            prompt = PairingPromptState.AwaitingCode(37123),
+            codeDialogVisible = true,
+        )
+        captureScreen("101-temproot-wireless-code-dialog")
     }
 }

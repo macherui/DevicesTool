@@ -100,6 +100,8 @@ class TempRootScreenshotTest {
                         onBack = {},
                         // 执行通道：截图固定成「Shizuku 已授权」，否则门禁会禁用「开始」
                         shizukuStatus = ShizukuStatus.Authorized,
+                        // v2.9：工作台按模式渲染，截图固定用 Shizuku 模式（链路包那一套）
+                        mode = com.machrui.devicestool.temproot.TempRootMode.Shizuku,
                     )
                 }
             }
@@ -229,6 +231,7 @@ class TempRootScreenshotTest {
                         selected = selected,
                         packNotice = packNotice,
                         shizukuStatus = ShizukuStatus.Authorized,
+                        mode = com.machrui.devicestool.temproot.TempRootMode.Shizuku,
                     )
                 }
             }

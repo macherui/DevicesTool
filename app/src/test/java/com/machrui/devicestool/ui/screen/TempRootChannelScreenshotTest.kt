@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -55,16 +57,14 @@ class TempRootChannelScreenshotTest {
         abi = "arm64-v8a",
     )
 
-    /**
-     * @param installedVersion 内置安装器看到的「设备上已装版本」：未安装必然是 null，
-     *        其它三态默认「已装 13.6.0」（能跑起来就一定装了 manager）
-     */
+    /** v2.8：内置 Shizuku 安装器已删除，这里不再有「已装版本 / 安装提示」这类参数。 */
     private fun setPage(
         status: ShizukuStatus,
         allowInApp: Boolean = false,
-        installedVersion: String? = if (status is ShizukuStatus.NotInstalled) null else "13.6.0",
-        installNotice: String? = null,
         rootAvailable: Boolean = false,
+        // v2.9：工作台按模式渲染；通道相关的断言固定在 Shizuku 模式，
+        // root 那两条固定到 Root 模式（见各用例）
+        mode: com.machrui.devicestool.temproot.TempRootMode = com.machrui.devicestool.temproot.TempRootMode.Shizuku,
     ) {
         composeRule.setContent {
             DevicesToolTheme {
@@ -86,9 +86,8 @@ class TempRootChannelScreenshotTest {
                         onBack = {},
                         shizukuStatus = status,
                         allowInAppFallback = allowInApp,
-                        installedShizukuVersion = installedVersion,
-                        shizukuInstallNotice = installNotice,
                         rootAvailable = rootAvailable,
+                        mode = mode,
                     )
                 }
             }
@@ -129,46 +128,40 @@ class TempRootChannelScreenshotTest {
         composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
     }
 
-    /** 未授权 + 勾选「仍然尝试应用内」：「开始」可用，但通道降级为应用内。 */
+    /**
+     * 未授权 + 勾选「仍然尝试应用内」：通道那一行降级为「应用内（几乎必然失败）」，
+     * 但 v2.9 起 Shizuku 模式在未授权时整体禁用，所以「开始」仍然禁用 —— 勾选只是
+     * 让用户看清「这条通道也不会成功」，不再允许硬点。
+     */
     @Test
-    fun inAppFallbackEnablesStart() {
+    fun inAppFallbackShowsChannelButStaysDisabled() {
         setPage(ShizukuStatus.PermissionDenied, allowInApp = true)
         composeRule.onNodeWithText("In-app (almost certainly fails)").assertExists()
-        composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
+        // 原因会出现两次（模式可用性清单 + 操作区的禁用说明），断言用集合
+        composeRule.onAllNodesWithText("Shizuku is not authorized for this app").onFirst().assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
     }
 
-    // ———— v2.7：内置 Shizuku 安装器 ————
+    // ———— v2.8：内置 Shizuku 安装器已彻底删除 ————
 
-    /** 没装 Shizuku：卡片里直接给「内置 13.6.0 · 2.5 MB」+「安装 Shizuku」，不必去商店。 */
+    /**
+     * 安装器相关的文案 / 链接一个都不能再出现。
+     *
+     * 这条用例是「删除」这一步的护栏：只要有人把安装块（或它的 strings）加回来就会失败。
+     * Shizuku 通道本身仍然保留 —— 检测已安装的 Shizuku 并走 binder，所以
+     * 「Shizuku 状态 / 授权 Shizuku」这些行必须还在。
+     */
     @Test
-    fun installerOffersBundledInstallWhenMissing() {
+    fun bundledInstallerIsGone() {
         setPage(ShizukuStatus.NotInstalled)
-        composeRule.onNodeWithText("Bundled Shizuku 13.6.0 · 2.5 MB").assertExists()
-        composeRule.onNodeWithText("Install Shizuku").assertExists()
-        composeRule.onNodeWithText("Shizuku is a third-party open-source app", substring = true).assertExists()
-        composeRule.onNodeWithText("https://github.com/RikkaApps/Shizuku").assertExists()
-        // 已安装 / 可更新的两行此时都不该出现
-        composeRule.onNodeWithText("Installed", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Can update to", substring = true).assertDoesNotExist()
-    }
-
-    /** 装了 13.5.2：显示「已安装 13.5.2」+「可更新到 13.6.0」，按钮变成「更新 Shizuku」。 */
-    @Test
-    fun installerOffersUpdateWhenInstalledVersionIsOlder() {
-        setPage(ShizukuStatus.Authorized, installedVersion = "13.5.2")
-        composeRule.onNodeWithText("Installed 13.5.2").assertExists()
-        composeRule.onNodeWithText("Can update to 13.6.0").assertExists()
-        composeRule.onNodeWithText("Update Shizuku").assertExists()
-        composeRule.onNodeWithText("Install Shizuku").assertDoesNotExist()
-    }
-
-    /** 已是最新（13.6.0）：只显示「已安装 13.6.0」，没有安装 / 更新按钮。 */
-    @Test
-    fun installerShowsInstalledVersionWithoutButtonsWhenUpToDate() {
-        setPage(ShizukuStatus.Authorized, installedVersion = "13.6.0")
-        composeRule.onNodeWithText("Installed 13.6.0").assertExists()
+        composeRule.onNodeWithText("Built-in installer").assertDoesNotExist()
+        composeRule.onNodeWithText("Bundled Shizuku", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Install Shizuku").assertDoesNotExist()
         composeRule.onNodeWithText("Update Shizuku").assertDoesNotExist()
+        composeRule.onNodeWithText("https://github.com/RikkaApps/Shizuku").assertDoesNotExist()
+        // 通道本身没被删：状态行与「打开 Shizuku」都还在
+        composeRule.onNodeWithText("Shizuku status").assertExists()
+        composeRule.onNodeWithText("Open Shizuku").assertExists()
     }
 
     // ———— v2.7：root 通道（已 root 的设备不需要 Shizuku）————
@@ -176,19 +169,27 @@ class TempRootChannelScreenshotTest {
     /** 已有 root：通道显示「Root（推荐）」，执行身份写明「已检测到」，没装 Shizuku 也能点开始。 */
     @Test
     fun rootChannelIsRecommendedWithoutShizuku() {
-        setPage(ShizukuStatus.NotInstalled, rootAvailable = true)
+        setPage(
+            ShizukuStatus.NotInstalled,
+            rootAvailable = true,
+            mode = com.machrui.devicestool.temproot.TempRootMode.Root,
+        )
         composeRule.onNodeWithText("Root (recommended)").assertExists()
         composeRule.onNodeWithText("Root (uid 0), detected").assertExists()
         composeRule.onNodeWithText("Start (needs confirmation)").assertExists().assertIsEnabled()
-        // 已有 root 时安装块降级为「可选」，但仍可主动安装（不会藏起来）
+        // 已有 root 时通道降级为「可选」；但安装器已经不存在了（v2.8），只剩通道本身
         composeRule.onNodeWithText("Shizuku (optional when not rooted)").assertExists()
-        composeRule.onNodeWithText("Install Shizuku").assertExists()
+        composeRule.onNodeWithText("Install Shizuku").assertDoesNotExist()
     }
 
     /** 没有 root 时不能声称 Root 通道可用（仍然走 Shizuku 门禁）。 */
     @Test
     fun withoutRootTheChannelIsNotRoot() {
-        setPage(ShizukuStatus.NotInstalled, rootAvailable = false)
+        setPage(
+            ShizukuStatus.NotInstalled,
+            rootAvailable = false,
+            mode = com.machrui.devicestool.temproot.TempRootMode.Root,
+        )
         composeRule.onNodeWithText("No root (su unavailable)").assertExists()
         composeRule.onNodeWithText("Root (recommended)").assertDoesNotExist()
         composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
@@ -223,7 +224,11 @@ class TempRootChannelScreenshotTest {
     /** 已有 root：通道卡截图（v2.7 的核心状态）。 */
     @Test
     fun rootRecommendedScreenshot() {
-        setPage(ShizukuStatus.NotInstalled, rootAvailable = true)
+        setPage(
+            ShizukuStatus.NotInstalled,
+            rootAvailable = true,
+            mode = com.machrui.devicestool.temproot.TempRootMode.Root,
+        )
         captureChannelCard("96-temproot-root-recommended")
     }
 
@@ -239,17 +244,4 @@ class TempRootChannelScreenshotTest {
         captureChannelCard("95-temproot-shizuku-authorized")
     }
 
-    /** v2.7：未安装 + 内置安装按钮（就是需求里那张「执行通道卡（未安装显示内置安装按钮）」）。 */
-    @Test
-    fun shizukuBundledInstallerScreenshot() {
-        setPage(ShizukuStatus.NotInstalled)
-        captureChannelCard("96-temproot-shizuku-installer")
-    }
-
-    /** v2.7：装了更旧版本 → 「已安装 13.5.2」+「可更新到 13.6.0」+「更新 Shizuku」。 */
-    @Test
-    fun shizukuBundledInstallerUpdateScreenshot() {
-        setPage(ShizukuStatus.Authorized, installedVersion = "13.5.2")
-        captureChannelCard("97-temproot-shizuku-installer-update")
-    }
 }
