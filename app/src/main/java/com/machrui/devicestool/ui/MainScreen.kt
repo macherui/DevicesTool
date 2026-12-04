@@ -125,6 +125,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.anim.SinOutEasing
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -157,7 +159,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -184,6 +185,33 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+
+/**
+ * 第 4 条：覆盖层打开时下层模糊（12dp→0）的过渡。
+ *
+ * 0 = 官方 token（GlassMotion.fadeIn() = tween(80ms, LinearEasing)、fadeOut() = tween(150ms, LinearEasing)）；
+ * >0 = 改动前的时长（tween(N, FastOutSlowInEasing)）。真机观感不合适时改成 252 即可回到原样。
+ */
+private const val BaseCoveredBlurLegacyDurationMs = 0
+
+/**
+ * 第 6 条：底栏显隐。
+ *
+ * true = 官方 `GlassNavigationBar(visible = …)`（内部 GlassMotion.navShowHide() 弹簧）；
+ * false = 改动前的「覆盖层打开时把底栏整块摘掉」。真机若出现闪动 / 跳动就改成 false。
+ */
+private const val UseOfficialNavBarVisibility = true
+
+/**
+ * 第 5 条：滑动位移（1/7 幅、1/3 幅）是设计决定，官方没有对应 token，**保留原时长**；
+ * 曲线统一换成官方 [SinOutEasing]（t → sin(t·π/2)，javap 核对）。
+ */
+private const val OverlaySlideInMs = 252
+private const val OverlaySlideOutMs = 207
+private const val TabSlideInMs = 560
+private const val TabSlideOutMs = 460
+private const val TabBackSlideInMs = 520
+private const val TabBackSlideOutMs = 420
 
 /**
  * 待确认的刷写请求。
@@ -801,11 +829,12 @@ fun MainScreen(
         bottomBar = {
             // 功能页打开时**隐藏底栏**（含打开 / 关闭动画期间）。
             //
-            // 槽位置空后 Scaffold 的 bottom padding 归零，功能页拿到的 bottomPadding 只剩
-            // 导航条 inset，页面内容因此真正用满整屏；关闭时 overlayOpen 变 false，底栏整块回来。
-            // 直接摘掉而不做淡出：底栏在屏幕最底部，覆盖层那一帧已经铺满整屏，
-            // 渐隐反而会让「页面长上来」的起点多一段可见的位移。
-            if (!overlayOpen) {
+            // 改动前是整块摘掉（槽位置空 → Scaffold 的 bottom padding 归零，功能页因此用满整屏）。
+            // 现在交给官方动画：OS4 走 GlassNavigationBar 的 visible（内部是 GlassMotion.navShowHide()
+            // 弹簧，底栏缩放着退场、槽位仍在）；OS3 的 NavigationBar 没有 visible 形参，仍按改动前摘掉。
+            // 槽位保留后 bottom padding 不再归零，所以下面的 bottomPadding 在覆盖层打开时改用
+            // 「只有导航条 inset」——功能页照样用满整屏（开关见 UseOfficialNavBarVisibility）。
+            if (UseOfficialNavBarVisibility || !overlayOpen) {
                 BottomNavBar(
                     items = navItems,
                     selectedIndex = bottomBarSelectedIndex,
@@ -814,6 +843,7 @@ fun MainScreen(
                     backdrop = glassBackdrop ?: backdrop,
                     // 底栏下标与页面下标一一对应：0 主页 / 1 功能 / 2 设置
                     onSelect = { index -> selectTab(MainTabs.pageForBarIndex(index)) },
+                    visible = !overlayOpen,
                 )
             }
         },
@@ -822,12 +852,14 @@ fun MainScreen(
         // 底部内边距来自 Scaffold（底栏高度）。
         val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             .let { inset -> if (inset != 0.dp) inset + 8.dp else inset }
-        // 底栏常驻（不再随覆盖层隐藏），所以这里**始终**是底栏高度，页面底部留白不再在
-        // 「开 / 关覆盖层」之间跳变——这也是收尾那帧不再抖的一个前提。
-        val bottomPadding = maxOf(
-            padding.calculateBottomPadding(),
-            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-        )
+        // 底栏槽位现在常驻（覆盖层打开时只是隐藏），所以 padding 的底边始终是底栏高度；
+        // 覆盖层打开时功能页仍按「只有导航条 inset」留白，页面内容照样用满整屏（与改动前一致）。
+        val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val bottomPadding = if (overlayOpen) {
+            navBarInset
+        } else {
+            maxOf(padding.calculateBottomPadding(), navBarInset)
+        }
 
         // 覆盖层的转场进度：打开时 0→1，关闭时 1→0（返回手势与反向 spring 都写进这一个值）
         val overlayEntry = seamless.entry(overlayPage)
@@ -851,9 +883,19 @@ fun MainScreen(
         // 也要晚一帧才落地，于是「overlayProgress 已经是 0」的那一帧下层还停在 0.998 倍 /
         // 0.24dp 模糊上；覆盖层一摘、真正的 1.0 / 0dp 露出来，就是一帧突变。
         // 没有无缝记录（普通滑入 / 滑出）时仍走 252ms 过渡。
+        val coveredByOverlay = overlayOpen && overlayEntry == null
         val baseCoveredBlurAnimated by animateFloatAsState(
-            targetValue = if (overlayOpen && overlayEntry == null) 12f else 0f,
-            animationSpec = tween(252, easing = FastOutSlowInEasing),
+            targetValue = if (coveredByOverlay) 12f else 0f,
+            // 官方 token：fadeIn() = tween(80ms, LinearEasing)、fadeOut() = tween(150ms, LinearEasing)
+            // （javap 核对）。与改动前的 tween(252, FastOutSlowInEasing) 差异明显：打开时模糊 80ms 就到位
+            // （覆盖层自己还要滑 252ms），关闭时 150ms 线性。
+            // BaseCoveredBlurLegacyDurationMs > 0 可退回原时长。
+            animationSpec = when {
+                BaseCoveredBlurLegacyDurationMs > 0 ->
+                    tween(BaseCoveredBlurLegacyDurationMs, easing = FastOutSlowInEasing)
+                coveredByOverlay -> GlassMotion.fadeIn()
+                else -> GlassMotion.fadeOut()
+            },
             label = "baseCoveredBlur",
         )
         val baseCoveredBlur = if (overlayEntry != null) 12f * overlayProgress else baseCoveredBlurAnimated
@@ -902,7 +944,8 @@ fun MainScreen(
                     // 页面切换时旧页模糊淡出（API 31+ 生效，低版本自动忽略）
                     val navigatingForward = page >= previousTab
                     val navigationBlurRadius by transition.animateFloat(
-                        transitionSpec = { tween(520, easing = FastOutSlowInEasing) },
+                        // 与 tab 滑动同一条官方曲线（SinOutEasing）；时长保持 520ms 不变。
+                        transitionSpec = { tween(520, easing = SinOutEasing) },
                         label = "tabNavigationBlur",
                     ) { state ->
                         if (navigatingForward) {
@@ -1470,63 +1513,69 @@ internal fun AppBackgroundHost(
 }
 
 /**
- * tab 切换的转场：方向感知滑动 + 淡入淡出 + 轻微缩放（HyperChanger 页面导航范式）。
- *
- * @param forward true 表示切到更靠后的 tab（新页从右侧滑入，旧页向左退出）；
- *   false 表示回退。
- */
-/**
  * 覆盖层没有无缝记录时的进出场。
  *
- * 参数照抄参考源码（HyperChanger 1.2.2 MainActivity 的页面 AnimatedVisibility）：
- * 进入 252ms 滑入 1/7 幅 + 189ms 淡入 + 0.985 缩放，退出 207ms 滑出 1/3 幅 + 162ms 淡出 + 0.975 缩放。
+ * 位移照旧（进入滑入 1/7 幅、退出滑出 1/3 幅，时长 252 / 207ms）——这是设计决定，官方没有对应 token；
+ * 淡入淡出与缩放换成官方 [GlassMotion] token（javap 核对 miuix-glass 0.9.5-rc04）：
+ *  - fadeIn()  = tween(80ms, LinearEasing)      fadeOut()  = tween(150ms, LinearEasing)
+ *  - scaleIn() = spring(dampingRatio 0.6,  stiffness (2π/0.35)² ≈ 322)
+ *  - scaleOut()= spring(dampingRatio 0.75, stiffness (2π/0.2)²  ≈ 987)
  * 有无缝记录时这两段都不播——SeamlessPageFrame 已经在做「行 → 页」的连续形变。
  */
 private val overlayEnter: EnterTransition =
     slideInHorizontally(
-        animationSpec = tween(252, easing = FastOutSlowInEasing),
+        animationSpec = tween(OverlaySlideInMs, easing = SinOutEasing),
         initialOffsetX = { it / 7 },
-    ) + fadeIn(tween(189)) + scaleIn(
-        animationSpec = tween(252, easing = FastOutSlowInEasing),
+    ) + fadeIn(animationSpec = GlassMotion.fadeIn()) + scaleIn(
+        animationSpec = GlassMotion.scaleIn(),
         initialScale = .985f,
     )
 
 private val overlayExit: ExitTransition =
     slideOutHorizontally(
-        animationSpec = tween(207, easing = FastOutSlowInEasing),
+        animationSpec = tween(OverlaySlideOutMs, easing = SinOutEasing),
         targetOffsetX = { it / 3 },
-    ) + fadeOut(tween(162)) + scaleOut(
-        animationSpec = tween(207, easing = FastOutSlowInEasing),
+    ) + fadeOut(animationSpec = GlassMotion.fadeOut()) + scaleOut(
+        animationSpec = GlassMotion.scaleOut(),
         targetScale = .975f,
     )
 
+/**
+ * tab 切换的转场：方向感知滑动 + 淡入淡出 + 轻微缩放。
+ *
+ * 滑动位移与时长保留（1/7 幅、1/3 幅；前进 560 / 460ms、回退 520 / 420ms），曲线换成官方 [SinOutEasing]；
+ * 淡入淡出 / 缩放换成官方 [GlassMotion] token（常量见 [overlayEnter] 的注释）。
+ *
+ * @param forward true 表示切到更靠后的 tab（新页从右侧滑入，旧页向左退出）；
+ *   false 表示回退。
+ */
 private fun tabContentTransform(forward: Boolean): ContentTransform =
     if (forward) {
         (slideInHorizontally(
-            animationSpec = tween(560, easing = FastOutSlowInEasing),
+            animationSpec = tween(TabSlideInMs, easing = SinOutEasing),
             initialOffsetX = { it / 7 },
-        ) + fadeIn(tween(420)) + scaleIn(
-            animationSpec = tween(560, easing = FastOutSlowInEasing),
+        ) + fadeIn(animationSpec = GlassMotion.fadeIn()) + scaleIn(
+            animationSpec = GlassMotion.scaleIn(),
             initialScale = .985f,
         )) togetherWith (slideOutHorizontally(
-            animationSpec = tween(460, easing = FastOutSlowInEasing),
+            animationSpec = tween(TabSlideOutMs, easing = SinOutEasing),
             targetOffsetX = { -it / 3 },
-        ) + fadeOut(tween(360)) + scaleOut(
-            animationSpec = tween(460, easing = FastOutSlowInEasing),
+        ) + fadeOut(animationSpec = GlassMotion.fadeOut()) + scaleOut(
+            animationSpec = GlassMotion.scaleOut(),
             targetScale = .975f,
         ))
     } else {
         (slideInHorizontally(
-            animationSpec = tween(520, easing = FastOutSlowInEasing),
+            animationSpec = tween(TabBackSlideInMs, easing = SinOutEasing),
             initialOffsetX = { -it / 3 },
-        ) + fadeIn(tween(380)) + scaleIn(
-            animationSpec = tween(520, easing = FastOutSlowInEasing),
+        ) + fadeIn(animationSpec = GlassMotion.fadeIn()) + scaleIn(
+            animationSpec = GlassMotion.scaleIn(),
             initialScale = .975f,
         )) togetherWith (slideOutHorizontally(
-            animationSpec = tween(420, easing = FastOutSlowInEasing),
+            animationSpec = tween(TabBackSlideOutMs, easing = SinOutEasing),
             targetOffsetX = { it / 7 },
-        ) + fadeOut(tween(320)) + scaleOut(
-            animationSpec = tween(420, easing = FastOutSlowInEasing),
+        ) + fadeOut(animationSpec = GlassMotion.fadeOut()) + scaleOut(
+            animationSpec = GlassMotion.scaleOut(),
             targetScale = .985f,
         ))
     }
@@ -1555,18 +1604,20 @@ private fun OverlayPage(
     val backState = remember { MomentumBackState() }
     AnimatedVisibility(
         visible = visible,
+        // 与 tab 转场同一套官方 token：位移 / 时长保留（560 / 420ms，曲线换 SinOutEasing），
+        // 淡入淡出与缩放交给 GlassMotion。
         enter = slideInHorizontally(
-            animationSpec = tween(560, easing = FastOutSlowInEasing),
+            animationSpec = tween(TabSlideInMs, easing = SinOutEasing),
             initialOffsetX = { it / 7 },
-        ) + fadeIn(tween(420)) + scaleIn(
-            animationSpec = tween(560, easing = FastOutSlowInEasing),
+        ) + fadeIn(animationSpec = GlassMotion.fadeIn()) + scaleIn(
+            animationSpec = GlassMotion.scaleIn(),
             initialScale = .985f,
         ),
         exit = slideOutHorizontally(
-            animationSpec = tween(420, easing = FastOutSlowInEasing),
+            animationSpec = tween(TabBackSlideOutMs, easing = SinOutEasing),
             targetOffsetX = { it / 7 },
-        ) + fadeOut(tween(320)) + scaleOut(
-            animationSpec = tween(420, easing = FastOutSlowInEasing),
+        ) + fadeOut(animationSpec = GlassMotion.fadeOut()) + scaleOut(
+            animationSpec = GlassMotion.scaleOut(),
             targetScale = .985f,
         ),
         label = "overlayPage",
@@ -1847,8 +1898,12 @@ private fun BottomNavBar(
     backdrop: LayerBackdrop?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** false = 覆盖层打开：OS4 走官方 navShowHide 动画隐藏，OS3 直接不组合（改动前的行为）。 */
+    visible: Boolean = true,
 ) {
     if (!LocalOs4Ui.current) {
+        // OS3 的 NavigationBar 没有 visible 形参：保持改动前的「整块摘掉」。
+        if (!visible) return
         NavigationBar(modifier = modifier) {
             items.forEachIndexed { index, entry ->
                 NavigationBarItem(
@@ -1875,6 +1930,8 @@ private fun BottomNavBar(
             backdrop = backdrop,
             modifier = Modifier.width((items.size * 84).dp + 16.dp),
             style = GlassDefaults.style(isInDarkTheme()),
+            // 官方显隐：内部用 GlassMotion.navShowHide() 弹簧驱动 showScale（javap 核对）。
+            visible = visible,
         )
     }
 }

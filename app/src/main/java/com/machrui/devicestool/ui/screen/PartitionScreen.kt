@@ -1,20 +1,30 @@
 package com.machrui.devicestool.ui.screen
 
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,12 +56,18 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -166,72 +182,117 @@ fun PartitionScreen(
     var section by rememberSaveable { mutableStateOf(initialSection) }
     val showLog = running || log.isNotBlank() || flashState.error != null
 
-    PageScaffold(
-        title = stringResource(R.string.partition_page_title),
-        subtitle = stringResource(R.string.subtitle_partition),
-        extraBottomPadding = bottomPadding,
-        onBack = onBack,
-    ) {
-        pageColumn {
-            // 官方分段控件：OS4 是玻璃分段（自己带指示器滑动动画），OS3 是 TabRow。
-            // 这里不叠任何自绘动画，切换只看官方组件的表现。
-            AppTabRow(
-                items = listOf(
-                    PartitionSection.FLASH to stringResource(R.string.partition_section_flash),
-                    PartitionSection.BACKUP to stringResource(R.string.partition_section_backup),
-                ),
-                selected = section,
-                onSelect = { section = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            )
+    // 备份段的搜索：输入框是官方 GlassSearchOverlay（**内联**浮层），卡片里只留一条入口。
+    // 状态提到这里，是因为浮层用 BoxScope.matchParentSize 铺满整页——它必须与 PageScaffold 同级。
+    var searchQuery by remember { mutableStateOf(initialSearchQuery) }
+    var searchExpanded by remember { mutableStateOf(false) }
+    val searchBarAlpha = rememberGlassSearchBarAlpha(searchExpanded)
 
-            when (section) {
-                PartitionSection.FLASH -> FlashSection(
-                    partitions = partitions,
-                    partitionsLoading = partitionsLoading,
-                    onReloadPartitions = onReloadPartitions,
-                    running = running,
-                    selectedPartition = selectedPartition,
-                    onSelectPartition = onSelectPartition,
-                    imageUri = imageUri,
-                    imageInfo = imageInfo,
-                    onPickImage = onPickImage,
-                    verifyAfterFlash = verifyAfterFlash,
-                    onVerifyChange = onVerifyChange,
-                    onRequestFlash = onRequestFlash,
+    Box(Modifier.fillMaxSize()) {
+        PageScaffold(
+            title = stringResource(R.string.partition_page_title),
+            subtitle = stringResource(R.string.subtitle_partition),
+            extraBottomPadding = bottomPadding,
+            onBack = onBack,
+        ) {
+            pageColumn {
+                // 官方分段控件：OS4 是玻璃分段（自己带指示器滑动动画），OS3 是 TabRow。
+                // 这里不叠任何自绘动画，切换只看官方组件的表现。
+                AppTabRow(
+                    items = listOf(
+                        PartitionSection.FLASH to stringResource(R.string.partition_section_flash),
+                        PartitionSection.BACKUP to stringResource(R.string.partition_section_backup),
+                    ),
+                    selected = section,
+                    onSelect = { section = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
 
-                PartitionSection.BACKUP -> BackupSection(
-                    partitions = partitions,
-                    partitionsLoading = partitionsLoading,
-                    onReloadPartitions = onReloadPartitions,
-                    state = backupState,
-                    selection = backupSelection,
-                    onTogglePartition = onToggleBackupPartition,
-                    onSelectAll = onSelectAllPartitions,
-                    onClearSelection = onClearBackupSelection,
-                    onStartBackup = onStartBackup,
-                    onCancelBackup = onCancelBackup,
-                    onCopyPath = onCopyBackupPath,
-                    onOpenFolder = onOpenBackupFolder,
-                    initialSearchQuery = initialSearchQuery,
-                )
+                when (section) {
+                    PartitionSection.FLASH -> FlashSection(
+                        partitions = partitions,
+                        partitionsLoading = partitionsLoading,
+                        onReloadPartitions = onReloadPartitions,
+                        running = running,
+                        selectedPartition = selectedPartition,
+                        onSelectPartition = onSelectPartition,
+                        imageUri = imageUri,
+                        imageInfo = imageInfo,
+                        onPickImage = onPickImage,
+                        verifyAfterFlash = verifyAfterFlash,
+                        onVerifyChange = onVerifyChange,
+                        onRequestFlash = onRequestFlash,
+                    )
+
+                    PartitionSection.BACKUP -> BackupSection(
+                        partitions = partitions,
+                        partitionsLoading = partitionsLoading,
+                        onReloadPartitions = onReloadPartitions,
+                        state = backupState,
+                        selection = backupSelection,
+                        onTogglePartition = onToggleBackupPartition,
+                        onSelectAll = onSelectAllPartitions,
+                        onClearSelection = onClearBackupSelection,
+                        onStartBackup = onStartBackup,
+                        onCancelBackup = onCancelBackup,
+                        onCopyPath = onCopyBackupPath,
+                        onOpenFolder = onOpenBackupFolder,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        searchExpanded = searchExpanded,
+                        onSearchExpand = { searchExpanded = true },
+                        searchBarAlpha = searchBarAlpha,
+                    )
+                }
+
+                if (showLog) {
+                    SmallTitle(text = stringResource(R.string.log_title))
+                    FlashLog(
+                        log = log,
+                        running = running,
+                        step = flashState.step,
+                        error = flashState.error,
+                        onCopyLog = onCopyLog,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
             }
-
-            if (showLog) {
-                SmallTitle(text = stringResource(R.string.log_title))
-                FlashLog(
-                    log = log,
-                    running = running,
-                    step = flashState.step,
-                    error = flashState.error,
-                    onCopyLog = onCopyLog,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
         }
+
+        // 官方搜索浮层：展开后输入框由它提供，内容区拿到实时 query（过滤语义见 PartitionSearch）。
+        GlassSearchOverlay(
+            expanded = searchExpanded,
+            onDismissRequest = { searchExpanded = false },
+            label = stringResource(R.string.backup_search_hint),
+            content = { overlayQuery ->
+                // 输入框由官方组件持有：展开期间每敲一个字同步回搜索条件，卡片与浮层共用同一份过滤结果。
+                LaunchedEffect(overlayQuery, searchExpanded) {
+                    if (searchExpanded) searchQuery = overlayQuery
+                }
+                val overlayView = PartitionSearch.view(partitions, overlayQuery, backupSelection)
+                // 官方浮层把搜索栏画在内容之上（内容区铺满整页），所以内容自己让出「状态栏 + 搜索栏」的高度。
+                // 官方 GlassSearchOverlayDefaults.barHeight 是 internal，取不到；搜索栏实测约 32dp（含上下留白约 36dp），
+                // 这里留 52dp（计数行不被搜索栏压住），真机若状态栏更高由 topInset 补上。
+                val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = topInset + 52.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    BackupFilteredList(
+                        query = overlayQuery,
+                        view = overlayView,
+                        totalCount = partitions.size,
+                        selection = backupSelection,
+                        running = running,
+                        onTogglePartition = onToggleBackupPartition,
+                    )
+                }
+            },
+        )
     }
 }
 
@@ -328,14 +389,17 @@ private fun BackupSection(
     onCancelBackup: () -> Unit,
     onCopyPath: () -> Unit,
     onOpenFolder: () -> Unit,
-    initialSearchQuery: String = "",
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    searchExpanded: Boolean,
+    onSearchExpand: () -> Unit,
+    searchBarAlpha: State<Float>,
 ) {
     val running = state.running
     // ———— v2.7：搜索框只影响显示 ————
-    // TextFieldState 由本段自己持有：切到「刷写」再切回来，搜索条件随之清空；
+    // 搜索条件由页面（PartitionScreen）持有：切到「刷写」再切回来，搜索条件随之清空；
     // 已勾选集合由调用方（MainScreen）持有，过滤永远不碰它。
-    val searchState = rememberTextFieldState(initialSearchQuery)
-    val query = searchState.text.toString()
+    val query = searchQuery
     val view = PartitionSearch.view(partitions, query, selection)
     SmallTitle(text = stringResource(R.string.backup_section_partitions))
     AppCard(modifier = Modifier.nextCard()) {
@@ -431,70 +495,115 @@ private fun BackupSection(
         SmallTitle(text = stringResource(R.string.backup_pick_list_title))
         AppCard(modifier = Modifier.nextCard().testTag(BACKUP_LIST_CARD_TAG)) {
             Column(Modifier.fillMaxWidth()) {
-                // 搜索框：输入即过滤（忽略大小写）；有内容时右侧出现「清除」
+                // 搜索入口：点一下展开官方搜索浮层（GlassSearchOverlay），输入即过滤（忽略大小写）；
+                // 收起态的过渡交给官方 glassSearchBarTransition + rememberGlassSearchBarAlpha。
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .glassSearchBarTransition(
+                            expanded = searchExpanded,
+                            barAlpha = { searchBarAlpha.value },
+                        )
                         .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextField(
-                        state = searchState,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        enabled = !running,
-                        label = stringResource(R.string.backup_search_hint),
-                        useLabelAsPlaceholder = true,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !running, onClick = onSearchExpand)
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = query.ifBlank { stringResource(R.string.backup_search_hint) },
+                            fontSize = 15.sp,
+                            color = if (query.isBlank()) {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            } else {
+                                MiuixTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
                     if (query.isNotEmpty()) {
                         Spacer(Modifier.width(8.dp))
                         TextButton(
                             text = stringResource(R.string.backup_search_clear),
-                            onClick = { searchState.edit { replace(0, length, "") } },
+                            onClick = { onSearchQueryChange("") },
                             enabled = !running,
                         )
                     }
                 }
-                if (query.isNotBlank()) {
-                    Text(
-                        // 计数与总数在调用点拼成一个参数（资源里只留一个占位符，
-                        // 与 backup_selected_count 同一套写法，见 RomLoginErrorTextTest 的约定）
-                        text = stringResource(
-                            R.string.backup_search_count,
-                            view.visibleCount.toString() + " / " + partitions.size,
-                        ),
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp),
-                    )
-                }
-                if (view.isEmpty) {
-                    // 过滤后一个都不剩：明确说「没有匹配的分区」，不留一片空白
-                    Text(
-                        text = stringResource(R.string.backup_search_empty),
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                } else {
-                    view.visible.forEach { partition ->
-                        CheckboxPreference(
-                            partition,
-                            selection.contains(partition),
-                            { checked ->
-                                // 备份进行中不允许改选择（改也没用，本次已经在按旧选择读了）
-                                if (!running && checked != selection.contains(partition)) {
-                                    onTogglePartition(partition)
-                                }
-                            },
-                        )
-                    }
-                }
+                BackupFilteredList(
+                    query = query,
+                    view = view,
+                    totalCount = partitions.size,
+                    selection = selection,
+                    running = running,
+                    onTogglePartition = onTogglePartition,
+                )
             }
         }
     }
 
     BackupHintCard()
+}
+
+/**
+ * 过滤结果：计数行（「N / 总数」）+ 分区列表 / 「没有匹配的分区」提示。
+ *
+ * 卡片（收起态）与官方搜索浮层（展开态）共用这一份，过滤语义只有一处实现。
+ */
+@Composable
+private fun BackupFilteredList(
+    query: String,
+    view: BackupPartitionView,
+    totalCount: Int,
+    selection: Set<String>,
+    running: Boolean,
+    onTogglePartition: (String) -> Unit,
+) {
+    if (query.isNotBlank()) {
+        Text(
+            // 计数与总数在调用点拼成一个参数（资源里只留一个占位符，
+            // 与 backup_selected_count 同一套写法，见 RomLoginErrorTextTest 的约定）
+            text = stringResource(
+                R.string.backup_search_count,
+                view.visibleCount.toString() + " / " + totalCount,
+            ),
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp),
+        )
+    }
+    if (view.isEmpty) {
+        // 过滤后一个都不剩：明确说「没有匹配的分区」，不留一片空白
+        Text(
+            text = stringResource(R.string.backup_search_empty),
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(16.dp),
+        )
+    } else {
+        view.visible.forEach { partition ->
+            CheckboxPreference(
+                partition,
+                selection.contains(partition),
+                { checked ->
+                    // 备份进行中不允许改选择（改也没用，本次已经在按旧选择读了）
+                    if (!running && checked != selection.contains(partition)) {
+                        onTogglePartition(partition)
+                    }
+                },
+            )
+        }
+    }
 }
 
 /** 备份状态卡：运行中显示确定 / 不定长进度 + 速率 + 已写入字节；结束后显示路径或失败原因。 */

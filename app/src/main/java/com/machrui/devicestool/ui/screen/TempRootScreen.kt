@@ -106,6 +106,7 @@ import com.machrui.devicestool.ui.component.RowDivider
 import com.machrui.devicestool.ui.component.SettingsRowPadding
 import com.machrui.devicestool.ui.component.SettingsText
 import com.machrui.devicestool.ui.util.AppCard
+import com.machrui.devicestool.ui.util.AppBottomSheet
 import com.machrui.devicestool.ui.util.AppDialog
 import com.machrui.devicestool.ui.util.LocalAppDialogDismiss
 import com.machrui.devicestool.ui.util.PageScaffold
@@ -1084,7 +1085,7 @@ private fun ModeSelectorCard(
 }
 
 /**
- * 模式单选弹窗（官方 [AppDialog]）。
+ * 模式单选弹层（官方 [AppBottomSheet]：OS4 GlassBottomSheet / OS3 WindowBottomSheet + SheetMotion.Glass）。
  *
  * 用不了的模式**仍然可选**：可用性只决定「能不能跑」（门禁在操作区与执行层），
  * 与重构前「四张卡片都能点」的行为一致 —— 视觉改了，交互与门禁没改。
@@ -1097,7 +1098,7 @@ private fun ModeDialog(
     onSelect: (TempRootMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AppDialog(
+    AppBottomSheet(
         show = show,
         title = stringResource(R.string.temproot_mode_section),
         summary = stringResource(R.string.temproot_mode_switch_hint),

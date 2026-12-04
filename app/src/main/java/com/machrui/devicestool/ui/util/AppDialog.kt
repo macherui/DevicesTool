@@ -1,5 +1,12 @@
 package com.machrui.devicestool.ui.util
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -10,9 +17,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.layout.DialogMotion
+import top.yukonga.miuix.kmp.layout.SheetMotion
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** 与 MIUIX 玻璃组件示例一致的边缘描边（Middle 一档，比库默认的 Small 更明显）。 */
@@ -101,7 +114,89 @@ fun AppDialog(
             summary = summary,
             onDismissRequest = if (dismissible) requestClose else null,
             onDismissFinished = onHideFinished,
+            // OS3 弹窗接官方玻璃动效（javap：WindowDialog 有 motion 形参，DialogMotion.Glass 存在）；
+            // OS4 的 GlassDialog 没有 motion 形参，保持不变。
+            motion = DialogMotion.Glass,
             content = dialogContent,
+        )
+    }
+}
+
+/**
+ * 应用里的**底部弹层**：选择型弹窗（模式单选 / 配对码 / 登录）用它从底部展开。
+ *
+ *  - OS4：[miuix-glass] 的 [GlassBottomSheet]（玻璃面板 + 库内进出场动画；它内部固定用 Glass 动效，
+ *    没有 motion 形参）；
+ *  - OS3：[miuix] 的 [WindowBottomSheet] + [SheetMotion.Glass]。
+ *
+ * 与 [AppDialog] 同一套「动画播完才真正关掉」的排序：首帧把内部 show 从 false 拉到 true，
+ * 关闭时先置 false，官方播完退场后通过 onDismissFinished 回调调用方的 onDismissRequest。
+ * 内容里的「取消 / 关闭」继续用 [LocalAppDialogDismiss]。
+ *
+ * 内容默认**可滚动**（内容长的弹层不会被截断），并且带 [imePadding]：输入法弹出时弹层整体上移，
+ * 不会把输入框挡住。
+ *
+ * @param show 调用方希望弹层可见
+ * @param onDismissRequest 用户请求关闭（拖拽 / 点蒙层 / 返回键 / 内容按钮）；在官方退场动画播完后回调
+ */
+@Composable
+fun AppBottomSheet(
+    show: Boolean,
+    title: String? = null,
+    summary: String? = null,
+    modifier: Modifier = Modifier,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(show) { if (show) visible = true }
+    val requestClose: () -> Unit = { visible = false }
+    val onHideFinished: () -> Unit = { if (!visible) onDismissRequest() }
+    val scrollState = rememberScrollState()
+    val sheetContent: @Composable (PaddingValues) -> Unit = { padding ->
+        CompositionLocalProvider(LocalAppDialogDismiss provides requestClose) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(padding)
+                    .verticalScroll(scrollState)
+                    .imePadding(),
+            ) {
+                if (!summary.isNullOrBlank()) {
+                    Text(
+                        text = summary,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    )
+                }
+                content()
+            }
+        }
+    }
+
+    if (LocalOs4Ui.current) {
+        GlassBottomSheet(
+            onDismissRequest = requestClose,
+            show = visible,
+            backdrop = LocalPageBackdrop.current ?: rememberSurfaceBackdrop(),
+            modifier = modifier,
+            title = title.orEmpty(),
+            onDismissFinished = onHideFinished,
+            // 官方 progressiveBlur / scrollOffset 语义：scrollOffset 是**内容滚动偏移**（调用方提供），
+            // 官方用它判断「内容是否已滚动」来决定头部渐进模糊。
+            scrollOffset = { scrollState.value.toFloat() },
+            content = sheetContent,
+        )
+    } else {
+        WindowBottomSheet(
+            show = visible,
+            modifier = modifier,
+            title = title.orEmpty(),
+            onDismissRequest = requestClose,
+            onDismissFinished = onHideFinished,
+            motion = SheetMotion.Glass,
+            content = { sheetContent(PaddingValues(0.dp)) },
         )
     }
 }

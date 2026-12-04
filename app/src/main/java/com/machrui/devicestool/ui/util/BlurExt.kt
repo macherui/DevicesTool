@@ -7,9 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.machrui.devicestool.logging.AppLog
@@ -36,7 +34,12 @@ object TopBarBlurConfig {
     /** 顶栏 surface 背景混合透明度（0~1），越大栏越实。 */
     const val SurfaceAlpha: Float = 0.3f
 
-    /** 滚动渐显距离（dp）；0 = 顶栏常驻完整模糊。 */
+    /**
+     * 滚动渐显距离（dp）；0 = 顶栏常驻完整模糊。
+     *
+     * 恒为 0 时 [BlurredBar] 里那段 `graphicsLayer { alpha = … }` 永远算成 1f（死分支），已整段删除；
+     * 常量留着，将来要恢复「随滚动渐显」时再接回。
+     */
     val ScrollFadeDistance: Dp = 0.dp
 }
 
@@ -205,21 +208,13 @@ fun BlurredBar(
     content: @Composable () -> Unit,
 ) {
     val blurActive = blurEnabled && backdrop != null
-    val scrollFadePx = with(LocalDensity.current) { TopBarBlurConfig.ScrollFadeDistance.toPx() }
+    // scrollFadePx 恒为 0 → 原来那段 graphicsLayer { alpha = … } 恒等于 1f（死分支），已删除：
+    // 顶栏模糊不再随滚动渐显，渲染与改动前逐像素一致。scrollBehavior 形参保留（调用点仍在传）。
     Box {
         if (blurActive) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer {
-                        alpha = if (scrollFadePx > 0f) {
-                            scrollBehavior?.state
-                                ?.let { (-it.contentOffset / scrollFadePx).coerceIn(0f, 1f) }
-                                ?: 1f
-                        } else {
-                            1f
-                        }
-                    }
                     .progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.machrui.devicestool.adbwireless.PairingPromptState
 import com.machrui.devicestool.adbwireless.WIRELESS_ADB_BLOCK_TAG
@@ -125,6 +126,14 @@ class WirelessAdbScreenshotTest {
         println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
     }
 
+    /** 不推进时钟直接拍（配合 mainClock.autoAdvance = false 拍中间帧）。 */
+    private fun captureScreenNow(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  mid " + bitmap.width + "x" + bitmap.height)
+    }
+
     // ———— 行为 ————
 
     /** 没配对、也没连：区块在，但「开始」禁用（没有 shell 身份，跑必失败）。 */
@@ -235,5 +244,30 @@ class WirelessAdbScreenshotTest {
             codeDialogVisible = true,
         )
         captureScreen("101-temproot-wireless-code-dialog")
+    }
+
+    /** 第 7 条：配对码弹框改成官方底部弹层后的展开 / 收起帧（收起走「取消」）。 */
+    @Test
+    fun codeSheetExpandAndCollapse() {
+        composeRule.mainClock.autoAdvance = false
+        setPage(
+            WirelessAdbState.NotPaired,
+            prompt = PairingPromptState.AwaitingCode(37123),
+            codeDialogVisible = true,
+        )
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureScreenNow("131-temproot-wireless-sheet-expand-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureScreenNow("132-temproot-wireless-sheet-expanded")
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(100)
+        captureScreenNow("133-temproot-wireless-sheet-collapse-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureScreenNow("134-temproot-wireless-sheet-collapsed")
+        composeRule.mainClock.autoAdvance = true
     }
 }

@@ -72,6 +72,7 @@ import com.machrui.devicestool.romquery.RomQueryNotice
 import com.machrui.devicestool.romquery.RomQueryState
 import com.machrui.devicestool.ui.component.MiuixDropdown
 import com.machrui.devicestool.ui.util.AppCard
+import com.machrui.devicestool.ui.util.AppBottomSheet
 import com.machrui.devicestool.ui.util.AppDialog
 import com.machrui.devicestool.ui.util.PageScaffold
 import com.machrui.devicestool.ui.util.firstCard
@@ -1388,7 +1389,7 @@ internal fun RomLoginDialog(
     // 标题 / 摘要 / 表单全部由 [RomLoginUiState.stage] 决定：同一个 [AppDialog] 里
     // 只有一套表单，验证码阶段不存在「底下的账号密码框」。
     val twoFactor = login.stage == RomLoginStage.TwoFactor
-    AppDialog(
+    AppBottomSheet(
         show = true,
         title = stringResource(
             if (twoFactor) R.string.rom_login_two_factor_title else R.string.rom_login_title,

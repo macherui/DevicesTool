@@ -20,10 +20,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import androidx.test.core.app.ApplicationProvider
 import com.machrui.devicestool.data.LocalSettingsStore
 import com.machrui.devicestool.data.SettingsStore
@@ -74,6 +80,14 @@ class DialogScreenshotTest {
         val file = File(outDir, "$name.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("[screenshot] ${file.absolutePath}  ${bitmap.width}x${bitmap.height}")
+    }
+
+    /** 不推进时钟直接拍（配合 mainClock.autoAdvance = false 拍中间帧）。 */
+    private fun captureNow(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outDir, "$name.png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] ${file.absolutePath}  mid ${bitmap.width}x${bitmap.height}")
     }
 
     /** 假的「页面」：彩色渐变 + 几行文字，被记录层记下来给玻璃弹窗采样。 */
@@ -200,5 +214,70 @@ class DialogScreenshotTest {
             }
         }
         capture("33-dialog-over-bottom-bar")
+    }
+
+    /**
+     * 第 7 条：登录弹窗改成官方底部弹层（GlassBottomSheet）后的展开 / 收起帧。
+     *
+     * 收起走「点蒙层」：登录弹层内容里没有取消按钮，关闭只能靠拖拽 / 点蒙层 / 返回键。
+     */
+    @Test
+    fun loginSheetExpandAndCollapse() {
+        val dismissed = mutableStateOf(false)
+        composeRule.setContent {
+            DevicesToolTheme {
+                val backdrop = rememberLayerBackdrop()
+                Scaffold {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop),
+                    ) {
+                        FakePage()
+                    }
+                    CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+                        if (!dismissed.value) {
+                            RomLoginDialog(
+                                login = RomLoginUiState(
+                                    showDialog = true,
+                                    account = "13800138000",
+                                    password = "hunter2hunter2",
+                                ),
+                                onDismiss = { dismissed.value = true },
+                                onAccountChange = {},
+                                onPasswordChange = {},
+                                onGlobalChange = {},
+                                onSavePasswordChange = {},
+                                onSubmit = {},
+                                onSelectTwoFactor = {},
+                                onTicketChange = {},
+                                onSubmitTicket = {},
+                                onBackToCredentials = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureNow("34-login-sheet-expand-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("35-login-sheet-expanded")
+        // 点弹层上方的蒙层
+        composeRule.onRoot().performTouchInput { click(Offset(600f, 60f)) }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(100)
+        captureNow("36-login-sheet-collapse-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("37-login-sheet-collapsed")
+        composeRule.mainClock.autoAdvance = true
+        assertTrue(
+            "弹层收起后账号输入框应当消失",
+            composeRule.onAllNodesWithText("13800138000").fetchSemanticsNodes().isEmpty(),
+        )
     }
 }

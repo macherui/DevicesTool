@@ -2,13 +2,22 @@ package com.machrui.devicestool.ui.screen
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.machrui.devicestool.flash.BackupErrorKind
 import com.machrui.devicestool.flash.BackupProgress
@@ -16,6 +25,7 @@ import com.machrui.devicestool.flash.BackupResult
 import com.machrui.devicestool.flash.BackupUiState
 import com.machrui.devicestool.flash.FlashUiState
 import com.machrui.devicestool.ui.theme.DevicesToolTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +58,14 @@ class PartitionBackupScreenshotTest {
         val file = File(outDir, name + ".png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
+    }
+
+    /** 不推进时钟直接拍（配合 mainClock.autoAdvance = false 拍中间帧）。 */
+    private fun captureNow(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  mid " + bitmap.width + "x" + bitmap.height)
     }
 
     /** 只截一张卡（先滚到它）：搜索框与过滤结果都在「勾选要备份的分区」那张卡里。 */
@@ -387,5 +405,88 @@ class PartitionBackupScreenshotTest {
             }
         }
         capture("75-ak3-kernel-reject")
+    }
+
+    /** 备份段（不含搜索状态）：给下面两条用例复用。 */
+    @Composable
+    private fun BackupPage(
+        selection: Set<String> = setOf("system_a", "vendor_a"),
+        onToggle: (String) -> Unit = {},
+    ) {
+        DevicesToolTheme {
+            PartitionScreen(
+                partitions = manyPartitions(),
+                partitionsLoading = false,
+                onReloadPartitions = {},
+                bottomPadding = 0.dp,
+                flashState = FlashUiState(),
+                log = "",
+                running = false,
+                selectedPartition = "boot_a",
+                onSelectPartition = {},
+                imageUri = null,
+                imageInfo = null,
+                onPickImage = {},
+                verifyAfterFlash = true,
+                onVerifyChange = {},
+                onRequestFlash = {},
+                backupState = BackupUiState(),
+                backupSelection = selection,
+                onToggleBackupPartition = onToggle,
+                onSelectAllPartitions = {},
+                onClearBackupSelection = {},
+                onStartBackup = {},
+                onCancelBackup = {},
+                initialSection = PartitionSection.BACKUP,
+            )
+        }
+    }
+
+    /**
+     * 第 8 条：官方搜索浮层（GlassSearchOverlay）展开 / 输入过滤 / 收起。
+     *
+     * 收起靠点搜索栏右端的官方关闭图标（closeIcon）。
+     */
+    @Test
+    fun backupSearchOverlayExpandFilterAndCollapse() {
+        composeRule.setContent { BackupPage() }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        // 收起态的入口：点一下展开官方浮层
+        composeRule.onAllNodesWithText("Search partitions").onFirst().performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureNow("79-backup-search-overlay-expand-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("80-backup-search-overlay-expanded")
+        // 输入即过滤：浮层里只剩 system_*（4 项），计数行「4 / 20 partitions」
+        composeRule.onNode(hasSetTextAction()).performTextInput("system")
+        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.waitForIdle()
+        captureNow("81-backup-search-overlay-filtered")
+        // 收起：点搜索栏右端的关闭图标
+        val field = composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        composeRule.onRoot().performTouchInput {
+            click(Offset(field.right + 48f, field.center.y))
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureNow("82-backup-search-overlay-collapse-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("83-backup-search-overlay-collapsed")
+        composeRule.mainClock.autoAdvance = true
+    }
+
+    /** 收起态下官方浮层不能挡住卡片：勾选分区仍然生效。 */
+    @Test
+    fun collapsedSearchOverlayDoesNotBlockTheCard() {
+        val toggled = mutableListOf<String>()
+        composeRule.setContent { BackupPage(selection = emptySet(), onToggle = { toggled += it }) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("boot_a").performClick()
+        composeRule.waitForIdle()
+        assertEquals("收起态下勾选分区应当仍然生效", listOf("boot_a"), toggled)
     }
 }

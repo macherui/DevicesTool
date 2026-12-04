@@ -19,6 +19,7 @@ import com.machrui.devicestool.R
 import com.machrui.devicestool.ui.component.InfoRow
 import com.machrui.devicestool.ui.component.RowDivider
 import com.machrui.devicestool.ui.component.SettingsText
+import com.machrui.devicestool.ui.util.AppBottomSheet
 import com.machrui.devicestool.ui.util.AppDialog
 import com.machrui.devicestool.ui.util.LocalAppDialogDismiss
 import top.yukonga.miuix.kmp.basic.Button
@@ -261,7 +262,7 @@ fun WirelessAdbChannelBlock(
 }
 
 /**
- * 配对码输入弹框。
+ * 配对码输入弹层（官方 [AppBottomSheet]，从底部展开）。
  *
  * 只做三件事：收 6 位码、确认、取消；校验仍在 [WirelessAdbPairingCode]（纯 JVM 单测覆盖），
  * 这里不重复实现一遍规则（否则两处规则迟早会不一致）。
@@ -272,9 +273,8 @@ private fun PairingCodeDialog(
     onConfirm: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val dismiss = LocalAppDialogDismiss.current
     val code = rememberTextFieldState("")
-    AppDialog(
+    AppBottomSheet(
         show = true,
         title = stringResource(R.string.adbwireless_code_dialog_title),
         summary = if (port != null) {
@@ -285,6 +285,9 @@ private fun PairingCodeDialog(
         onDismissRequest = onCancel,
         modifier = Modifier.testTag(WIRELESS_ADB_CODE_DIALOG_TAG),
     ) {
+        // 「取消」走官方弹层的关闭请求：先播退场动画，播完才回调 onCancel（与模式弹层同一套）。
+        // 改动前这个 dismiss 是在弹层**外面**读的（恒为 null），「取消」直接调 onCancel → 页面整块摘掉弹层。
+        val dismiss = LocalAppDialogDismiss.current
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             TextField(
                 state = code,

@@ -54,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.glass.GlassMotion
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
@@ -374,8 +375,9 @@ private fun reasonText(reason: HwMissingReason?): String = when (reason) {
  * - 箭头不是自绘的：用的是 [ArrowPreference] 内部画的那个官方符号（`MiuixIcons.Symbol.Next` +
  *   `SymbolWeights.Light`），盒子尺寸也照它的写法（外 12 × 32、内 10 × 16），所以收起时与
  *   相邻的 [ArrowPreference] 行（「刷新」「复制原始内容」）逐像素一致。
- * - 箭头随展开状态转 90°（收起 › → 展开 ⌄）。旋转只用 [animateFloatAsState] 的**默认**弹簧，
- *   不写任何曲线 / 时长；内容的展开 / 收起交给 [FoldUnder]（设置页 Monet 那一组用的同一个组件）。
+ * - 箭头随展开状态转 90°（收起 › → 展开 ⌄）。旋转用官方 [GlassMotion.default] token
+ *   （javap 核对：spring(dampingRatio = 0.95, stiffness = (2π/0.35)² ≈ 322)，比 Compose 默认弹簧更软）；
+ *   内容的展开 / 收起交给 [FoldUnder]（设置页 Monet 那一组用的同一个组件）。
  * - 行内边距仍是 [SettingsRowPadding]，标题 / 摘要字号由官方组件按 `MiuixTheme.textStyles` 取。
  */
 @Composable
@@ -385,7 +387,10 @@ private fun DetailToggleRow(
     expanded: Boolean,
     onClick: () -> Unit,
 ) {
-    val arrowDegrees by animateFloatAsState(targetValue = if (expanded) 90f else 0f)
+    val arrowDegrees by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = GlassMotion.default(),
+    )
     BasicComponent(
         title = title,
         summary = summary,

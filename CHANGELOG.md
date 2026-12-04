@@ -1,5 +1,24 @@
 # 更新日志
 
+## v2.13（2026-12-05）
+
+### 变更：动效与交互统一到官方 MIUIX 组件
+
+- 清理两处死代码：未使用的 OverlayDialog import、OS3 顶栏恒为 1f 的 alpha 分支（新增逐像素对比测试证明渲染不变）
+- 探测明细折叠箭头改用官方 GlassMotion.default() 弹簧
+- OS3 弹窗接入官方 DialogMotion.Glass（OS4 GlassDialog 无该形参，保持不变）
+- 下层模糊、tab 切换、覆盖层进出、关于页覆盖层的淡入淡出与缩放改用官方 GlassMotion token；滑入位移无对应 token，保留原时长与位移、仅换官方 SinOutEasing
+- 底栏显隐改用 GlassNavigationBar(visible = …) 官方动画（保留 UseOfficialNavBarVisibility 开关可回退；OS3 无该形参保持原逻辑）
+- 模式选择、配对码、ROM 登录三个弹窗改为底部弹层（OS4 GlassBottomSheet / OS3 WindowBottomSheet + SheetMotion.Glass），内容可滚动并处理输入法
+- 分区备份搜索框改用官方 GlassSearchOverlay（过滤语义不变：过滤不改已选集合、全选只作用于当前结果）
+
+### 已知需真机确认
+
+- 底栏显隐是否有闪动（有则把 UseOfficialNavBarVisibility 改为 false）
+- 官方 fade token 仅 80/150ms，新页在滑动初期即完全显形；若觉得突兀可把 BaseCoveredBlurLegacyDurationMs 改回 252
+- 底部弹层在输入法弹出时的遮挡情况、OS3 设备上的整条链路
+
+
 
 ## v2.12（2026-12-05）
 

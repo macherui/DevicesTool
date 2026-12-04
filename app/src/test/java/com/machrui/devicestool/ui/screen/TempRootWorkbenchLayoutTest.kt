@@ -130,6 +130,14 @@ class TempRootWorkbenchLayoutTest {
         println("[screenshot] " + file.absolutePath + "  " + bitmap.width + "x" + bitmap.height)
     }
 
+    /** 不推进时钟直接拍（配合 mainClock.autoAdvance = false 拍中间帧）。 */
+    private fun captureNow(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outDir, name + ".png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] " + file.absolutePath + "  mid " + bitmap.width + "x" + bitmap.height)
+    }
+
     /** 有状态宿主：模式由本用例持有，[onModeChange] 记录最后一次选择。 */
     private fun setPage(
         facts: DeviceFacts = supportedFacts,
@@ -278,6 +286,28 @@ class TempRootWorkbenchLayoutTest {
         setPage(initialMode = TempRootMode.Root, rootAvailable = false)
         composeRule.onNodeWithText("Mode").performClick()
         capture("111-temproot-workbench-mode-dialog")
+    }
+
+    /** 第 7 条：模式单选改成官方底部弹层后的展开 / 收起帧（收起走「取消」）。 */
+    @Test
+    fun modeSheetExpandAndCollapse() {
+        setPage(initialMode = TempRootMode.Root, rootAvailable = false)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("Mode").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureNow("115-temproot-mode-sheet-expand-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("116-temproot-mode-sheet-expanded")
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(100)
+        captureNow("117-temproot-mode-sheet-collapse-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("118-temproot-mode-sheet-collapsed")
+        composeRule.mainClock.autoAdvance = true
     }
 
     /**

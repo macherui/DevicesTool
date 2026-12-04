@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
@@ -83,11 +84,23 @@ class ScreenshotTest {
         println("[screenshot] ${file.absolutePath}  ${bitmap.width}x${bitmap.height}")
     }
 
-    private fun setMainContent() {
+    /** 不推进时钟直接拍：配合 mainClock.autoAdvance = false 拍**中间帧**。 */
+    private fun captureNow(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outDir, "$name.png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("[screenshot] ${file.absolutePath}  mid ${bitmap.width}x${bitmap.height}")
+    }
+
+    private fun setMainContent(configure: (SettingsStore) -> Unit = {}) {
         composeRule.setContent {
-            val store = remember { SettingsStore(context) }
-            // 完成状态模拟为已走过 OOBE，直接进主界面
-            store.completeOobe()
+            val store = remember {
+                SettingsStore(context).also {
+                    // 完成状态模拟为已走过 OOBE，直接进主界面
+                    it.completeOobe()
+                    configure(it)
+                }
+            }
             CompositionLocalProvider(LocalSettingsStore provides store) {
                 DevicesToolTheme(settings = store.settings) {
                     MainScreen(FlashingViewModel(FlasherRepository(context)))
@@ -395,6 +408,79 @@ class ScreenshotTest {
             click(androidx.compose.ui.geometry.Offset(width / 2f, height * 0.18f))
         }
         capture("11-partition-picker")
+    }
+
+    // ———— 动画审计（第 5 / 6 条）：中间帧与落定帧 ————
+
+    /**
+     * tab 切换：中间帧（120ms）与落定帧。
+     *
+     * 淡入淡出 / 缩放已换成官方 GlassMotion token，滑动位移与时长保留（曲线换 SinOutEasing）。
+     */
+    @Test
+    fun tabSwitchMidFrameAndSettled() {
+        setMainContent()
+        composeRule.mainClock.autoAdvance = false
+        openTab("Features")
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureNow("16-tab-switch-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("17-tab-switch-settled")
+        composeRule.mainClock.autoAdvance = true
+    }
+
+    /**
+     * 覆盖层进 / 出：关掉「一镜到底」走 overlayEnter / overlayExit（滑入 1/7 幅、252ms）。
+     */
+    @Test
+    fun overlayEnterAndExitFrames() {
+        setMainContent { store -> store.update { it.copy(seamlessAnimation = false) } }
+        openTab("Features")
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onAllNodesWithText("Partition flash / backup").onFirst().performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(120)
+        captureNow("18-overlay-enter-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("19-overlay-enter-settled")
+        // 关闭：点覆盖页自己的返回键
+        composeRule.onAllNodesWithContentDescription("Back").onLast().performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(100)
+        captureNow("20-overlay-exit-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("21-overlay-exit-settled")
+        composeRule.mainClock.autoAdvance = true
+    }
+
+    /**
+     * 底栏显隐（官方 GlassNavigationBar(visible = …) / navShowHide 弹簧）：隐藏中间帧、隐藏落定帧、
+     * 出现中间帧、出现落定帧。
+     */
+    @Test
+    fun bottomBarShowHideFrames() {
+        setMainContent { store -> store.update { it.copy(seamlessAnimation = false) } }
+        openTab("Features")
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onAllNodesWithText("Partition flash / backup").onFirst().performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(80)
+        captureNow("22-bottom-bar-hiding-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("23-bottom-bar-hidden")
+        composeRule.onAllNodesWithContentDescription("Back").onLast().performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(80)
+        captureNow("26-bottom-bar-showing-mid")
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.waitForIdle()
+        captureNow("27-bottom-bar-shown")
+        composeRule.mainClock.autoAdvance = true
     }
 
     private companion object {
