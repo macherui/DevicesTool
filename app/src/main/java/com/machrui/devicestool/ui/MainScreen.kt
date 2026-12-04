@@ -79,7 +79,9 @@ import com.machrui.devicestool.ui.component.RebootDialog
 import com.machrui.devicestool.ui.component.RebootIcon
 import com.machrui.devicestool.ui.screen.AboutScreen
 import com.machrui.devicestool.ui.screen.FeaturesScreen
+import com.machrui.devicestool.hwprobe.HwProbeRepository
 import com.machrui.devicestool.ui.screen.HomeScreen
+import com.machrui.devicestool.ui.screen.HwProbeScreen
 import com.machrui.devicestool.ui.screen.LogScreen
 import com.machrui.devicestool.ui.screen.SettingsScreen
 import com.machrui.devicestool.updater.ApkUpdater
@@ -365,6 +367,14 @@ fun MainScreen(
     val partitions by viewModel.partitions.collectAsState()
     val partitionsLoading by viewModel.partitionsLoading.collectAsState()
     val rootState by viewModel.rootState.collectAsState()
+    // RAM/ROM 厂商探测：root 就绪后后台跑一次，主页摘要与「RAM/ROM 厂商」页共用同一份报告
+    val hwProbe by HwProbeRepository.state.collectAsState()
+    val hwAppContext = LocalContext.current.applicationContext
+    LaunchedEffect(rootState) {
+        if (rootState == com.machrui.devicestool.flash.RootUiState.Granted) {
+            HwProbeRepository.refresh(hwAppContext, force = false)
+        }
+    }
     // Bootloader 解锁状态（无 root 也能读）：主页状态卡展示，刷写入口用它做前置校验
     val bootloaderInfo by viewModel.bootloader.collectAsState()
     val privilegeNotice by viewModel.privilegeNotice.collectAsState()
@@ -913,6 +923,7 @@ fun MainScreen(
                                 partitionCount = partitions.size,
                                 hasRustEngine = hasRustEngine,
                                 appVersion = appVersion,
+                                hwSummary = hwProbe.report?.summary(),
                                 topPadding = topPadding,
                                 bottomPadding = bottomPadding,
                                 topBarActions = {
@@ -943,6 +954,8 @@ fun MainScreen(
                                 onOpenDeveloperOptions = { openFeature(7) },
                                 // 8 = 临时 Root（可选高级功能，默认不跑，每次都要二次确认）
                                 onOpenTempRoot = { openFeature(8) },
+                                // 9 = RAM/ROM 厂商（只读探测）
+                                onOpenHwProbe = { openFeature(9) },
                             )
 
                             else -> SettingsScreen(
@@ -1242,6 +1255,29 @@ fun MainScreen(
                                     onMessage = { text ->
                                         scope.launch { snackbarHostState.showSnackbar(text) }
                                     },
+                                )
+                            }
+
+                            // 9 = RAM/ROM 厂商（只读探测）：与其它功能页同一套覆盖层 /
+                            // 预测性返回 / 一镜到底规则。页内不做任何探测，只读仓库里的报告。
+                            9 -> FeatureWindow(
+                                onDismiss = { closeFeature(9) },
+                                predictiveBackEnabled = overlayMomentumBackEnabled,
+                                backEnabled = !overlayClosing,
+                                predictiveBackMaxProgress = predictiveBackMaxProgress,
+                            ) {
+                                HwProbeScreen(
+                                    report = hwProbe.report,
+                                    loading = hwProbe.loading,
+                                    error = hwProbe.error,
+                                    onRefresh = {
+                                        scope.launch { HwProbeRepository.refresh(hwAppContext) }
+                                    },
+                                    onBack = { closeFeature(9) },
+                                    onMessage = { text ->
+                                        scope.launch { snackbarHostState.showSnackbar(text) }
+                                    },
+                                    bottomPadding = bottomPadding,
                                 )
                             }
 

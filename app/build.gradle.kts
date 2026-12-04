@@ -6,7 +6,7 @@ plugins {
 }
 
 /** versionName 的唯一来源：defaultConfig 与 APK 文件名（DevicesTool-<版本>-<变体>.apk）都用它。 */
-val appVersionName = "2.11"
+val appVersionName = "2.12"
 
 android {
     namespace = "com.machrui.devicestool"
@@ -19,7 +19,7 @@ android {
         applicationId = "com.machrui.devicestool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 16
+        versionCode = 17
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

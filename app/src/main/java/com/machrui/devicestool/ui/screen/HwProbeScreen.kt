@@ -1,0 +1,448 @@
+package com.machrui.devicestool.ui.screen
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.machrui.devicestool.R
+import com.machrui.devicestool.hwprobe.HwCapacity
+import com.machrui.devicestool.hwprobe.HwCapacityInfo
+import com.machrui.devicestool.hwprobe.HwCapacityKind
+import com.machrui.devicestool.hwprobe.HwField
+import com.machrui.devicestool.hwprobe.HwMissingReason
+import com.machrui.devicestool.hwprobe.HwProbeAttempt
+import com.machrui.devicestool.hwprobe.HwProbeDiagnostics
+import com.machrui.devicestool.hwprobe.HwProbeKind
+import com.machrui.devicestool.hwprobe.HwProbeReport
+import com.machrui.devicestool.hwprobe.HwRomInfo
+import com.machrui.devicestool.hwprobe.HwVendor
+import com.machrui.devicestool.hwprobe.HwVendorCodes
+import com.machrui.devicestool.ui.component.InfoRow
+import com.machrui.devicestool.ui.component.SettingsRowPadding
+import com.machrui.devicestool.ui.component.SettingsText
+import com.machrui.devicestool.ui.util.AppCard
+import com.machrui.devicestool.ui.util.FoldUnder
+import com.machrui.devicestool.ui.util.PageScaffold
+import com.machrui.devicestool.ui.util.nextCard
+import com.machrui.devicestool.ui.util.pageColumn
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 缺失原因 / 失败原文在页面上最多显示多少字符（完整原文在「探测明细」与诊断文本里）。 */
+private const val DETAIL_LIMIT = 400
+
+/**
+ * 「RAM/ROM 厂商」识别页（功能 → 工具 → RAM/ROM 厂商）。
+ *
+ * 全部内容来自 [HwProbeReport]（由 [com.machrui.devicestool.hwprobe.HwProbeRunner] 探测得到），
+ * 页面本身**不做任何探测、也不猜任何值**：取不到就显示「未获取」并写明原因。
+ *
+ * 分块：数据来源 → RAM → ROM → 原始内容（可复制）→ 探测明细（**默认收起**，点标题行展开；
+ * 每个试过的路径 × 执行域：是否存在 / 是否可读 / 错误原文 / 前 200 字符）→ 底部「复制诊断信息」。
+ * 折叠只影响页面显示：诊断文本始终包含完整明细。
+ *
+ * @param report 探测报告；null = 还没探测过
+ * @param loading 是否正在探测（「刷新」禁用）
+ * @param onRefresh 重新探测
+ * @param error 探测本身抛异常时的原文（没有报告时显示）
+ */
+@Composable
+fun HwProbeScreen(
+    report: HwProbeReport?,
+    loading: Boolean,
+    onRefresh: () -> Unit,
+    onBack: () -> Unit = {},
+    onMessage: (String) -> Unit = {},
+    bottomPadding: Dp = 0.dp,
+    error: String? = null,
+) {
+    val context = LocalContext.current
+    val deviceHeader = remember {
+        Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE +
+            " (API " + Build.VERSION.SDK_INT + ")"
+    }
+    // 「探测明细」默认收起：20+ 行全摊开会把页面撑得很长。页面内状态即可，不持久化。
+    var detailExpanded by remember { mutableStateOf(false) }
+
+    fun copy(label: String, text: String, messageRes: Int) {
+        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        manager?.setPrimaryClip(ClipData.newPlainText(label, text))
+        onMessage(context.getString(messageRes))
+    }
+
+    PageScaffold(
+        title = stringResource(R.string.hwprobe_title),
+        subtitle = stringResource(R.string.hwprobe_subtitle),
+        onBack = onBack,
+        extraBottomPadding = bottomPadding,
+    ) {
+        pageColumn {
+            Spacer(Modifier.height(12.dp))
+
+            // —— 数据来源 ——
+            SmallTitle(text = stringResource(R.string.hwprobe_section_sources))
+            AppCard(modifier = Modifier.nextCard()) {
+                if (report == null) {
+                    InfoRow(
+                        stringResource(R.string.hwprobe_sources_label),
+                        when {
+                            loading -> stringResource(R.string.hwprobe_loading)
+                            !error.isNullOrBlank() -> error
+                            else -> stringResource(R.string.hwprobe_no_report)
+                        },
+                    )
+                } else {
+                    InfoRow(
+                        stringResource(R.string.hwprobe_sources_label),
+                        if (report.sources.isEmpty()) {
+                            stringResource(R.string.hwprobe_sources_none)
+                        } else {
+                            report.sources.joinToString("\n")
+                        },
+                    )
+                    InfoRow(stringResource(R.string.hwprobe_domains_label), domainsText(report))
+                    InfoRow(
+                        stringResource(R.string.hwprobe_vendor_table_label),
+                        stringResource(R.string.hwprobe_vendor_table, HwVendorCodes.tableText()),
+                    )
+                }
+                InfoRow(stringResource(R.string.hwprobe_hint_label), stringResource(R.string.hwprobe_hint))
+                ArrowPreference(
+                    title = stringResource(R.string.hwprobe_refresh),
+                    summary = if (loading) {
+                        stringResource(R.string.hwprobe_loading)
+                    } else {
+                        stringResource(R.string.hwprobe_refresh_summary)
+                    },
+                    enabled = !loading,
+                    onClick = onRefresh,
+                    insideMargin = SettingsRowPadding,
+                )
+            }
+
+            if (report != null) {
+                // —— RAM ——
+                SmallTitle(text = stringResource(R.string.hwprobe_section_ram))
+                AppCard(modifier = Modifier.nextCard()) {
+                    InfoRow(stringResource(R.string.hwprobe_field_vendor), vendorText(report.ram.vendor))
+                    InfoRow(stringResource(R.string.hwprobe_field_code), codeText(report.ram.vendor))
+                    InfoRow(stringResource(R.string.hwprobe_field_capacity), capacityText(report.ram.capacity))
+                }
+
+                // —— ROM ——
+                SmallTitle(text = stringResource(R.string.hwprobe_section_rom))
+                AppCard(modifier = Modifier.nextCard()) {
+                    InfoRow(stringResource(R.string.hwprobe_field_vendor), romVendorText(report))
+                    InfoRow(stringResource(R.string.hwprobe_field_code), codeText(report.rom.vendor))
+                    InfoRow(stringResource(R.string.hwprobe_field_capacity), romCapacityText(report.rom))
+                    InfoRow(stringResource(R.string.hwprobe_field_model), fieldText(report.rom.model))
+                    InfoRow(stringResource(R.string.hwprobe_field_firmware), fieldText(report.rom.firmware))
+                }
+
+                // —— 原始内容（可复制）——
+                SmallTitle(text = stringResource(R.string.hwprobe_section_raw))
+                AppCard(modifier = Modifier.nextCard()) {
+                    val raw = report.rawText()
+                    Text(
+                        text = raw.ifBlank { stringResource(R.string.hwprobe_raw_empty) },
+                        style = SettingsText.summary(),
+                        fontFamily = FontFamily.Monospace,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(SettingsRowPadding),
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.hwprobe_copy_raw),
+                        enabled = raw.isNotBlank(),
+                        onClick = { copy("hwprobe-raw", raw, R.string.hwprobe_raw_copied) },
+                        insideMargin = SettingsRowPadding,
+                    )
+                }
+
+                // —— 探测明细（默认收起；标题行可点，展开动画与设置页 FoldUnder 完全一致）——
+                AppCard(modifier = Modifier.nextCard()) {
+                    DetailToggleRow(
+                        title = stringResource(R.string.hwprobe_section_detail_count, report.attempts.size),
+                        summary = stringResource(
+                            if (detailExpanded) R.string.hwprobe_detail_collapse else R.string.hwprobe_detail_expand,
+                        ),
+                        expanded = detailExpanded,
+                        onClick = { detailExpanded = !detailExpanded },
+                    )
+                    FoldUnder(visible = detailExpanded) {
+                        Column {
+                            report.attempts.forEach { attempt -> AttemptRow(attempt) }
+                        }
+                    }
+                }
+
+                // —— 底部：复制诊断信息（全部探测结果拼成一段文本，不含敏感信息）——
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 4.dp, bottom = 12.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+                            val text = HwProbeDiagnostics.build(report, deviceHeader, timestamp)
+                            copy("hwprobe-diagnostics", text, R.string.hwprobe_diag_copied)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text(stringResource(R.string.hwprobe_copy_diag))
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** 执行域一行一个：可用（uid=N）/ 不可用（原因）。 */
+@Composable
+private fun domainsText(report: HwProbeReport): String {
+    val lines = report.domains.map { status ->
+        status.domain.label + "：" + if (status.available) {
+            stringResource(R.string.hwprobe_domain_ok, status.detail)
+        } else {
+            stringResource(R.string.hwprobe_domain_unavailable, status.detail)
+        }
+    }
+    return lines.joinToString("\n")
+}
+
+@Composable
+private fun vendorText(vendor: HwVendor): String = when {
+    vendor.name != null ->
+        vendor.name + "\n" + stringResource(R.string.hwprobe_source_line, vendor.source.orEmpty())
+
+    vendor.rawCode != null && vendor.code != null ->
+        stringResource(R.string.hwprobe_unknown_vendor, vendor.rawCode) + "\n" +
+            stringResource(R.string.hwprobe_source_line, vendor.source.orEmpty())
+
+    vendor.rawCode != null -> missingText(HwMissingReason.ParseFailed, vendor.rawCode)
+    else -> missingText(vendor.reason, vendor.detail)
+}
+
+/** ROM 厂商：优先映射表名字；代码未知 / 没有代码时退回 sysfs vendor 原值（并注明它是原值）。 */
+@Composable
+private fun romVendorText(report: HwProbeReport): String {
+    val vendor = report.rom.vendor
+    val text = report.rom.vendorText.value
+    return when {
+        vendor.name != null || (vendor.rawCode != null && vendor.code != null) -> {
+            val sysfs = if (text != null) {
+                "\n" + stringResource(R.string.hwprobe_sysfs_vendor_line, text)
+            } else {
+                ""
+            }
+            vendorText(vendor) + sysfs
+        }
+
+        text != null ->
+            text + "\n" + stringResource(R.string.hwprobe_source_line, report.rom.vendorText.source.orEmpty())
+
+        else -> missingText(vendor.reason, vendor.detail)
+    }
+}
+
+@Composable
+private fun codeText(vendor: HwVendor): String = when {
+    vendor.rawCode != null && vendor.code != null -> {
+        val normalized = HwVendorCodes.hex(vendor.code)
+        // 只给规范化写法；原文不同时另起一行标「原值」，不用「=」并列
+        val raw = if (vendor.rawCode == normalized) {
+            ""
+        } else {
+            "\n" + stringResource(R.string.hwprobe_code_raw_line, vendor.rawCode)
+        }
+        normalized + raw + "\n" + stringResource(R.string.hwprobe_source_line, vendor.source.orEmpty())
+    }
+
+    vendor.rawCode != null ->
+        vendor.rawCode + "（" + stringResource(R.string.hwprobe_reason_parse_failed) + "）"
+
+    else -> missingText(vendor.reason, vendor.detail)
+}
+
+/** 容量：精确字节数同时给出 10^9 与 2^30 两种换算；文本原值不替它选口径，两种都列出来。 */
+@Composable
+private fun capacityText(field: HwField<HwCapacityInfo>): String {
+    val cap = field.value ?: return missingText(field.reason, field.detail)
+    val bytes = cap.bytes
+    val base = if (bytes != null) {
+        stringResource(R.string.hwprobe_capacity_gb, HwCapacity.formatDecimalGb(bytes)) + " · " +
+            stringResource(R.string.hwprobe_capacity_gib, HwCapacity.formatBinaryGib(bytes)) + " · " +
+            stringResource(R.string.hwprobe_capacity_bytes, HwCapacity.formatBytes(bytes))
+    } else {
+        val nominal = cap.nominalGb ?: return missingText(HwMissingReason.ParseFailed, "")
+        val decimal = HwCapacity.bytesFromDecimalGb(nominal) ?: 0L
+        val binary = HwCapacity.bytesFromBinaryGib(nominal) ?: 0L
+        stringResource(R.string.hwprobe_capacity_nominal_label) + " " +
+            stringResource(R.string.hwprobe_capacity_nominal, HwCapacity.formatNominalGb(nominal)) + "；" +
+            stringResource(R.string.hwprobe_capacity_nominal_decimal, HwCapacity.formatBytes(decimal)) + "，" +
+            stringResource(R.string.hwprobe_capacity_nominal_binary, HwCapacity.formatBytes(binary))
+    }
+    val note = if (cap.kind == HwCapacityKind.MemTotal) {
+        "\n" + stringResource(R.string.hwprobe_memtotal_note)
+    } else {
+        ""
+    }
+    return base + note + "\n" + stringResource(R.string.hwprobe_source_line, cap.source)
+}
+
+/** ROM 容量：U: 行给的是标称值时，把块设备的实际字节数也列出来（各注来源）。 */
+@Composable
+private fun romCapacityText(rom: HwRomInfo): String {
+    val primary = capacityText(rom.capacity)
+    if (rom.capacity.value?.kind != HwCapacityKind.Text) return primary
+    val block = rom.blockCapacity
+    val blockText = block.value?.let { capacityText(block) } ?: missingText(block.reason, block.detail)
+    return primary + "\n" + stringResource(R.string.hwprobe_capacity_block_label) + " " + blockText
+}
+
+@Composable
+private fun fieldText(field: HwField<String>): String {
+    val value = field.value ?: return missingText(field.reason, field.detail)
+    return value + "\n" + stringResource(R.string.hwprobe_source_line, field.source.orEmpty())
+}
+
+/** 「未获取（原因）」+ 失败原文（截断到 [DETAIL_LIMIT]）。 */
+@Composable
+private fun missingText(reason: HwMissingReason?, detail: String): String {
+    val base = stringResource(R.string.hwprobe_not_available) + "（" + reasonText(reason) + "）"
+    return if (detail.isBlank()) base else base + "\n" + clip(detail)
+}
+
+@Composable
+private fun reasonText(reason: HwMissingReason?): String = when (reason) {
+    HwMissingReason.NoRoot -> stringResource(R.string.hwprobe_reason_no_root)
+    HwMissingReason.NodeMissing -> stringResource(R.string.hwprobe_reason_missing)
+    HwMissingReason.ReadEnoent -> stringResource(R.string.hwprobe_reason_enoent)
+    HwMissingReason.ReadFailed -> stringResource(R.string.hwprobe_reason_read_failed)
+    HwMissingReason.Empty -> stringResource(R.string.hwprobe_reason_empty)
+    HwMissingReason.Timeout -> stringResource(R.string.hwprobe_reason_timeout)
+    HwMissingReason.LaunchFailed -> stringResource(R.string.hwprobe_reason_launch_failed)
+    HwMissingReason.NotProvided -> stringResource(R.string.hwprobe_reason_not_provided)
+    HwMissingReason.ParseFailed -> stringResource(R.string.hwprobe_reason_parse_failed)
+    null -> stringResource(R.string.hwprobe_reason_unknown)
+}
+
+/**
+ * 「探测明细」标题行：点一下展开 / 收起（默认收起，状态在 [HwProbeScreen] 里用 `remember` 保存）。
+ *
+ * - 行本体是官方 [BasicComponent]：[ArrowPreference] 就是它再加一个**固定朝右**的箭头，
+ *   而那个箭头画死在组件内部、既拿不到也转不动；要让箭头随状态转，就只能自己放这一枚。
+ * - 箭头不是自绘的：用的是 [ArrowPreference] 内部画的那个官方符号（`MiuixIcons.Symbol.Next` +
+ *   `SymbolWeights.Light`），盒子尺寸也照它的写法（外 12 × 32、内 10 × 16），所以收起时与
+ *   相邻的 [ArrowPreference] 行（「刷新」「复制原始内容」）逐像素一致。
+ * - 箭头随展开状态转 90°（收起 › → 展开 ⌄）。旋转只用 [animateFloatAsState] 的**默认**弹簧，
+ *   不写任何曲线 / 时长；内容的展开 / 收起交给 [FoldUnder]（设置页 Monet 那一组用的同一个组件）。
+ * - 行内边距仍是 [SettingsRowPadding]，标题 / 摘要字号由官方组件按 `MiuixTheme.textStyles` 取。
+ */
+@Composable
+private fun DetailToggleRow(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val arrowDegrees by animateFloatAsState(targetValue = if (expanded) 90f else 0f)
+    BasicComponent(
+        title = title,
+        summary = summary,
+        insideMargin = SettingsRowPadding,
+        onClick = onClick,
+        endActions = {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .size(12.dp, 32.dp)
+                    .align(Alignment.CenterVertically)
+                    .rotate(arrowDegrees)
+                    .wrapContentSize()
+                    .size(10.dp, 16.dp),
+            )
+        },
+    )
+}
+
+/** 探测明细的一行：路径 · 读法 · 执行域 / 是否存在 / 是否可读 / 退出码 / 错误原文 / 前 200 字符。 */
+@Composable
+private fun AttemptRow(attempt: HwProbeAttempt) {
+    val exists = when (attempt.exists) {
+        true -> stringResource(R.string.hwprobe_attempt_exists)
+        false -> stringResource(R.string.hwprobe_attempt_missing)
+        null -> stringResource(R.string.hwprobe_attempt_unknown)
+    }
+    val readable = if (attempt.readable) {
+        stringResource(R.string.hwprobe_attempt_readable)
+    } else {
+        stringResource(R.string.hwprobe_attempt_unreadable)
+    }
+    val error = attempt.errorText.ifBlank { stringResource(R.string.hwprobe_attempt_no_error) }
+    val output = HwProbeDiagnostics.outputPreview(attempt)
+        ?: stringResource(R.string.hwprobe_attempt_hidden, attempt.stdout.trim().length)
+    val status = stringResource(R.string.hwprobe_attempt_exists_line, exists) + " · " +
+        stringResource(R.string.hwprobe_attempt_readable_line, readable) + " · " +
+        stringResource(R.string.hwprobe_attempt_exit_line, attempt.exitCode?.toString() ?: "-")
+    val errorLine = stringResource(R.string.hwprobe_attempt_error, error)
+    val outputLine = stringResource(
+        R.string.hwprobe_attempt_output,
+        output.ifBlank { stringResource(R.string.hwprobe_attempt_output_empty) },
+    )
+    val detail = status + "\n" + errorLine + "\n" + outputLine
+    val domain = if (attempt.kind == HwProbeKind.Root) "" else " · " + attempt.domain.label
+    val note = if (attempt.note.isEmpty()) {
+        ""
+    } else {
+        "\n" + stringResource(R.string.hwprobe_attempt_note, attempt.note)
+    }
+    InfoRow(
+        "[" + attempt.kind.label + "] " + attempt.displayPath + " · " + attempt.method.label + domain,
+        detail + note,
+    )
+}
+
+private fun clip(text: String): String =
+    if (text.length <= DETAIL_LIMIT) text else text.take(DETAIL_LIMIT) + "…"

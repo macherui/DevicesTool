@@ -24,7 +24,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 底栏第二项「功能」：原主页「快捷操作」卡里的五个入口，按「刷写 / 工具」两组排布。
  *
  *  - 刷写：分区（刷写 + 备份）/ AK3 内核 / USB 刷写；
- *  - 工具：终端 / ROM 查询 / 开发者选项 / 临时 Root。
+ *  - 工具：终端 / ROM 查询 / 开发者选项 / 临时 Root / RAM/ROM 厂商。
  *
  * 五个入口都走功能页覆盖层（MainScreen 的 `when (overlayPage)`），且**每一个都登记成
  * 「一镜到底」的转场源**（[rememberSeamlessRow]）：点下去时那一行原地长成整页，
@@ -44,6 +44,7 @@ fun FeaturesScreen(
     onOpenRomQuery: () -> Unit = {},
     onOpenDeveloperOptions: () -> Unit = {},
     onOpenTempRoot: () -> Unit = {},
+    onOpenHwProbe: () -> Unit = {},
 ) {
     PageScaffold(
         title = stringResource(R.string.tab_features),
@@ -55,7 +56,7 @@ fun FeaturesScreen(
             Spacer(Modifier.height(12.dp))
             // 页面号与 MainScreen 的 `when (overlayPage)` 分支一一对应：
             // 1 分区（刷写 / 备份）/ 2 AK3 内核 / 3 USB 刷写 / 4 终端 / 5 ROM 查询 / 6 日志 /
-            // 7 开发者选项 / 8 临时 Root。
+            // 7 开发者选项 / 8 临时 Root / 9 RAM/ROM 厂商。
             val cardColor = MiuixTheme.colorScheme.surface
             val radius = CardDefaults.CornerRadius
 
@@ -129,11 +130,26 @@ fun FeaturesScreen(
                         onClick = developerRow.onClick,
                     )
                 }
+                // RAM/ROM 厂商（只读探测）：工具组最后一行，同样登记成转场源
+                val hwProbeRow = rememberSeamlessRow(
+                    9,
+                    radius,
+                    cardColor,
+                    seamless,
+                    onClick = onOpenHwProbe,
+                )
                 Box(tempRootRow.modifier) {
                     ArrowPreference(
                         title = stringResource(R.string.temproot_title),
                         summary = stringResource(R.string.temproot_subtitle),
                         onClick = tempRootRow.onClick,
+                    )
+                }
+                Box(hwProbeRow.modifier) {
+                    ArrowPreference(
+                        title = stringResource(R.string.hwprobe_title),
+                        summary = stringResource(R.string.hwprobe_entry_summary),
+                        onClick = hwProbeRow.onClick,
                     )
                 }
             }

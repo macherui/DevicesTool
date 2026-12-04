@@ -1,6 +1,6 @@
 # Devices Tool
 
-Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写（含刷机脚本）/ 终端 / 官方 ROM 查询**；
+Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB（fastboot）刷写（含刷机脚本）/ 终端 / 官方 ROM 查询 / RAM·ROM 厂商识别**；
 另有可选的**「临时 Root」**（CVE-2026-99491，多机型族 + 链路包导入，仅限自有设备，见 [SECURITY.md](SECURITY.md)）。
 界面用 Kotlin + Jetpack Compose + [MIUIX](https://github.com/compose-miuix-ui/miuix) 构建，遵循 MIUI 设计语言；
 刷写引擎是 Rust 写的 `rustflash`，经 `su` 以 root 直接写分区块设备；未打包引擎时自动回退到 `su dd`，功能不受影响。
@@ -104,6 +104,34 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 - 需要 root，写入后立即生效：开发者选项总开关、USB 调试、无线调试（`adb_wifi_enabled`）；
 - 每项都显示当前值，写入后回读确认；另有「重启 adbd」让改过的 USB 调试开关真正生效。
+
+### RAM/ROM 厂商识别（未发布）
+
+「功能 → 工具 → RAM/ROM 厂商」：只读探测本机内存（RAM）与闪存（ROM）的厂商节点，取不到就写明原因，**不编造**。
+
+- **多执行域**：同一个节点在不同执行域里能不能读出来并不一样（`/proc/mv` 曾出现应用内 `su -c` 返回 ENOENT、adb shell 能读的情况；2.12 真机验证时应用内 `su -c` 能正常读出）。
+  每条命令按 **应用内 `su -c` → Shizuku（shell 域）→ 无线调试（adb shell，shell 域）** 的顺序逐域尝试；
+  后两个域只借用已有授权 / 已连接的会话，不弹授权框、不发起配对。每个域的失败原文都进「探测明细」。
+- **RAM**：`/proc/mv`（`ls -l` 判存在后依次 `cat` → `sh -c 'cat'` → `dd bs=4096 count=1` → `od -c`，读到了就不再试后面的）
+  → `/proc/meminfo` 的 MemTotal 作容量兜底 → `dmesg` 里含 dram / ddr / memory 的行（只作原始证据，不参与厂商判定；
+  最多 20 行、每行 200 字符，IPv4 / MAC 一律打码——整段内核日志不进报告、不进诊断）。
+- **ROM**：`/sys/block/sda/device/`（先 `ls -l` 把目录里的属性名整份记进诊断，再读 `vendor` / `model` / `rev` / `fwrev` /
+  `serial` / `inquiry`）→ 先 `ls -l /sys/class/mmc_host`：目录不存在（或为空）就只留这一条「该机型无 mmc_host」，
+  不再逐个属性试通配；存在才读 mmc 节点（`name` / `manfid` / `fwrev` / `serial` / `date`，
+  只记录、不并入 ROM 字段：分不清是板载 eMMC 还是外插 TF 卡）→ `/proc/emmc` →
+  `/sys/block/sda/size`（扇区数 × 512）与 `blockdev --getsize64 /dev/block/sda`。
+- **兼容 D:/U: 单行文本**：`D: <代码> <容量GB>` / `U: <代码> <容量GB> <型号> <固件>`（实测样本
+  `D: 0x06 12` / `U: 0x0198 512 THGJFJT2T85BAT0C 0300`）；多余空格、缺字段、未知行都容错，非法代码保留原值但不解析。
+- **厂商代码映射表只放实测条目**：DRAM `0x06` → 力晶半导体 Powerchip（13 Pro 与 15 Ultra 实测）、
+  UFS `0x0198` → 东芝 Kioxia（13 Pro 实测）、UFS `0x01ad` → 海力士 SK hynix（15 Ultra 实测）；
+  表外的代码一律显示 `未知厂商 (0xXX)` 并保留原值；页面与诊断里的代码只给规范化写法（补到偶数位：`0x06` / `0x0198`），
+  原文不同时另起一行标「原值」，不用 `=` 并列。
+- **容量两种口径都标**：精确字节数同时给出 GB（10^9）与 GiB（2^30）；文本里给的 GB 数值不替它选口径，两种换算都列出来。
+  ROM 的 `U:` 行给的是**标称**容量（如 512 GB），块设备的**实际**字节数（`/sys/block/sda/size` 或 `blockdev --getsize64`，
+  如 509.3 GB）另起一行并各注来源。
+- **绝不写入**：全部命令只读，绝不向 `/proc/mv` 写入任何东西（未知驱动）。
+- **页面**：数据来源 / RAM / ROM / 原始内容（可复制）/ 探测明细（每个试过的路径 × 执行域：是否存在、是否可读、
+  错误原文、前 200 字符、备注）+ 底部「复制诊断信息」（不含序列号与整段内核日志）+「刷新」；主页设备信息卡在两个厂商名都拿不到时整行不显示。
 
 ### 临时 Root → 提权工作台（v2.9，结构对齐月虹提权助手）
 

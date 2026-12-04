@@ -24,6 +24,7 @@ import com.machrui.devicestool.R
 import com.machrui.devicestool.flash.BootloaderInfo
 import com.machrui.devicestool.flash.BootloaderState
 import com.machrui.devicestool.flash.RootUiState
+import com.machrui.devicestool.hwprobe.HwProbeSummary
 import com.machrui.devicestool.ui.util.AppCard
 import com.machrui.devicestool.ui.util.PageScaffold
 import com.machrui.devicestool.ui.util.nextCard
@@ -58,6 +59,8 @@ fun HomeScreen(
     partitionCount: Int,
     hasRustEngine: Boolean,
     appVersion: String,
+    /** RAM/ROM 厂商摘要（两个厂商名都拿不到时为 null，整行不显示）。 */
+    hwSummary: HwProbeSummary? = null,
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
     topBarActions: @Composable RowScope.() -> Unit = {},
@@ -99,6 +102,20 @@ fun HomeScreen(
                         stringResource(R.string.info_unknown)
                     },
                 )
+                // RAM/ROM 厂商摘要：两个厂商名都拿不到时整行不显示
+                val hw = hwSummary
+                if (hw != null) {
+                    InfoRow(
+                        stringResource(R.string.info_hw_vendor),
+                        stringResource(
+                            R.string.hwprobe_summary_ram,
+                            hw.ramVendor ?: stringResource(R.string.hwprobe_not_available),
+                        ) + " · " + stringResource(
+                            R.string.hwprobe_summary_rom,
+                            hw.romVendor ?: stringResource(R.string.hwprobe_not_available),
+                        ),
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))
