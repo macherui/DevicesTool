@@ -41,10 +41,12 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.machrui.devicestool.ui.theme.isInDarkTheme
 
@@ -258,7 +260,7 @@ fun PageBackButton(onBack: () -> Unit) {
             modifier = Modifier.graphicsLayer {
                 if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
             },
-            imageVector = MiuixIcons.Back,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
             contentDescription = stringResource(R.string.action_back),
             tint = MiuixTheme.colorScheme.onBackground,
         )
@@ -313,7 +315,9 @@ private fun PageBackButtonOs4(onBack: () -> Unit) {
                 .graphicsLayer {
                     if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
                 },
-            imageVector = MiuixIcons.Glass.ChevronBackward,
+            // 旧的 miuix-glass-icons 细箭头（MiuixIcons.Glass.ChevronBackward）已随模块移除，
+            // 改用符号库同名 ChevronBackward，并按玻璃图标的细线条取 Light 字重。
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward, weight = SymbolWeights.Light),
             contentDescription = stringResource(R.string.action_back),
             tint = MiuixTheme.colorScheme.onSurface,
         )

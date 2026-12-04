@@ -10,7 +10,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 | 包名 | `com.machrui.devicestool` |
 | 版本 | 2.5（versionCode 10） |
 | 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
-| 界面库 | MIUIX **0.9.5-rc02**（Compose Multiplatform 1.13.0 / Kotlin 2.4.21） |
+| 界面库 | MIUIX **0.9.5-rc04**（Compose Multiplatform 1.13.0 / Kotlin 2.5.0） |
 | 构建 | AGP 9.2.0 · Gradle 9.4.1 · JDK 17 · compileSdk 37.2 |
 | 许可 | [GPL-3.0](LICENSE) |
 
@@ -309,8 +309,8 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 | Android SDK | compileSdk **37**（minor 2）、build-tools 36.0.0 / 37.0.0 | `platforms;android-37.2` 需用 sdkmanager 安装 |
 | Gradle | **9.4.1** | 用仓库自带的 `gradlew`（wrapper），勿依赖系统 Gradle |
 | AGP | **9.2.0** | 见 `gradle/libs.versions.toml` |
-| Kotlin | 2.4.21 | 外部 KGP（`android.builtInKotlin=false`） |
-| MIUIX | **0.9.5-rc02** | `miuix-ui` / `preference` / `icons` / `blur` / `material` / `glass` / `glass-icons` |
+| Kotlin | 2.5.0 | 外部 KGP（`android.builtInKotlin=false`）；rc04 依赖 kotlin-stdlib 2.5.0 |
+| MIUIX | **0.9.5-rc04** | `miuix-ui` / `preference` / `icons-symbol` / `blur` / `material` / `glass` / `squircle`（rc03 起 `miuix-icons` 与 `miuix-glass-icons` 已移除，图标统一走 `miuix-icons-symbol`） |
 | 测试 JDK | **21+**（默认 25） | 单元测试与截图测试需要：MIUIX 字节码目标是 Java 21，JDK 17 加载不了 |
 | Rust（可选） | stable + 3 个 Android target | 只有要重新交叉编译 `rustflash` 时才需要 |
 

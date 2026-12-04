@@ -8,7 +8,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import com.machrui.devicestool.R
 import com.machrui.devicestool.ui.util.AppDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -29,7 +30,7 @@ private val REBOOT_OPTIONS = listOf(
 @Composable
 fun RebootIcon(tint: Color, modifier: Modifier = Modifier) {
     Icon(
-        imageVector = MiuixIcons.Refresh,
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
         contentDescription = null,
         tint = tint,
         modifier = modifier,

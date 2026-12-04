@@ -2,14 +2,15 @@
 # Android Gradle Plugin：9.3+ 均要求 Gradle ≥ 9.6，而本机 Gradle 分发包（140 MB，GitHub Release 回源）
 # 下载速度仅 ~40 KB/s，无法升级，故停留在 9.2.0 + Gradle 9.4.1（compileSdk 37.2 用 compileSdkMinor 指定）
 agp = "9.2.0"
-# Kotlin：需 ≥ 2.4.x，因为 MIUIX 0.9.5-beta03 依赖 kotlin-stdlib 2.4.21
-# （元数据版本 2.4.0；2.2.x 编译器最多只能读到 2.3.0，会报大量 Unresolved reference）
-kotlin = "2.4.21"
+# Kotlin：需 ≥ 2.5.0，因为 MIUIX 0.9.5-rc04 依赖 kotlin-stdlib 2.5.0
+# （元数据版本 2.5.0；更低的编译器读不了该元数据，会报大量 Unresolved reference）
+# rc04 同时把 Compose Multiplatform 提到 1.13.0，Kotlin 编译器与 Compose 编译器插件同版本（2.5.0）。
+kotlin = "2.5.0"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 coreKtx = "1.19.1"
 documentfile = "1.1.0"
-miuix = "0.9.5-rc02"
+miuix = "0.9.5-rc04"
 backdrop = "2.0.1"
 # 截图测试（JVM 端渲染 Compose，无需真机）
 composeUi = "1.13.0"
@@ -37,15 +38,16 @@ androidx-documentfile = { group = "androidx.documentfile", name = "documentfile"
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
 backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
-miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-android", version.ref = "miuix" }
+# miuix-icons-symbol：0.9.5-rc03 起取代 miuix-icons（已移除）与 miuix-glass-icons（已被它取代），
+# 内置可变符号图标库，类型是 VariableSymbol（不再是 ImageVector），入口 MiuixIcons.Symbol.*，支持 150..700 连续字重。
+# miuix-ui 只在 runtime 传递这个构件，编译期必须显式声明。
+miuix-icons-symbol = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuix" }
 # miuix-blur：提供 top.yukonga.miuix.kmp.blur（模糊 / backdrop 采样链）
 miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuix" }
 # miuix-material：0.9.5 起取代 miuix-shader，提供 RuntimeShader / RenderEffect / EdgeStroke / GlassMaterial 等
 miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material-android", version.ref = "miuix" }
 # miuix-glass：0.9.5 起的 OS4 玻璃材质组件（GlassTopAppBar / GlassNavigationBar / GlassDialog ...）
 miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", version.ref = "miuix" }
-# miuix-glass-icons：玻璃图标集（MiuixIcons.Glass.*），OS4 界面里的返回箭头 / 底栏图标
-miuix-glass-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-icons-android", version.ref = "miuix" }
 
 # Shizuku API：Shizuku.pingBinder() / checkSelfPermission() / requestPermission() / getBinder()，
 # 以及 AIDL 的 IShizukuService（newProcess → IRemoteProcess，api 以 compile scope 传递依赖 aidl）。

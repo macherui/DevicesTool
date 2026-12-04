@@ -34,7 +34,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.machrui.devicestool.ui.theme.isInDarkTheme
@@ -214,7 +215,7 @@ private fun StatusCard(
                 .size(110.dp)
             if (granted) {
                 // 参考这一态用的是 Icons.Rounded.CheckCircleOutline（圆环 + 对勾）；
-                // miuix 图标集只有裸勾（MiuixIcons.Ok），放大后会变成一个「V」，
+                // miuix 符号图标集只有裸勾（MiuixIcons.Symbol.Ok），放大后会变成一个「V」，
                 // 所以用 res/drawable/ic_status_ok.xml 自绘同一图形。
                 Icon(
                     painter = painterResource(R.drawable.ic_status_ok),
@@ -224,7 +225,7 @@ private fun StatusCard(
                 )
             } else {
                 Icon(
-                    imageVector = MiuixIcons.Lock,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Lock),
                     contentDescription = null,
                     tint = iconTint,
                     modifier = iconModifier,

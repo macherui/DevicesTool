@@ -32,7 +32,7 @@ import com.machrui.devicestool.romquery.RomOtaMetaState
 import com.machrui.devicestool.romquery.RomXmsApp
 import com.machrui.devicestool.romquery.RomXmsInfo
 import com.machrui.devicestool.romquery.RomXmsState
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.symbol.Next
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -88,9 +88,11 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -864,7 +866,7 @@ private fun RomInfoRow(
         if (onCopy != null) {
             IconButton(onClick = onCopy, minHeight = 20.dp) {
                 Icon(
-                    imageVector = MiuixIcons.Copy,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                     contentDescription = stringResource(R.string.rom_action_copy),
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp),
@@ -912,7 +914,7 @@ private fun RomTextSection(
             )
             IconButton(onClick = { onCopy(copyText) }, minHeight = 24.dp) {
                 Icon(
-                    imageVector = MiuixIcons.Copy,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                     contentDescription = stringResource(R.string.rom_action_copy),
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp),
@@ -999,7 +1001,7 @@ private fun DownloadRow(download: RomDownload, onCopy: (String) -> Unit, onOpen:
         Spacer(Modifier.width(6.dp))
         IconButton(onClick = { onCopy(download.url) }, minHeight = 26.dp) {
             Icon(
-                imageVector = MiuixIcons.Copy,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                 contentDescription = stringResource(R.string.rom_action_copy),
                 tint = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
@@ -1007,7 +1009,9 @@ private fun DownloadRow(download: RomDownload, onCopy: (String) -> Unit, onOpen:
         }
         IconButton(onClick = { onOpen(download.url) }, minHeight = 26.dp) {
             Icon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
+                // 旧 MiuixIcons.Basic.ArrowRight 在符号库里没有同名图标；
+                // 库自身的 ArrowPreference 用 Next + Light 字重，这里与之一致。
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
                 contentDescription = stringResource(R.string.rom_action_open),
                 tint = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
@@ -1145,7 +1149,7 @@ private fun XmsAppRow(app: RomXmsApp, onCopy: (String) -> Unit, onOpen: (String)
             if (url != null) {
                 IconButton(onClick = { onCopy(url) }, minHeight = 26.dp) {
                     Icon(
-                        imageVector = MiuixIcons.Copy,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                         contentDescription = stringResource(R.string.rom_action_copy),
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),
@@ -1153,7 +1157,7 @@ private fun XmsAppRow(app: RomXmsApp, onCopy: (String) -> Unit, onOpen: (String)
                 }
                 IconButton(onClick = { onOpen(url) }, minHeight = 26.dp) {
                     Icon(
-                        imageVector = MiuixIcons.Basic.ArrowRight,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
                         contentDescription = stringResource(R.string.rom_action_open),
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),

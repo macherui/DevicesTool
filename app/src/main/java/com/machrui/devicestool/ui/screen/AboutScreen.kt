@@ -72,8 +72,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.sin
 import kotlin.random.Random
@@ -234,7 +236,9 @@ fun AboutScreen(
                                             )
                                         }
                                         Icon(
-                                            imageVector = MiuixIcons.Basic.ArrowRight,
+                                            // 旧 MiuixIcons.Basic.ArrowRight（偏好项右箭头）在符号库里没有同名图标，
+                                            // 库自身的 ArrowPreference 用的就是 Next + Light 字重，这里与之一致。
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
                                             contentDescription = null,
                                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                             modifier = Modifier.size(22.dp),

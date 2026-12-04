@@ -71,7 +71,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -608,7 +609,7 @@ private fun TerminalTopBar(onBack: () -> Unit, running: Boolean) {
     ) {
         GlassIconButton(onClick = onBack) {
             Icon(
-                imageVector = MiuixIcons.Back,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                 contentDescription = stringResource(R.string.action_back),
                 modifier = Modifier.size(24.dp),
             )

@@ -1,6 +1,27 @@
 # 更新日志
 
-## 未发布
+## v2.10（2026-12-04）
+
+### 依赖：MIUIX 0.9.5-rc02 → 0.9.5-rc04（Kotlin 2.4.21 → 2.5.0）
+
+- **MIUIX `0.9.5-rc04`**：`miuix-ui` / `miuix-preference` / `miuix-icons-symbol` / `miuix-blur` / `miuix-material` / `miuix-glass`（另有传递依赖 `miuix-core`、`miuix-squircle`）。
+  rc03 起 **`miuix-icons` 与 `miuix-glass-icons` 两个模块被移除**，统一由内置可变符号图标库 `miuix-icons-symbol` 取代；依赖声明随之替换（`miuix-ui` 只把该构件声明为 runtime 依赖，编译期必须显式引入）。
+- **Kotlin `2.5.0`**：rc04 依赖 `kotlin-stdlib 2.5.0`（元数据版本 2.5.0），KGP 必须同步升级，否则大量 `Unresolved reference`；`org.jetbrains.kotlin.plugin.compose` 走同一个 `kotlin` 版本引用，一并升到 2.5.0。
+  **AGP 仍为 9.2.0、Gradle 仍为 9.4.1**，无需改动。Compose Multiplatform 由 rc04 传递提升：`1.13.0-rc01` → `1.13.0`（final）。
+- **图标迁移（`MiuixIcons.<Name>` → `MiuixIcons.Symbol.<Name>`）**：图标类型从 `ImageVector` 变成可变符号 `VariableSymbol`（支持 150..700 连续字重）。
+  `Icon(imageVector = …)` 改为 `Icon(painter = rememberSymbolPainter(…))`；`NavigationBarItem` / `GlassNavigationItem` 的参数仍要求 `ImageVector`，
+  底栏三个图标在顶层 `val` 中用 `toImageVector()` 一次性物化（不随重组反复解码轮廓）。
+  - `Home` → `Symbol.HomeScreen`（符号库里没有 `Home`；`HomeButton` 是圆角方块导航键，已排除）
+  - `GridView` / `Settings` / `Refresh` / `Copy` / `Lock` / `Back` → 同名 `Symbol.*`
+  - `MiuixIcons.Glass.ChevronBackward`（玻璃细箭头）→ `Symbol.ChevronBackward` + `SymbolWeights.Light`
+  - `MiuixIcons.Basic.ArrowRight`（符号库无同名图标）→ `Symbol.Next` + `SymbolWeights.Light`，与库自身 `ArrowPreference` 的箭头选择一致
+  - `FastbootScreen` 里两个已失效的旧图标 `import`（本来就未使用）一并删除
+- **rc04 破坏性变更 #1（Kotlin Archive 发布）**：iOS / macOS / js / wasmJs 产物改为 `.kar.xz`，**Android AAR 与 Desktop JAR 仍单独发布**。本工程是纯 Android 应用，继续使用 `-android` 后缀坐标。
+- **rc04 破坏性变更 #2（两个符号改名）**：`KeyboardMouseKeyboardMouseSharing` → `KeyboardMouseSharing`、`SusceptibleVerySusceptibleToCold` → `VerySusceptibleToCold`；本工程未使用这两个图标，无需改动。
+- **rc04 其它变更（库内修复，本工程无需改代码）**：backdrop 模糊采样边界与残留 padding 修正、玻璃着色器坐标与裁剪后的 backdrop 纹理对齐、按亮 / 暗背景分别取默认按压 / 悬停 / 焦点叠加强度。
+- **基线图重新生成**：`app/src/test/resources/baseline/home-default.png`。与旧基线相比只有图标字形本身与版本号文字不同（17,063 px / 0.52%，全部落在底栏「主页」房子、状态卡挂锁、右上刷新与版本号这几处的包围盒内），布局、间距、配色、玻璃层级零位移。
+- **体积**：release APK **7,846,671 → 7,866,787 B（+20,116 B，+0.26%）**；debug APK **25,216,740 → 20,242,845 B（−4,973,895 B，−19.7%）**——旧的 `miuix-icons`（1.88 MB）+ `miuix-glass-icons`（5.30 MB）两个 AAR 换成 `miuix-icons-symbol`（1.07 MB），debug 不裁剪所以降幅明显；release 经 R8 早已裁掉未用图标，净增只有 20 KB。
+- 回归：**999 个单元测试全绿**（含截图用例），release / debug APK 均构建通过；版本号保持 2.9 / versionCode 14。
 
 ### 变更：临时 Root → 提权工作台（架构与 UX 对齐，版本号不变）
 

@@ -6,7 +6,7 @@ plugins {
 }
 
 /** versionName 的唯一来源：defaultConfig 与 APK 文件名（DevicesTool-<版本>-<变体>.apk）都用它。 */
-val appVersionName = "2.9"
+val appVersionName = "2.10"
 
 android {
     namespace = "com.machrui.devicestool"
@@ -19,7 +19,7 @@ android {
         applicationId = "com.machrui.devicestool"
         minSdk = 24
         targetSdk = 37
-        versionCode = 14
+        versionCode = 15
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -133,14 +133,14 @@ dependencies {
     // Miuix — MIUI-style Compose UI library
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
-    implementation(libs.miuix.icons)
+    // 0.9.5-rc03：miuix-icons 与 miuix-glass-icons 已被 miuix-icons-symbol 取代
+    //（miuix-ui 只把后者声明为 runtime 依赖，编译期必须显式引入）
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.blur)
     // 0.9.5：miuix-shader 已被 miuix-material 取代（RuntimeShader / RenderEffect / EdgeStroke / GlassMaterial）
     implementation(libs.miuix.material)
     // 0.9.5：OS4 玻璃材质组件（GlassTopAppBar / GlassNavigationBar / GlassDialog / GlassSurface ...）
     implementation(libs.miuix.glass)
-    // 0.9.5：玻璃图标集（MiuixIcons.Glass.*）
-    implementation(libs.miuix.glass.icons)
 
     // 截图测试：在 JVM 上渲染 Compose 并导出 PNG，无需真机即可核对视觉效果
     testImplementation(libs.junit)

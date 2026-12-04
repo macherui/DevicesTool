@@ -122,7 +122,6 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
@@ -146,10 +145,16 @@ import com.machrui.devicestool.ui.util.SeamlessPredictiveBack
 import com.machrui.devicestool.ui.util.rememberSeamlessNavigation
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Settings
+// 0.9.5-rc03 起 miuix-icons 模块被移除，图标统一来自 miuix-icons-symbol：
+// 每个图标是 MiuixIcons.Symbol 上的扩展属性（top.yukonga.miuix.kmp.icon.symbol.<Name>），
+// 类型也从 ImageVector 换成了可变符号 VariableSymbol。
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -208,9 +213,14 @@ private val Ak3MimeTypes = arrayOf("application/zip", "application/x-zip-compres
  * 所以增减标签不需要再改任何宽度常量。
  */
 private val NavEntries = listOf(
-    NavEntry(MiuixIcons.Home, R.string.tab_home),
-    NavEntry(MiuixIcons.GridView, R.string.tab_features),
-    NavEntry(MiuixIcons.Settings, R.string.tab_settings),
+    // NavigationBarItem 与 GlassNavigationItem 的 icon 参数仍要求 ImageVector，
+    // 而新图标是 VariableSymbol，所以在这里一次性物化（顶层 val，只算一次，
+    // 不会跟着重组反复解码轮廓）。
+    // index 0 的「主页」：符号库没有 Home，HomeButton 是圆角方块（导航键样式，已排除），
+    // 真正对应的房子图形是 HomeScreen（外墙 + 门洞的实心房子），见交付说明里的映射表。
+    NavEntry(MiuixIcons.Symbol.HomeScreen.toImageVector(), R.string.tab_home),
+    NavEntry(MiuixIcons.Symbol.GridView.toImageVector(), R.string.tab_features),
+    NavEntry(MiuixIcons.Symbol.Settings.toImageVector(), R.string.tab_settings),
 )
 
 /**
@@ -771,7 +781,7 @@ fun MainScreen(
                     modifier = Modifier.padding(end = 4.dp, bottom = 4.dp),
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Refresh,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                         contentDescription = stringResource(R.string.action_reboot_now),
                         modifier = Modifier.size(28.dp),
                     )
@@ -1605,7 +1615,7 @@ internal fun FlashLog(
                         minWidth = 26.dp,
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Copy,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                             contentDescription = stringResource(R.string.action_copy_log),
                             modifier = Modifier.size(16.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceContainerVariant,
