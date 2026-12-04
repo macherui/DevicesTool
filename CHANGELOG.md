@@ -1,5 +1,83 @@
 # 更新日志
 
+
+## v2.11（2026-12-04）
+
+### 新增：内置 KSuRoot 载荷（Apache-2.0）与「临时 Root」界面重构
+
+#### 内置载荷（KSuRoot）
+
+- **来源与许可**：[hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/)（快照 `KSuRoot-main.zip`，2026-09-29，
+  sha256 `AE24388F…40FC`），许可证 **Apache-2.0**，全文随仓库发布在 `LICENSES/KSuRoot-Apache-2.0.txt`。
+  **只复制 `libksu_*` 前缀**：GhostKey（上游无正式许可证）与 DirtyFrag VR / DFRoot（GPL-2.0）一个字节都没进仓库。
+- **数量与体积**：**118 个 `.so` / 16,319,724 B**，从上游 `assistant/src/main/jniLibs/arm64-v8a/` **原样复制**
+  （复制时用 sha256 逐条核对，字节未做任何修改），落在 `app/src/main/assets/temproot/payloads/`。
+- **内置清单**：`app/src/main/assets/temproot/payloads.json`（schema `devicestool-builtin-payloads/1`），
+  每条含 `file` / `vendor` / `device` / `kernelHint` / `tag` / `size` / `sha256` / `command` /
+  `license` / `upstream`；`vendor` / `device` / `kernelHint` / `tag` 全部由文件名按既有 `PayloadName` 规则解析，
+  `command` 取上游 `bundled_payloads.json`（含非法占位符时退回 `LD_PRELOAD=<payload> /system/bin/id` 模板）。
+- **可索引 115 条 / 3 条如实拒绝**：`libksu_mi_sm8550_a.so` / `sm8650` / `sm8750` 只有
+  `<vendor>_<device>_<tag>` 三段、没有内核提示段，按既有解析规则解析不出来。**不替它们猜 `any`**
+  （那会让一条不针对任何内核的载荷在任意内核上被选中），而是列进页面的「未纳入索引」并写明原因；
+  这 3 个文件仍然随 APK 发布、sha256 照常登记。
+- **代码**（`temproot/payload/`）：`PayloadSourceKind` 新增 `Builtin`；新增 `PayloadBuiltin`（纯 JVM 解析器）；
+  `PayloadLibrary.withBuiltin`（**内置在前**、按 `id + sha256` 与导入包合并去重，同 id 不同内容仍保留 `#2`）；
+  `PayloadLibraryStore` **启动时只读清单**（不把 16 MB 字节读进内存），取字节时才走 `AssetManager`。
+  内置载荷与导入包走**同一条**索引 / 匹配 / 执行路径，因此**无需导入即可参与匹配**。
+- **页面**：载荷库卡片显示「内置 N 个 / 导入 M 个」（`Built-in N · imported M`），并标明来源
+  「Bundled: KSuRoot · Apache-2.0 · sha256 pinned」。
+- **合规**：新增 `LICENSES/KSuRoot-Apache-2.0.txt`（Apache-2.0 全文）与 `NOTICE.md`（第三方二进制登记表 +
+  sha256 校验脚本）；`README.md` 的「致谢」「第三方代码来源」两张表登记 KSuRoot；`SECURITY.md` 新增
+  「内置载荷来自 KSuRoot（Apache-2.0），仅用于自有设备」一节。
+
+#### 「临时 Root」界面重构（只改视觉与组织方式，门禁逻辑一行未改）
+
+- **统一设计系统**：`PageScaffold`（标题 + 副标题）→ `SmallTitle` 分组 → `AppCard` 卡片
+  （`CardSpacing.firstCard()` / `nextCard()` 间距）→ `ArrowPreference` / `SwitchPreference` 行，
+  行内边距统一 `SettingsRowPadding`，标题 / 摘要字号统一取 `SettingsText`（= `MiuixTheme.textStyles`
+  的 headline1 / body2），**没有一处字号字面量**。
+- **风险提示**：从自绘 `Card` 改成一张 `AppCard`（errorContainer 配色）+ `ArrowPreference`：
+  默认只有一行摘要，点开展开风险正文与合规说明。
+- **模式选择**：放弃自绘「○/● 卡片选择器」，改成**一行** `ArrowPreference`（右侧 `Current: <模式>`），
+  点开是官方 `AppDialog` 的单选列表（每项带「可用 / 不可用 + 具体原因」）。
+- **每个模式**：前置条件（状态行 + 逐项「期望 vs 实际」）、设备与兼容性、执行通道、链路包 / 载荷库、操作、日志
+  各自一个 `SmallTitle` + `AppCard` 分组；「仍然尝试应用内」由自绘复选框改成官方 `SwitchPreference`。
+- **日志区**：改为与设置页「查看日志」（`LogScreen`）一致的展示规格——等宽字体 + 按来源着色 + 每行 2dp 留白，
+  不再自绘等宽块；字号取 `textStyles.footnote1`。
+- **门禁未变**：模式可用性判定（`TempRootModes`）、二次确认（`AppDialog`）、运行前复核（`TempRootRunner` /
+  `PayloadExecutor` 的 sha256 复核）、载荷匹配结果（`PayloadMatcher`）全部原样保留。
+
+#### 体积与验证
+
+- **APK 体积**（`assembleRelease` / `assembleDebug`）：
+  - release：**7,866,787 → 24,892,146 B（+17,025,359 B，+216.4%）**；
+  - debug：**20,242,845 → 37,371,177 B（+17,128,332 B，+84.6%）**。
+  - 说明：assets 里的 `.so` 由 AAPT 以 **STORED（未压缩，`compress_type = 0`）** 打包，
+    16.3 MB 全额进包（原以为会被 deflate）。要压缩需要在 `app/build.gradle.kts` 的
+    `androidResources.noCompress` 里去掉 `so`——本次任务禁止改该文件，因此只如实记录。
+- **APK 内核对**（release 与 debug 各一次）：`assets/temproot/payloads/` 下 **118 条**，
+  未压缩合计 16,319,724 B，**逐条 sha256 与清单一致（0 处不符）**；另抽样 4 条（cubs / cve202643499appso /
+  smg781w / x200s）核对 sha256 全部 ok。
+- **测试**：**1045 例全绿**（87 个测试类，0 失败 0 错误；其中新增 34 例：
+  `PayloadBuiltinTest` 8 / `PayloadBuiltinMergeTest` 6 / `PayloadBuiltinMatchTest` 9 /
+  `TempRootWorkbenchLayoutTest` 11）。新增用例覆盖：内置清单解析（118 条记录 / 115 条可索引 / 3 条拒绝原因）、
+  文件名 → vendor/device/hint/tag 解析、逐文件 sha256 与清单一致、内置 + 导入去重（同 id 同 sha 留内置、
+  同 id 不同 sha 留 `#2`）、内置载荷匹配矩阵（`any` 内核通配、机型归一化、具体内核前缀、ABI / 机型不符）、
+  以及重构后的关键 UI 断言（模式行 → 官方弹窗 → 切换、不可用原因文案、日志区空态 / 非空态、风险卡折叠与展开）。
+- **截图**：`app/build/screenshots/104–114-temproot-workbench-*.png`（四种模式各一张 + 载荷库匹配 / 不匹配 /
+  内核不符 + 模式弹窗 + 内置计数（夹具 2/1 与**真实清单 115/0**）+ 折叠风险卡），
+  与设置页 / 功能页的卡片间距、字号、圆角逐张比对。
+
+#### 诚实说明
+
+- **内置载荷在开发机（Xiaomi 13 Pro / `nuwa`）上大概率匹配不到**：118 条内置载荷登记的是上游收录的机型
+  （Pixel / vivo iQOO / 三星 Galaxy / 少数小米机型），`nuwa` 不在其中；匹配结论会如实显示
+  `DeviceMismatch` 与「期望 / 实际」。
+- **载荷是第三方二进制**：KSuRoot 的 `libksu_*` 原样随包发布，本应用不审计其内部逻辑，
+  也不为它的行为作任何保证；它仍然是一个内核漏洞利用，可能 panic / 重启 / 丢数据，仅限自有设备。
+- **真机执行未验证**：本次只在 JVM 单测 + Robolectric 截图 + APK 内容核对层面验证；
+  没有在任何真机上实际跑过内置载荷（执行路径本身未改动，但「内置字节 → 真机 uid=0」这件事没有证据）。
+
 ## v2.10（2026-12-04）
 
 ### 依赖：MIUIX 0.9.5-rc02 → 0.9.5-rc04（Kotlin 2.4.21 → 2.5.0）

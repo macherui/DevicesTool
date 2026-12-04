@@ -165,6 +165,31 @@ object PayloadLibrary {
     /** 空索引（尚未导入任何载荷）。 */
     fun empty(): PayloadIndex = PayloadIndex(emptyList(), emptyList(), duplicates = 0)
 
+    // ------------------------------------------------------- 内置载荷（APK assets）
+
+    /**
+     * 内置清单 → 索引。
+     *
+     * 内置条目与「扫目录扫出来的」完全同构（都是 [PayloadEntry]），所以不需要第二条匹配路径：
+     * 入索引之后 [PayloadMatcher] 与「运行前复核 sha256」一视同仁。
+     */
+    fun builtinIndex(builtin: BuiltinPayloads): PayloadIndex = PayloadIndex(
+        entries = builtin.entries,
+        rejections = builtin.rejections,
+        duplicates = 0,
+    )
+
+    /**
+     * **内置 + 导入合并**（页面启动时走这一条）。
+     *
+     * 顺序即优先级：**内置在前**。于是：
+     *  - 若用户导入了与内置完全相同的文件（同 id 同 sha256），留下的那条是内置（source=builtin），
+     *    页面上仍然显示「内置」——它本来就在 APK 里，不该因为一次多余的导入变成「导入」；
+     *  - 同 id 不同内容（用户换了一份）两条都留，后者 id 追加 #2（与目录内规则一致）。
+     */
+    fun withBuiltin(builtin: BuiltinPayloads, imported: PayloadIndex): PayloadIndex =
+        if (builtin.isEmpty) imported else merge(builtinIndex(builtin), imported)
+
     // ------------------------------------------------------------------ 工具
 
     /** 索引内部的稳定排序：厂商 → 机型 → 内核提示 → id（页面与单测都依赖这个顺序）。 */
@@ -277,6 +302,12 @@ data class PayloadElfInfo(
 enum class PayloadIndexIssue(val label: String) {
     NotElf("不是 ELF 文件"),
     TooLarge("超过体积上限"),
+
+    /** 内置清单条目缺字段 / 字段非法（size、sha256 …）。 */
+    ManifestInvalid("内置清单条目非法"),
+
+    /** 内置清单条目的 vendor / device / hint / tag 与文件名不一致。 */
+    ManifestMismatch("内置清单与文件名不一致"),
 }
 
 /** 一条被拒绝的载荷（页面「为什么没列出来」那一栏）。 */
@@ -311,6 +342,20 @@ data class PayloadIndex(
 
     /** 条数。 */
     val size: Int get() = entries.size
+
+    /** 内置（APK assets）的条数 —— 页面「内置 N 个」。 */
+    val builtinCount: Int get() = entries.count { it.source.kind == PayloadSourceKind.Builtin }
+
+    /** 用户导入（载荷库目录 + 载荷包）的条数 —— 页面「导入 M 个」。 */
+    val importedCount: Int get() = entries.size - builtinCount
+
+    /** 内置载荷。 */
+    fun builtinEntries(): List<PayloadEntry> =
+        entries.filter { it.source.kind == PayloadSourceKind.Builtin }
+
+    /** 用户导入的载荷。 */
+    fun importedEntries(): List<PayloadEntry> =
+        entries.filter { it.source.kind != PayloadSourceKind.Builtin }
 
     /** 按 id 找（含 `#n` 后缀的完整 id）。 */
     fun find(id: String): PayloadEntry? = entries.firstOrNull { it.id == id }

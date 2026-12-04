@@ -121,7 +121,11 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 #### 载荷库（`temproot/payload/`）
 
-- **不内置任何载荷**：APK 里没有一个字节的第三方提权二进制。载荷由你在应用内导入 `.dtpack`。
+- **内置 118 个 KSuRoot 载荷**（v2.10，Apache-2.0，`assets/temproot/payloads/libksu_*.so`，
+  逐条 sha256 见 `assets/temproot/payloads.json`，许可证全文 `LICENSES/KSuRoot-Apache-2.0.txt`）：
+  内置载荷**不需要导入**就能参与匹配，页面显示「内置 N 个 / 导入 M 个」。
+  GhostKey（上游无正式许可证）与 DirtyFrag VR / DFRoot（GPL-2.0）**没有**被复制进来。
+  你也可以继续在应用内导入自己的 `.dtpack`。
 - **命名规则**（对齐月虹 `assistant/src/main/jniLibs/arm64-v8a/` 的 118 个 `libksu_*`）：
   `libksu_<vendor>_<device>_<kernelHint>[_<tag>].so`，`kernelHint` 可为 `any` / `6657` /
   `k66118-android15` / `a15` / `-abogki553682993-4k`；`tag` 用于同名消歧
@@ -143,8 +147,9 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - **打包自己的载荷**：`scripts/build_payload_pack.sh --source <上游 jniLibs 目录> --out dist/x.dtpack`
   （产出 `payloads.json` + 平铺 `.so` + `SHA256SUMS`；只打包，不内置）。
 - **许可证**：月虹根许可 MPL-2.0，但 GhostKey 上游无正式许可证、DirtyFrag VR / DFRoot 是 GPL-2.0、
-  GhostLock / KSuRoot 是 Apache-2.0；因此本仓库**不复制**其 `.so` / `.c` / `.kt`，
-  载荷来源与许可证责任由用户承担（见 [SECURITY.md](SECURITY.md)）。
+  GhostLock / KSuRoot 是 Apache-2.0。因此本仓库**只**内置 KSuRoot（Apache-2.0）的 `libksu_*` 载荷，
+  **不复制** GhostKey 与 DFRoot 系的任何文件，也不复制月虹的任何 `.c` / `.kt` 源码；
+  导入包的来源与许可证责任仍由用户承担（见 [NOTICE.md](NOTICE.md) 与 [SECURITY.md](SECURITY.md)）。
 
 ### 临时 Root（v2.6 新增，可选高级功能 · 支持链路包导入）
 
@@ -410,6 +415,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | [libxzr/HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher) | 刷写流程与分区处理参考 | GPL-3.0 |
 | [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3) | AnyKernel3 内核包格式 | 见上游仓库 |
 | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | **二进制来源**：`jniLibs/*/libadb.so` 从官方 v13.6.0 APK 原样提取；**v2.8 起不再内置该 APK**（见下） | Apache-2.0 |
+| [hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/) | **二进制来源（v2.10）**：`assets/temproot/payloads/libksu_*.so`，118 个 / 16,319,724 B，字节未修改，逐条 sha256 见 `assets/temproot/payloads.json`；上游 `LICENSES/Apache-2.0.txt` 全文转载为 `LICENSES/KSuRoot-Apache-2.0.txt` | Apache-2.0 |
 
 > 以上只做**思路参考**（协议行为、交互范式、包格式），本仓库不包含它们的源码。
 > 唯一例外是**二进制**：`jniLibs/*/libadb.so` 从 Shizuku manager v13.6.0 的官方 APK 里原样提取
@@ -431,6 +437,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | `app/src/main/.../ui/component/miuix/effect/` | HyperNavBar → HyperMusicCover → 本项目 | OS2/OS3 背景碎形着色器（AGSL），文件头保留 `SPDX-License-Identifier: Apache-2.0` |
 | `app/src/main/.../ui/welcome/` + `res/raw/glow.glsl` | HyperMusicCover | 欢迎页流动光效与凝聚动画，按 Apache-2.0 兼容方式移植 |
 | `app/src/main/.../ui/util/SeamlessNavigation.kt`、`MomentumPredictiveBack.kt` | HyperChanger | 一镜到底转场与动量预测性返回，逐段移植后按本项目结构改写 |
+| `app/src/main/assets/temproot/payloads/libksu_*.so` | KSuRoot（hmascs，Apache-2.0） | 118 个 ARM64 载荷（ET_DYN），**从上游 `assistant/src/main/jniLibs/arm64-v8a/` 原样复制、未修改**（复制时逐个核对 sha256，清单 `assets/temproot/payloads.json`）；只收 `libksu_*` 前缀，GhostKey / DirtyFrag 系一律不收 |
 | `app/src/main/jniLibs/*/libadb.so` | Shizuku（Rikka，Apache-2.0）/ AOSP `system/core/adb` | SPAKE2 配对所需的原生库，**从 Shizuku v13.6.0 官方 APK 里原样提取、未修改**（提取时逐字节核对 sha256，见 [SECURITY.md](SECURITY.md)；该 APK 自 v2.8 起不再随仓库分发）；Kotlin 侧的配对 / shell 通道按 AOSP adb 协议自行实现，不含 Shizuku 的 Kotlin 源码 |
 
 如果你认为上述某一处与上游许可证不符，请开 issue 指出，我们会**立即调整或移除**。

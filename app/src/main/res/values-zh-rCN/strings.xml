@@ -577,7 +577,7 @@
     <string name="rom_xms_packages_empty">服务端没有下发安装包明细。</string>
     <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
     <string name="temproot_title">临时 Root（实验性）</string>
-    <string name="temproot_subtitle">可选高级功能 · 一个工作台、四种提权模式 · 载荷需导入、不内置 · 每次都要二次确认</string>
+    <string name="temproot_subtitle">可选高级功能 · 一个工作台、四种提权模式 · 内置 KSuRoot 载荷（Apache-2.0） · 每次都要二次确认</string>
     <string name="temproot_risk_title">⚠ 风险提示</string>
     <string name="temproot_risk_body">临时提权会利用系统漏洞，仅在你自己的设备上使用；可能失败、重启或造成不稳定；成功后为临时 root，重启失效。</string>
     <string name="temproot_compliance">本功能为可选高级功能，利用公开漏洞（CVE-2026-99491），仅限自有设备；分发渠道政策风险自负。不采集、不上传任何数据。</string>
@@ -800,7 +800,7 @@
     <string name="temproot_risk_expand">展开详情</string>
     <string name="temproot_risk_collapse">收起</string>
     <string name="temproot_payload_section">载荷库</string>
-    <string name="temproot_payload_hint">载荷一律不随应用发布：这里只做扫描、匹配、按参考实现的方式加载（共享对象走 LD_PRELOAD 套系统二进制，可执行文件直接 exec）。来源与许可证责任在你。非商用、仅限自有设备。</string>
+    <string name="temproot_payload_hint">内置 118 个 KSuRoot 载荷（Apache-2.0，清单里逐条钉住 sha256），同时扫描你导入的载荷。匹配看机型代号、uname -r 与 ABI；加载按参考实现的方式（共享对象走 LD_PRELOAD 套系统二进制，可执行文件直接 exec）。导入包的来源与许可证责任在你。仅限自有设备。</string>
     <string name="temproot_payload_none">还没有载荷。导入一个 .dtpack 后这里会列出可用的载荷。</string>
     <string name="temproot_payload_import">导入载荷包（.dtpack）…</string>
     <string name="temproot_payload_imported">已导入载荷包</string>
@@ -830,6 +830,17 @@
     <string name="temproot_confirm_payload_summary">载荷来自应用外部，来源与许可证责任由你承担。</string>
     <string name="temproot_confirm_payload_risk_1">它是共享对象，通过 LD_PRELOAD 套在 /system/bin/id 上执行，与参考实现一致。</string>
     <string name="temproot_confirm_payload_risk_2">它以 root 或 shell 身份运行，可能导致崩溃、panic 或重启。</string>
-    <string name="temproot_confirm_payload_risk_3">本应用不审核、不签名、不内置任何第三方载荷。</string>
+    <string name="temproot_confirm_payload_risk_3">本应用不审核、不签名载荷。内置的来自 KSuRoot（Apache-2.0）；你导入的那部分由你自己判断来源。</string>
     <string name="temproot_log_section_shared">日志</string>
+
+    <!-- v2.10：内置 KSuRoot 载荷（Apache-2.0）+ 工作台视觉重构 -->
+    <string name="temproot_payload_builtin_count">内置 %1$d 个</string>
+    <string name="temproot_payload_imported_count">导入 %1$d 个</string>
+    <string name="temproot_payload_builtin_source">内置来源：KSuRoot · Apache-2.0 · sha256 已固定</string>
+    <string name="temproot_payload_more">…还有 %1$d 个</string>
+    <string name="temproot_mode_current">当前：%1$s</string>
+    <string name="temproot_mode_row_title">模式</string>
+    <string name="temproot_mode_dialog_cancel">取消</string>
+    <string name="temproot_mode_row_summary">点按切换 · 不可用的模式会写明原因</string>
+    <string name="temproot_prereq_status">状态</string>
 </resources>

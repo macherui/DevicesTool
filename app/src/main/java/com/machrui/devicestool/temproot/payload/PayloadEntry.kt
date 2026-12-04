@@ -16,8 +16,16 @@ package com.machrui.devicestool.temproot.payload
  * 真正的二进制一律由用户导入（见 [PayloadLibrary] 与 `scripts/build_payload_pack.sh`）。
  */
 
-/** 载荷来源：内置的「载荷库」目录，或用户导入的 `.dtpack` 包。 */
+/** 载荷来源：APK 内置、内置的「载荷库」目录，或用户导入的 `.dtpack` 包。 */
 enum class PayloadSourceKind {
+
+    /**
+     * **APK 内置**：`assets/temproot/payloads/` 下随包发布的 KSuRoot 载荷（Apache-2.0）。
+     *
+     * 与另外两种来源的区别只有一个：字节在 APK 里（[com.machrui.devicestool.temproot.payload.PayloadLibraryStore.read]
+     * 走 AssetManager），不需要用户导入就能参与匹配。
+     */
+    Builtin,
 
     /** `filesDir/temproot/payloads/`（用户手动放进去，或早期版本解出来的）。 */
     LibraryDir,
@@ -30,6 +38,7 @@ enum class PayloadSourceKind {
     val label: String
         get() = when (this) {
             // 语言中立的短标签：它会拼进「来源 / 文件名」那一行，混进中文会让英文界面很怪
+            Builtin -> "builtin"
             LibraryDir -> "library"
             ImportedPack -> "pack"
         }

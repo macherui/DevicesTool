@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -101,6 +102,8 @@ import com.machrui.devicestool.temproot.payload.PayloadPackImportResult
 import com.machrui.devicestool.temproot.payload.PayloadChannels
 import com.machrui.devicestool.temproot.payload.PayloadLaunch
 import com.machrui.devicestool.ui.component.InfoRow
+import com.machrui.devicestool.ui.component.RowDivider
+import com.machrui.devicestool.ui.component.SettingsRowPadding
 import com.machrui.devicestool.ui.component.SettingsText
 import com.machrui.devicestool.ui.util.AppCard
 import com.machrui.devicestool.ui.util.AppDialog
@@ -115,11 +118,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.BasicComponentColors
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -727,7 +733,23 @@ private fun TempRootChainSource.fits(entry: TempRootEntry): Boolean = when (this
 /**
  * 工作台本体（**纯展示**：所有输入都由参数给，方便截图 / 单测固定状态）。
  *
- * 生产入口用 [TempRootScreen]；单测 / 截图用这个（不需要真机、也不会执行任何东西）。
+ * ## 版式（v2.10：对齐设置页 / 功能页）
+ *
+ * ```
+ * ⚠ 风险            ← AppCard(firstCard) + ArrowPreference：默认只有一行摘要，点开展开正文
+ * 提权模式           ← SmallTitle + AppCard：一行 ArrowPreference（右侧显示当前模式），
+ *                       点开是官方 AppDialog 的单选列表（不再是自绘卡片选择器）
+ * 前置条件           ← SmallTitle + AppCard（逐项「期望 vs 实际」）
+ * 设备与兼容性 / 执行通道 / 链路包 / 载荷库 / 操作 / 日志   ← 每个模式各一组
+ * ```
+ *
+ * 三件事**故意**与 [com.machrui.devicestool.ui.screen.SettingsScreen] / FeaturesScreen 完全一致：
+ *  1. 分组 = `SmallTitle` + `AppCard(nextCard())`（[SectionGroup]）；
+ *  2. 行内边距 = [SettingsRowPadding]（16 / 12），官方偏好项与自绘行共用这一份；
+ *  3. 标题 / 摘要字号 = [SettingsText]（= MiuixTheme.textStyles.headline1 / body2），**不写字面量**。
+ *
+ * 门禁逻辑（模式可用性、二次确认、运行前复核、载荷匹配）**一行没改**：全都由调用方传进来的
+ * 状态决定，本函数只负责画。
  */
 @Composable
 fun TempRootPage(
@@ -803,6 +825,8 @@ fun TempRootPage(
     val availability = TempRootModes.availability(mode, inputs)
     val prereqChecks = TempRootPrerequisites.checks(mode, facts, inputs, payloadMatch)
     val logScroll = rememberScrollState()
+    // 模式选择弹窗：官方 AppDialog 里的单选列表（与日志页的级别选择同一个范式）
+    var modeDialogVisible by remember { mutableStateOf(false) }
     LaunchedEffect(logLines.size) {
         if (logLines.isNotEmpty()) logScroll.animateScrollTo(logScroll.maxValue)
     }
@@ -814,84 +838,56 @@ fun TempRootPage(
         onBack = onBack,
     ) {
         pageColumn {
-            // ———— 1. 风险卡（置顶、可折叠）————
+            // ———— 1. 风险提示（AppCard + ArrowPreference：默认一行摘要）————
             RiskCard(expanded = riskExpanded, onToggle = onToggleRisk)
 
-            // ———— 2. 模式选择（工作台的核心 UX：同一处选模式，页面只显示它的控件）————
-            SmallTitle(text = stringResource(R.string.temproot_mode_section))
-            AppCard(modifier = Modifier.nextCard().testTag(MODE_CARD_TAG)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.temproot_mode_switch_hint),
-                        style = SettingsText.summary(),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    // 卡片式选择器（不是页签）：四个模式并排做页签时，英文标签会被截成
-                    // 「Wirele…」「Paylo…」；改成竖排卡片后名称能写全，而且每张卡直接带
-                    // 「可用性 + 不可用的具体原因」，选择与判定在同一处（月虹的工作台也是这个路子）。
-                    TempRootModes.all(inputs).forEach { item ->
-                        ModeCardRow(
-                            availability = item,
-                            selected = item.mode == mode,
-                            onSelect = { onModeChange(item.mode) },
-                        )
-                    }
-                }
-            }
+            // ———— 2. 提权模式（一行 ArrowPreference，右侧当前模式；点开官方单选弹窗）————
+            ModeSelectorCard(
+                mode = mode,
+                availability = availability,
+                onClick = { modeDialogVisible = true },
+            )
 
-            // ———— 3. 当前模式的卡：前置条件 → 匹配 → 通道 → 操作 ————
+            // ———— 3. 前置条件（所有模式共有）————
+            PrerequisiteGroup(checks = prereqChecks)
+
+            // ———— 4. 当前模式自己的分组 ————
             if (mode.isPayloadMode) {
-                PayloadModeSection(
-                    facts = facts,
-                    inputs = inputs,
-                    checks = prereqChecks,
-                    availability = availability,
+                PayloadLibraryCard(
                     payloadIndex = payloadIndex,
                     payloadMatch = payloadMatch,
                     selectedPayload = selectedPayload,
                     payloadPackIds = payloadPackIds,
                     payloadNotice = payloadNotice,
-                    state = state,
-                    rootAvailable = rootAvailable,
-                    shizukuStatus = shizukuStatus,
                     onSelectPayload = onSelectPayload,
                     onImportClick = onImportPayloadClick,
                     onDeletePayloadPack = onDeletePayloadPack,
-                    onRunClick = onRunPayloadClick,
+                )
+                PayloadActionCard(
+                    availability = availability,
+                    selectedPayload = selectedPayload,
+                    state = state,
+                    rootAvailable = rootAvailable,
+                    shizukuStatus = shizukuStatus,
                     runEnabled = availability.isEnabled && selectedPayload != null &&
                         !state.isBusy && (rootAvailable || shizukuStatus.isAuthorized),
+                    onRunClick = onRunPayloadClick,
                 )
             } else {
-                ChainModeSection(
+                DeviceGroup(facts = facts, match = match, entry = entry)
+                ChannelGroup(
                     mode = mode,
-                    facts = facts,
-                    match = match,
-                    entry = entry,
-                    readiness = readiness,
-                    canRun = canRun,
-                    gate = gate,
-                    state = state,
-                    checks = prereqChecks,
-                    availability = availability,
-                    packs = packs,
-                    selected = selected,
-                    packNotice = packNotice,
+                    rootAvailable = rootAvailable,
                     shizukuStatus = shizukuStatus,
                     allowInAppFallback = allowInAppFallback,
-                    rootAvailable = rootAvailable,
-                    wirelessState = wirelessState,
-                    pairingPrompt = pairingPrompt,
-                    notificationsEnabled = notificationsEnabled,
-                    codeDialogVisible = codeDialogVisible,
-                    onStartClick = onStartClick,
-                    onImportClick = onImportClick,
-                    onSelectSource = onSelectSource,
-                    onDeletePack = onDeletePack,
                     onAllowInAppFallbackChange = onAllowInAppFallbackChange,
                     onRequestShizukuPermission = onRequestShizukuPermission,
                     onOpenShizuku = onOpenShizuku,
                     onRefreshShizuku = onRefreshShizuku,
+                    wirelessState = wirelessState,
+                    pairingPrompt = pairingPrompt,
+                    notificationsEnabled = notificationsEnabled,
+                    codeDialogVisible = codeDialogVisible,
                     onWirelessRequestPairing = onWirelessRequestPairing,
                     onSubmitPairingCode = onSubmitPairingCode,
                     onCancelPairing = onCancelPairing,
@@ -900,32 +896,45 @@ fun TempRootPage(
                     onWirelessConnect = onWirelessConnect,
                     onWirelessDisconnect = onWirelessDisconnect,
                 )
+                PackGroup(
+                    entry = entry,
+                    packs = packs,
+                    selected = selected,
+                    packNotice = packNotice,
+                    onImportClick = onImportClick,
+                    onSelectSource = onSelectSource,
+                    onDeletePack = onDeletePack,
+                )
+                ChainActionGroup(
+                    availability = availability,
+                    readiness = readiness,
+                    canRun = canRun,
+                    gate = gate,
+                    state = state,
+                    wirelessConnected = wirelessState.isConnected,
+                    onStartClick = onStartClick,
+                )
             }
 
-            // ———— 4. 日志（当前模式的一张卡）————
-            LogCard(logLines = logLines, scroll = logScroll, onCopyLog = onCopyLog)
+            // ———— 5. 日志（AppLog / LogScreen 的展示风格）————
+            LogGroup(logLines = logLines, scroll = logScroll, onCopyLog = onCopyLog)
 
-            // ———— 5. 说明（只对链路包模式有意义）————
+            // ———— 6. 说明（只对链路包模式有意义）————
             if (!mode.isPayloadMode) {
-                AppCard(modifier = Modifier.nextCard()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.temproot_shell_note_title),
-                            style = SettingsText.title(),
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.temproot_shell_note),
-                            style = SettingsText.summary(),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
+                ShellNoteCard()
             }
             Spacer(Modifier.height(12.dp))
         }
     }
+
+    // ———— 模式单选弹窗（官方 AppDialog）————
+    ModeDialog(
+        show = modeDialogVisible,
+        current = mode,
+        inputs = inputs,
+        onSelect = onModeChange,
+        onDismiss = { modeDialogVisible = false },
+    )
 
     // ———— 二次确认（链路）————
     ConfirmDialog(
@@ -958,94 +967,235 @@ fun TempRootPage(
     )
 }
 
+/**
+ * 一个分组：`SmallTitle` + `AppCard(nextCard())`。
+ *
+ * 与设置页的 [com.machrui.devicestool.ui.component.GroupCard] 是同一种排版（同样的
+ * SmallTitle 与同样的卡片间距）；这里自己写一份只为**多一个 testTag**（截图用例按 tag 滚到卡片），
+ * 不去改那个公共组件。
+ */
+@Composable
+private fun SectionGroup(
+    title: String?,
+    tag: String? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        if (title != null) {
+            SmallTitle(text = title)
+        }
+        AppCard(
+            modifier = if (tag == null) Modifier.nextCard() else Modifier.nextCard().testTag(tag),
+            content = content,
+        )
+    }
+}
+
+/** 卡片内的一行说明（统一内边距 + 摘要字号）。 */
+@Composable
+private fun CardNote(text: String, error: Boolean = false) {
+    Text(
+        text = text,
+        style = SettingsText.summary(),
+        color = if (error) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.fillMaxWidth().padding(SettingsRowPadding),
+    )
+}
+
 /** 风险卡：标题常驻，详情可折叠（合规说明也在里面）。 */
 @Composable
 private fun RiskCard(expanded: Boolean, onToggle: () -> Unit) {
-    Card(
+    val container = MiuixTheme.colorScheme.errorContainer
+    val onContainer = MiuixTheme.colorScheme.onErrorContainer
+    AppCard(
         modifier = Modifier.firstCard(),
-        colors = CardDefaults.defaultColors(
-            color = MiuixTheme.colorScheme.errorContainer,
-            contentColor = MiuixTheme.colorScheme.onErrorContainer,
-        ),
+        colors = CardDefaults.defaultColors(color = container, contentColor = onContainer),
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { onToggle() },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.temproot_risk_title),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onErrorContainer,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = stringResource(
-                        if (expanded) R.string.temproot_risk_collapse else R.string.temproot_risk_expand,
-                    ),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onErrorContainer,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            if (expanded) {
+        ArrowPreference(
+            title = stringResource(R.string.temproot_risk_title),
+            summary = stringResource(
+                if (expanded) R.string.temproot_risk_collapse else R.string.temproot_risk_summary_short,
+            ),
+            titleColor = BasicComponentColors(color = onContainer, disabledColor = onContainer),
+            summaryColor = BasicComponentColors(color = onContainer, disabledColor = onContainer),
+            insideMargin = SettingsRowPadding,
+            onClick = onToggle,
+        )
+        if (expanded) {
+            Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
                 Text(
                     text = stringResource(R.string.temproot_risk_body),
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
-                    color = MiuixTheme.colorScheme.onErrorContainer,
+                    style = SettingsText.summary(),
+                    color = onContainer,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.temproot_compliance),
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MiuixTheme.colorScheme.onErrorContainer,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.temproot_risk_summary_short),
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MiuixTheme.colorScheme.onErrorContainer,
+                    style = SettingsText.summary(),
+                    color = onContainer,
                 )
             }
         }
     }
 }
 
-/** 前置条件检查表：内核范围 / 系统版本 / ABI / 页大小 / 需要的东西。 */
+/**
+ * 提权模式：**一行** [ArrowPreference]（右侧显示当前模式），点开是官方 [AppDialog] 的单选列表。
+ *
+ * 不可用时在这一行下面补一行具体原因（模式可用性判定本身没有变，见 [TempRootModes]）。
+ */
 @Composable
-private fun PrerequisitesBlock(checks: List<PrerequisiteCheck>) {
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun ModeSelectorCard(
+    mode: TempRootMode,
+    availability: com.machrui.devicestool.temproot.ModeAvailability,
+    onClick: () -> Unit,
+) {
+    SmallTitle(text = stringResource(R.string.temproot_mode_section))
+    AppCard(modifier = Modifier.nextCard().testTag(MODE_CARD_TAG)) {
+        ArrowPreference(
+            title = stringResource(R.string.temproot_mode_row_title),
+            summary = stringResource(R.string.temproot_mode_row_summary),
+            insideMargin = SettingsRowPadding,
+            onClick = onClick,
+            endActions = {
+                Text(
+                    text = stringResource(
+                        R.string.temproot_mode_current,
+                        stringResource(modeLabel(mode)),
+                    ),
+                    style = SettingsText.summary(),
+                    color = if (availability.isEnabled) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.error
+                    },
+                )
+            },
+        )
+        if (!availability.isEnabled) {
             Text(
-                text = stringResource(R.string.temproot_prereq_title),
+                text = stringResource(blockerText(availability.blocker)),
+                style = SettingsText.summary(),
+                color = MiuixTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(SettingsRowPadding),
+            )
+        }
+    }
+}
+
+/**
+ * 模式单选弹窗（官方 [AppDialog]）。
+ *
+ * 用不了的模式**仍然可选**：可用性只决定「能不能跑」（门禁在操作区与执行层），
+ * 与重构前「四张卡片都能点」的行为一致 —— 视觉改了，交互与门禁没改。
+ */
+@Composable
+private fun ModeDialog(
+    show: Boolean,
+    current: TempRootMode,
+    inputs: ModeInputs,
+    onSelect: (TempRootMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppDialog(
+        show = show,
+        title = stringResource(R.string.temproot_mode_section),
+        summary = stringResource(R.string.temproot_mode_switch_hint),
+        onDismissRequest = onDismiss,
+    ) {
+        val dismiss = LocalAppDialogDismiss.current
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            TempRootModes.all(inputs).forEach { item ->
+                ModeOptionRow(
+                    label = stringResource(modeLabel(item.mode)),
+                    status = stringResource(
+                        if (item.isEnabled) R.string.temproot_prereq_ok else blockerText(item.blocker),
+                    ),
+                    enabled = item.isEnabled,
+                    selected = item.mode == current,
+                    onClick = {
+                        onSelect(item.mode)
+                        dismiss?.invoke() ?: onDismiss()
+                    },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                TextButton(
+                    text = stringResource(R.string.temproot_mode_dialog_cancel),
+                    onClick = { dismiss?.invoke() ?: onDismiss() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+/** 弹窗里的一行模式：名称 + 可用性（不可用时给具体原因）+ 选中勾。 */
+@Composable
+private fun ModeOptionRow(
+    label: String,
+    status: String,
+    enabled: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = SettingsText.title(),
+                color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = status,
+                style = SettingsText.summary(),
+                color = if (enabled) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    MiuixTheme.colorScheme.error
+                },
+            )
+        }
+        if (selected) {
+            Text(
+                text = "✓",
+                style = SettingsText.title(),
+                color = MiuixTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+/** 前置条件：逐项给出「期望 vs 实际」与是否满足。 */
+@Composable
+private fun PrerequisiteGroup(checks: List<PrerequisiteCheck>) {
+    val allOk = TempRootPrerequisites.allSatisfied(checks)
+    SectionGroup(title = stringResource(R.string.temproot_prereq_title)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(SettingsRowPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.temproot_prereq_status),
                 style = SettingsText.title(),
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 text = stringResource(
-                    if (TempRootPrerequisites.allSatisfied(checks)) {
-                        R.string.temproot_prereq_ok
-                    } else {
-                        R.string.temproot_prereq_fail
-                    },
+                    if (allOk) R.string.temproot_prereq_ok else R.string.temproot_prereq_fail,
                 ),
                 style = SettingsText.title(),
-                color = if (TempRootPrerequisites.allSatisfied(checks)) {
-                    MiuixTheme.colorScheme.primary
-                } else {
-                    MiuixTheme.colorScheme.error
-                },
+                color = if (allOk) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
             )
         }
-        Spacer(Modifier.height(4.dp))
+        RowDivider()
         checks.forEach { check ->
-            // 用 InfoRow（标签一行、取值一行）而不是并排两列：内核串很长，
-            // 并排会把它压成两行并盖住下一条检查。
             InfoRow(
                 label = stringResource(prerequisiteLabel(check.kind, check.requirement)) +
                     if (check.satisfied) "" else " · " + stringResource(R.string.temproot_prereq_fail),
@@ -1056,65 +1206,26 @@ private fun PrerequisitesBlock(checks: List<PrerequisiteCheck>) {
     }
 }
 
-/** 链路包模式（已 root / 无线调试 / Shizuku）的卡：前置条件 → 匹配 → 包 → 通道 → 操作。 */
+/** 设备与兼容性：设备事实 + 匹配结论。 */
 @Composable
-private fun ChainModeSection(
-    mode: TempRootMode,
-    facts: DeviceFacts,
-    match: TempRootMatch,
-    entry: TempRootEntry?,
-    readiness: TempRootReadiness?,
-    canRun: Boolean,
-    gate: TempRootChannelDecision,
-    state: TempRootState,
-    checks: List<PrerequisiteCheck>,
-    availability: com.machrui.devicestool.temproot.ModeAvailability,
-    packs: List<TempRootPackManifest>,
-    selected: TempRootChainSource?,
-    packNotice: String?,
-    shizukuStatus: ShizukuStatus,
-    allowInAppFallback: Boolean,
-    rootAvailable: Boolean,
-    wirelessState: WirelessAdbState,
-    pairingPrompt: PairingPromptState,
-    notificationsEnabled: Boolean,
-    codeDialogVisible: Boolean,
-    onStartClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onSelectSource: (TempRootChainSource) -> Unit,
-    onDeletePack: (String) -> Unit,
-    onAllowInAppFallbackChange: (Boolean) -> Unit,
-    onRequestShizukuPermission: () -> Unit,
-    onOpenShizuku: () -> Unit,
-    onRefreshShizuku: () -> Unit,
-    onWirelessRequestPairing: (String) -> Unit,
-    onSubmitPairingCode: (String) -> Unit,
-    onCancelPairing: () -> Unit,
-    onOpenCodeDialog: () -> Unit,
-    onDismissCodeDialog: () -> Unit,
-    onWirelessConnect: (String) -> Unit,
-    onWirelessDisconnect: () -> Unit,
-) {
-    AppCard(modifier = Modifier.nextCard()) {
-        PrerequisitesBlock(checks)
-        Divider()
-        // —— 设备事实 ——
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            InfoRow(stringResource(R.string.temproot_label_kernel), facts.kernelRelease.ifBlank { "—" })
-            InfoRow(stringResource(R.string.temproot_label_build), facts.buildId.ifBlank { "—" })
-            InfoRow(stringResource(R.string.temproot_label_device), facts.productDevice.ifBlank { "—" })
-            InfoRow(stringResource(R.string.temproot_label_platform), facts.boardPlatform.ifBlank { "—" })
-            InfoRow(
-                stringResource(R.string.temproot_label_env),
-                "page=" + facts.pageSize + " · abi=" + facts.abi.ifBlank { "—" },
-            )
-            InfoRow(stringResource(R.string.temproot_label_family), entry?.family?.label ?: stringResource(R.string.temproot_family_none))
-            InfoRow(stringResource(R.string.temproot_label_entry), entry?.label ?: "—")
-            InfoRow(stringResource(R.string.temproot_label_domain), entry?.domain?.label ?: "—")
-        }
-        Divider()
-        // —— 匹配结论 ——
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+private fun DeviceGroup(facts: DeviceFacts, match: TempRootMatch, entry: TempRootEntry?) {
+    SectionGroup(title = stringResource(R.string.temproot_section_device)) {
+        InfoRow(stringResource(R.string.temproot_label_kernel), facts.kernelRelease.ifBlank { "—" })
+        InfoRow(stringResource(R.string.temproot_label_build), facts.buildId.ifBlank { "—" })
+        InfoRow(stringResource(R.string.temproot_label_device), facts.productDevice.ifBlank { "—" })
+        InfoRow(stringResource(R.string.temproot_label_platform), facts.boardPlatform.ifBlank { "—" })
+        InfoRow(
+            stringResource(R.string.temproot_label_env),
+            "page=" + facts.pageSize + " · abi=" + facts.abi.ifBlank { "—" },
+        )
+        InfoRow(
+            stringResource(R.string.temproot_label_family),
+            entry?.family?.label ?: stringResource(R.string.temproot_family_none),
+        )
+        InfoRow(stringResource(R.string.temproot_label_entry), entry?.label ?: "—")
+        InfoRow(stringResource(R.string.temproot_label_domain), entry?.domain?.label ?: "—")
+        RowDivider()
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.temproot_label_match),
@@ -1130,7 +1241,7 @@ private fun ChainModeSection(
                     color = if (entry != null) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = if (entry != null) entry.label else matchReasonText(match),
                 style = SettingsText.summary(),
@@ -1140,72 +1251,39 @@ private fun ChainModeSection(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = line,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    fontFamily = FontFamily.Monospace,
+                    style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         }
-        Divider()
-        // —— 链路包 ——
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.temproot_pack_hint),
-                style = SettingsText.summary(),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(8.dp))
-            if (entry != null && entry.isBuiltin) {
-                PackRow(
-                    title = stringResource(R.string.temproot_pack_builtin_title),
-                    meta = stringResource(R.string.temproot_pack_builtin_summary),
-                    inUse = selected == TempRootChainSource.Builtin,
-                    onUse = { onSelectSource(TempRootChainSource.Builtin) },
-                )
-            }
-            if (packs.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.temproot_pack_none),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            } else {
-                packs.forEach { manifest ->
-                    PackRow(
-                        title = manifest.family + " · " + manifest.displayName,
-                        meta = packMeta(manifest),
-                        inUse = selected == TempRootChainSource.Imported(manifest),
-                        missingKsu = manifest.missingKsuFiles,
-                        onUse = { onSelectSource(TempRootChainSource.Imported(manifest)) },
-                        onDelete = { onDeletePack(manifest.family) },
-                        deleteLabel = stringResource(R.string.temproot_pack_delete),
-                        useLabel = stringResource(R.string.temproot_pack_use),
-                    )
-                }
-            }
-            if (packNotice != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.temproot_pack_rejected) + "：" + packNotice,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MiuixTheme.colorScheme.error,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onImportClick,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(stringResource(R.string.temproot_pack_import), fontSize = 14.sp)
-            }
-        }
-        Divider()
-        // —— 当前模式的通道 ——
-        Column(Modifier.fillMaxWidth().testTag(CHANNEL_CARD_TAG).padding(16.dp)) {
+    }
+}
+
+/** 执行通道：当前模式自己的通道块。 */
+@Composable
+private fun ChannelGroup(
+    mode: TempRootMode,
+    rootAvailable: Boolean,
+    shizukuStatus: ShizukuStatus,
+    allowInAppFallback: Boolean,
+    onAllowInAppFallbackChange: (Boolean) -> Unit,
+    onRequestShizukuPermission: () -> Unit,
+    onOpenShizuku: () -> Unit,
+    onRefreshShizuku: () -> Unit,
+    wirelessState: WirelessAdbState,
+    pairingPrompt: PairingPromptState,
+    notificationsEnabled: Boolean,
+    codeDialogVisible: Boolean,
+    onWirelessRequestPairing: (String) -> Unit,
+    onSubmitPairingCode: (String) -> Unit,
+    onCancelPairing: () -> Unit,
+    onOpenCodeDialog: () -> Unit,
+    onDismissCodeDialog: () -> Unit,
+    onWirelessConnect: (String) -> Unit,
+    onWirelessDisconnect: () -> Unit,
+) {
+    SectionGroup(title = stringResource(R.string.temproot_section_channel), tag = CHANNEL_CARD_TAG) {
+        Column(Modifier.fillMaxWidth()) {
             when (mode) {
                 TempRootMode.Root -> RootChannelBlock(
                     rootAvailable = rootAvailable,
@@ -1222,73 +1300,27 @@ private fun ChainModeSection(
                     onRefreshShizuku = onRefreshShizuku,
                 )
 
-                TempRootMode.Wireless -> WirelessBlock(
-                    state = wirelessState,
-                    prompt = pairingPrompt,
-                    notificationsEnabled = notificationsEnabled,
-                    codeDialogVisible = codeDialogVisible,
-                    onRequestPairing = onWirelessRequestPairing,
-                    onSubmitPairingCode = onSubmitPairingCode,
-                    onCancelPairing = onCancelPairing,
-                    onOpenCodeDialog = onOpenCodeDialog,
-                    onDismissCodeDialog = onDismissCodeDialog,
-                    onConnect = onWirelessConnect,
-                    onDisconnect = onWirelessDisconnect,
-                )
+                // 无线调试块是 adbwireless/ 里的既有组件（自带内边距为零），
+                // 与重构前一样补一层 SettingsRowPadding，才和设置页的行对齐。
+                TempRootMode.Wireless -> Column(
+                    Modifier.fillMaxWidth().padding(SettingsRowPadding),
+                ) {
+                    WirelessBlock(
+                        state = wirelessState,
+                        prompt = pairingPrompt,
+                        notificationsEnabled = notificationsEnabled,
+                        codeDialogVisible = codeDialogVisible,
+                        onRequestPairing = onWirelessRequestPairing,
+                        onSubmitPairingCode = onSubmitPairingCode,
+                        onCancelPairing = onCancelPairing,
+                        onOpenCodeDialog = onOpenCodeDialog,
+                        onDismissCodeDialog = onDismissCodeDialog,
+                        onConnect = onWirelessConnect,
+                        onDisconnect = onWirelessDisconnect,
+                    )
+                }
 
                 TempRootMode.ExternalPayload -> Unit
-            }
-        }
-        Divider()
-        // —— 操作 ——
-        Column(Modifier.padding(16.dp)) {
-            if (!availability.isEnabled) {
-                Text(
-                    text = stringResource(blockerText(availability.blocker)),
-                    style = SettingsText.summary(),
-                    color = MiuixTheme.colorScheme.error,
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-            Button(
-                onClick = onStartClick,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                enabled = canRun && (gate.isAllowed || wirelessState.isConnected) &&
-                    !state.isBusy && availability.isEnabled,
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(stringResource(R.string.temproot_action_start), fontSize = 16.sp)
-            }
-            if (!canRun) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = when (readiness) {
-                        is TempRootReadiness.NeedsPack -> stringResource(R.string.temproot_pack_needs_pack)
-                        is TempRootReadiness.SourceOnly -> stringResource(R.string.temproot_pack_source_only)
-                        else -> stringResource(R.string.temproot_unsupported_hint)
-                    },
-                    style = SettingsText.summary(),
-                    color = MiuixTheme.colorScheme.error,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stateText(state),
-                style = SettingsText.summary(),
-                color = when (state) {
-                    is TempRootState.Succeeded -> MiuixTheme.colorScheme.primary
-                    is TempRootState.Failed -> MiuixTheme.colorScheme.error
-                    else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                },
-            )
-            if (state is TempRootState.Failed && state.detail.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = state.detail,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
             }
         }
     }
@@ -1315,41 +1347,25 @@ private fun RootChannelBlock(
             stringResource(R.string.temproot_channel_not_ready)
         },
     )
-    Spacer(Modifier.height(6.dp))
-    Text(
+    CardNote(
         text = stringResource(
             if (rootAvailable) R.string.temproot_channel_root_hint else R.string.temproot_mode_blocker_no_root,
         ),
-        style = SettingsText.summary(),
-        color = if (rootAvailable) {
-            MiuixTheme.colorScheme.primary
-        } else {
-            MiuixTheme.colorScheme.error
-        },
+        error = !rootAvailable,
     )
     if (rootAvailable) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.temproot_shizuku_optional),
-            style = SettingsText.summary(),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
+        CardNote(text = stringResource(R.string.temproot_shizuku_optional))
     } else if (!shizukuStatus.isAuthorized) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.temproot_shizuku_hint),
-            style = SettingsText.summary(),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.height(6.dp))
+        CardNote(text = stringResource(R.string.temproot_shizuku_hint))
         TextButton(
             text = stringResource(R.string.temproot_shizuku_grant),
             onClick = onRequestShizukuPermission,
+            modifier = Modifier.padding(SettingsRowPadding),
         )
     }
 }
 
-/** Shizuku 模式的通道块。 */
+/** Shizuku 模式的通道块（「仍然尝试应用内」改成官方 [SwitchPreference] 行）。 */
 @Composable
 private fun ShizukuChannelBlock(
     shizukuStatus: ShizukuStatus,
@@ -1373,12 +1389,7 @@ private fun ShizukuChannelBlock(
             },
         ),
     )
-    Spacer(Modifier.height(6.dp))
-    Text(
-        text = stringResource(R.string.temproot_shizuku_hint),
-        style = SettingsText.summary(),
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    )
+    CardNote(text = stringResource(R.string.temproot_shizuku_hint))
     val hintRes = when (shizukuStatus) {
         is ShizukuStatus.NotInstalled -> R.string.temproot_shizuku_install_hint
         is ShizukuStatus.NotRunning -> R.string.temproot_shizuku_start_hint
@@ -1386,15 +1397,12 @@ private fun ShizukuChannelBlock(
         is ShizukuStatus.Authorized -> null
     }
     if (hintRes != null) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(hintRes),
-            style = SettingsText.summary(),
-            color = MiuixTheme.colorScheme.error,
-        )
+        CardNote(text = stringResource(hintRes), error = true)
     }
-    Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(SettingsRowPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (shizukuStatus.isAuthorized || shizukuStatus is ShizukuStatus.NotInstalled) {
             TextButton(text = stringResource(R.string.temproot_shizuku_open), onClick = onOpenShizuku)
         } else {
@@ -1403,27 +1411,13 @@ private fun ShizukuChannelBlock(
         Spacer(Modifier.weight(1f))
         TextButton(text = stringResource(R.string.temproot_shizuku_refresh), onClick = onRefreshShizuku)
     }
-    Spacer(Modifier.height(6.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onAllowInAppFallbackChange(!allowInAppFallback) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = if (allowInAppFallback) "☑" else "☐",
-            fontSize = 16.sp,
-            color = if (allowInAppFallback) {
-                MiuixTheme.colorScheme.primary
-            } else {
-                MiuixTheme.colorScheme.onSurfaceVariantSummary
-            },
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = stringResource(R.string.temproot_channel_allow_inapp),
-            style = SettingsText.summary(),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
+    SwitchPreference(
+        checked = allowInAppFallback,
+        onCheckedChange = onAllowInAppFallbackChange,
+        title = stringResource(R.string.temproot_channel_allow_inapp),
+        summary = null,
+        insideMargin = SettingsRowPadding,
+    )
 }
 
 /** 无线调试模式的通道块（实现全在 adbwireless/，这里只接一行调用）。 */
@@ -1456,69 +1450,183 @@ private fun WirelessBlock(
     )
 }
 
-/** 外部载荷包模式的卡：前置条件 → 载荷库 → 选中的载荷 → 操作。 */
+/** 载荷库里一次最多列出的条数（内置有 118 条，全列出来页面会失控）。 */
+private const val PAYLOAD_ROWS_VISIBLE: Int = 8
+
+/** 链路包：内置包 / 已导入包 + 导入按钮。 */
 @Composable
-private fun PayloadModeSection(
-    facts: DeviceFacts,
-    inputs: ModeInputs,
-    checks: List<PrerequisiteCheck>,
+private fun PackGroup(
+    entry: TempRootEntry?,
+    packs: List<TempRootPackManifest>,
+    selected: TempRootChainSource?,
+    packNotice: String?,
+    onImportClick: () -> Unit,
+    onSelectSource: (TempRootChainSource) -> Unit,
+    onDeletePack: (String) -> Unit,
+) {
+    SectionGroup(title = stringResource(R.string.temproot_section_packs)) {
+        CardNote(text = stringResource(R.string.temproot_pack_hint))
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
+            if (entry != null && entry.isBuiltin) {
+                PackRow(
+                    title = stringResource(R.string.temproot_pack_builtin_title),
+                    meta = stringResource(R.string.temproot_pack_builtin_summary),
+                    inUse = selected == TempRootChainSource.Builtin,
+                    onUse = { onSelectSource(TempRootChainSource.Builtin) },
+                )
+            }
+            if (packs.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.temproot_pack_none),
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                packs.forEach { manifest ->
+                    PackRow(
+                        title = manifest.family + " · " + manifest.displayName,
+                        meta = packMeta(manifest),
+                        inUse = selected == TempRootChainSource.Imported(manifest),
+                        missingKsu = manifest.missingKsuFiles,
+                        onUse = { onSelectSource(TempRootChainSource.Imported(manifest)) },
+                        onDelete = { onDeletePack(manifest.family) },
+                        deleteLabel = stringResource(R.string.temproot_pack_delete),
+                        useLabel = stringResource(R.string.temproot_pack_use),
+                    )
+                }
+            }
+            if (packNotice != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.temproot_pack_rejected) + "：" + packNotice,
+                    style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = onImportClick,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(stringResource(R.string.temproot_pack_import))
+            }
+        }
+    }
+}
+
+/** 操作：门禁说明 + 开始按钮 + 运行状态。 */
+@Composable
+private fun ChainActionGroup(
     availability: com.machrui.devicestool.temproot.ModeAvailability,
+    readiness: TempRootReadiness?,
+    canRun: Boolean,
+    gate: TempRootChannelDecision,
+    state: TempRootState,
+    wirelessConnected: Boolean,
+    onStartClick: () -> Unit,
+) {
+    SectionGroup(title = stringResource(R.string.temproot_section_action)) {
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
+            if (!availability.isEnabled) {
+                Text(
+                    text = stringResource(blockerText(availability.blocker)),
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.error,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            Button(
+                onClick = onStartClick,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = canRun && (gate.isAllowed || wirelessConnected) &&
+                    !state.isBusy && availability.isEnabled,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(stringResource(R.string.temproot_action_start))
+            }
+            if (!canRun) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = when (readiness) {
+                        is TempRootReadiness.NeedsPack -> stringResource(R.string.temproot_pack_needs_pack)
+                        is TempRootReadiness.SourceOnly -> stringResource(R.string.temproot_pack_source_only)
+                        else -> stringResource(R.string.temproot_unsupported_hint)
+                    },
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            StateLine(state)
+        }
+    }
+}
+
+/** 载荷库：内置 N 个 / 导入 M 个 + 匹配结论 + 条目 + 导入。 */
+@Composable
+private fun PayloadLibraryCard(
     payloadIndex: PayloadIndex,
     payloadMatch: PayloadMatch,
     selectedPayload: PayloadEntry?,
     payloadPackIds: List<String>,
     payloadNotice: String?,
-    state: TempRootState,
-    rootAvailable: Boolean,
-    shizukuStatus: ShizukuStatus,
     onSelectPayload: (String) -> Unit,
     onImportClick: () -> Unit,
     onDeletePayloadPack: (String) -> Unit,
-    onRunClick: () -> Unit,
-    runEnabled: Boolean,
 ) {
-    AppCard(modifier = Modifier.nextCard().testTag(PAYLOAD_CARD_TAG)) {
-        PrerequisitesBlock(checks)
-        Divider()
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.temproot_payload_section),
-                    style = SettingsText.title(),
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = payloadIndex.size.toString(),
-                    style = SettingsText.title(),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-            Spacer(Modifier.height(4.dp))
+    val pinned = listOfNotNull(payloadMatch.entryOrNull, selectedPayload).distinctBy { it.id }
+    val ordered = pinned + payloadIndex.entries.filter { item -> pinned.none { it.id == item.id } }
+    val shown = ordered.take(PAYLOAD_ROWS_VISIBLE)
+    val hidden = payloadIndex.size - shown.size
+
+    SectionGroup(title = stringResource(R.string.temproot_payload_section), tag = PAYLOAD_CARD_TAG) {
+        // 计数行：内置 N 个 / 导入 M 个（内置来自 APK assets，导入来自载荷库目录与 .dtpack）
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
             Text(
-                text = stringResource(R.string.temproot_payload_hint),
+                text = stringResource(
+                    R.string.temproot_payload_builtin_count,
+                    payloadIndex.builtinCount,
+                ) + " · " + stringResource(
+                    R.string.temproot_payload_imported_count,
+                    payloadIndex.importedCount,
+                ),
+                style = SettingsText.title(),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = stringResource(R.string.temproot_payload_builtin_source),
                 style = SettingsText.summary(),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            Spacer(Modifier.height(8.dp))
-
-            // 匹配结论 + 具体原因
+        }
+        RowDivider()
+        CardNote(text = stringResource(R.string.temproot_payload_hint))
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
             PayloadMatchRow(payloadMatch)
             Spacer(Modifier.height(8.dp))
-
             if (payloadIndex.isEmpty) {
                 Text(
                     text = stringResource(R.string.temproot_payload_none),
-                    fontSize = 12.sp,
+                    style = SettingsText.summary(),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             } else {
-                payloadIndex.entries.forEach { item ->
+                shown.forEach { item ->
                     PayloadEntryRow(
                         entry = item,
                         matched = payloadMatch.entryOrNull?.id == item.id,
                         selected = selectedPayload?.id == item.id,
                         onSelect = { onSelectPayload(item.id) },
+                    )
+                }
+                if (hidden > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.temproot_payload_more, hidden),
+                        style = SettingsText.summary(),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -1532,9 +1640,7 @@ private fun PayloadModeSection(
                 payloadIndex.rejections.take(6).forEach { rejection ->
                     Text(
                         text = rejection.display,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        fontFamily = FontFamily.Monospace,
+                        style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
@@ -1543,9 +1649,7 @@ private fun PayloadModeSection(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = payloadNotice,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    fontFamily = FontFamily.Monospace,
+                    style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
                     color = MiuixTheme.colorScheme.error,
                 )
             }
@@ -1563,11 +1667,11 @@ private fun PayloadModeSection(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
+                            style = SettingsText.summary(),
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.weight(1f))
-                                val packId = label.substringAfterLast(" · ")
+                        val packId = label.substringAfterLast(" · ")
                         TextButton(
                             text = stringResource(R.string.temproot_payload_delete),
                             onClick = { onDeletePayloadPack(packId) },
@@ -1578,43 +1682,57 @@ private fun PayloadModeSection(
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = onImportClick,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColorsPrimary(),
             ) {
-                Text(stringResource(R.string.temproot_payload_import), fontSize = 14.sp)
+                Text(stringResource(R.string.temproot_payload_import))
             }
         }
-        Divider()
-        // 选中的载荷：调用方式 + 命令（按参考实现的方式装载）
-        Column(Modifier.padding(16.dp)) {
+    }
+}
+
+/** 载荷操作卡：执行身份 / 选中载荷详情 / 门禁 / 执行按钮。 */
+@Composable
+private fun PayloadActionCard(
+    availability: com.machrui.devicestool.temproot.ModeAvailability,
+    selectedPayload: PayloadEntry?,
+    state: TempRootState,
+    rootAvailable: Boolean,
+    shizukuStatus: ShizukuStatus,
+    runEnabled: Boolean,
+    onRunClick: () -> Unit,
+) {
+    SectionGroup(title = stringResource(R.string.temproot_section_action)) {
+        InfoRow(
+            label = stringResource(R.string.temproot_payload_identity),
+            value = when {
+                rootAvailable -> stringResource(R.string.temproot_channel_root)
+                shizukuStatus.isAuthorized -> stringResource(R.string.temproot_channel_shizuku)
+                else -> stringResource(R.string.temproot_channel_not_ready)
+            },
+        )
+        if (selectedPayload != null) {
+            InfoRow(stringResource(R.string.temproot_payload_kind), selectedPayload.kind.label)
+            InfoRow(stringResource(R.string.temproot_payload_kernel), selectedPayload.hintDisplay)
             InfoRow(
-                label = stringResource(R.string.temproot_payload_identity),
-                value = when {
-                    rootAvailable -> stringResource(R.string.temproot_channel_root)
-                    shizukuStatus.isAuthorized -> stringResource(R.string.temproot_channel_shizuku)
-                    else -> stringResource(R.string.temproot_channel_not_ready)
-                },
+                stringResource(R.string.temproot_payload_size),
+                PayloadEntry.formatSize(selectedPayload.size),
             )
+            InfoRow(
+                stringResource(R.string.temproot_payload_cve),
+                selectedPayload.cve.ifBlank { stringResource(R.string.temproot_payload_cve_unknown) },
+            )
+            InfoRow(
+                stringResource(R.string.temproot_payload_command),
+                PayloadLaunch.plan(selectedPayload, PayloadLaunch.REMOTE_DESTINATION).commandLine
+                    .ifBlank { selectedPayload.command },
+            )
+        }
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
             if (selectedPayload != null) {
-                InfoRow(stringResource(R.string.temproot_payload_kind), selectedPayload.kind.label)
-                InfoRow(stringResource(R.string.temproot_payload_kernel), selectedPayload.hintDisplay)
-                InfoRow(
-                    stringResource(R.string.temproot_payload_size),
-                    PayloadEntry.formatSize(selectedPayload.size),
-                )
-                InfoRow(
-                    stringResource(R.string.temproot_payload_cve),
-                    selectedPayload.cve.ifBlank { stringResource(R.string.temproot_payload_cve_unknown) },
-                )
-                InfoRow(
-                    stringResource(R.string.temproot_payload_command),
-                    PayloadLaunch.plan(selectedPayload, PayloadLaunch.REMOTE_DESTINATION).commandLine
-                        .ifBlank { selectedPayload.command },
-                )
                 Text(
                     text = stringResource(R.string.temproot_payload_sha256) + ": " + selectedPayload.sha256,
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
+                    style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -1637,29 +1755,168 @@ private fun PayloadModeSection(
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = onRunClick,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth(),
                 enabled = runEnabled,
                 colors = ButtonDefaults.buttonColorsPrimary(),
             ) {
-                Text(stringResource(R.string.temproot_payload_run), fontSize = 16.sp)
+                Text(stringResource(R.string.temproot_payload_run))
             }
             Spacer(Modifier.height(10.dp))
+            StateLine(state)
+        }
+    }
+}
+
+/** 运行状态一行（成功绿 / 失败红 / 其余弱色）+ 失败详情。 */
+@Composable
+private fun StateLine(state: TempRootState) {
+    Text(
+        text = stateText(state),
+        style = SettingsText.summary(),
+        color = when (state) {
+            is TempRootState.Succeeded -> MiuixTheme.colorScheme.primary
+            is TempRootState.Failed -> MiuixTheme.colorScheme.error
+            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        },
+    )
+    if (state is TempRootState.Failed && state.detail.isNotBlank()) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = state.detail,
+            style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
+/** 日志区：与设置页「查看日志」（[com.machrui.devicestool.ui.screen.LogScreen]）同一套展示规格。 */
+@Composable
+private fun LogGroup(
+    logLines: List<String>,
+    scroll: androidx.compose.foundation.ScrollState,
+    onCopyLog: () -> Unit,
+) {
+    SectionGroup(title = stringResource(R.string.temproot_section_log)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(SettingsRowPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = stateText(state),
+                text = stringResource(R.string.temproot_log_hint),
                 style = SettingsText.summary(),
-                color = when (state) {
-                    is TempRootState.Succeeded -> MiuixTheme.colorScheme.primary
-                    is TempRootState.Failed -> MiuixTheme.colorScheme.error
-                    else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                },
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
             )
-            if (state is TempRootState.Failed && state.detail.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
+            TextButton(
+                text = stringResource(R.string.temproot_action_copy),
+                onClick = onCopyLog,
+                enabled = logLines.isNotEmpty(),
+            )
+        }
+        RowDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 96.dp, max = 260.dp)
+                .verticalScroll(scroll),
+        ) {
+            if (logLines.isEmpty()) {
                 Text(
-                    text = state.detail,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
+                    text = stringResource(R.string.temproot_log_empty),
+                    style = SettingsText.summary(),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(SettingsRowPadding),
+                )
+            } else {
+                logLines.forEach { line -> LogTextLine(line) }
+            }
+        }
+    }
+}
+
+/**
+ * 一条日志：等宽字体 + 按来源着色 + 每行 2dp 垂直留白。
+ *
+ * 规格直接对齐全屏日志页的 LogLine（[com.machrui.devicestool.ui.screen.LogScreen]）：
+ * 那里是等宽 + 11sp + 按级别着色，这里用 footnote1（同一档小字）而不是写死字号。
+ */
+@Composable
+private fun LogTextLine(line: String) {
+    Text(
+        text = line,
+        style = MiuixTheme.textStyles.footnote1.copy(fontFamily = FontFamily.Monospace),
+        color = when {
+            line.startsWith("[" + TempRootStream.Stderr.label + "]") -> MiuixTheme.colorScheme.error
+            line.startsWith("[" + TempRootStream.App.label + "]") -> MiuixTheme.colorScheme.onSurface
+            else -> MiuixTheme.colorScheme.onSurfaceContainerVariant
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+    )
+}
+
+/** 页面底部的说明卡（只对链路包模式有意义）。 */
+@Composable
+private fun ShellNoteCard() {
+    SectionGroup(title = null) {
+        Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
+            Text(
+                text = stringResource(R.string.temproot_shell_note_title),
+                style = SettingsText.title(),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.temproot_shell_note),
+                style = SettingsText.summary(),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+/** 二次确认弹窗（官方 AppDialog）。 */
+@Composable
+private fun ConfirmDialog(
+    show: Boolean,
+    title: String,
+    summary: String,
+    risks: List<Int>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppDialog(
+        show = show,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismiss,
+    ) {
+        val dismiss = LocalAppDialogDismiss.current
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            risks.forEach { res ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text(text = "•", style = SettingsText.summary(), color = MiuixTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(res),
+                        style = SettingsText.summary(),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(stringResource(R.string.temproot_confirm_action))
+                }
+                Spacer(Modifier.height(4.dp))
+                TextButton(
+                    text = stringResource(R.string.temproot_confirm_cancel),
+                    onClick = { dismiss?.invoke() ?: onDismiss() },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -1693,9 +1950,7 @@ private fun PayloadMatchRow(match: PayloadMatch) {
     payloadMatchDetails(match).forEach { line ->
         Text(
             text = line,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            fontFamily = FontFamily.Monospace,
+            style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
@@ -1715,8 +1970,7 @@ private fun PayloadEntryRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = entry.deviceDisplay,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                style = SettingsText.title(),
                 color = if (matched || selected) {
                     MiuixTheme.colorScheme.primary
                 } else {
@@ -1727,149 +1981,70 @@ private fun PayloadEntryRow(
             if (matched) {
                 Text(
                     text = stringResource(R.string.temproot_payload_match_ok),
-                    fontSize = 12.sp,
+                    style = SettingsText.summary(),
                     color = MiuixTheme.colorScheme.primary,
                 )
             } else if (selected) {
                 Text(
                     text = stringResource(R.string.temproot_pack_in_use),
-                    fontSize = 12.sp,
+                    style = SettingsText.summary(),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         }
         Text(
             text = entry.detailDisplay + " · " + entry.source.fileName,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            fontFamily = FontFamily.Monospace,
+            style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
 
-/** 载荷卡底部的日志。 */
+/** 一条链路包（内置或已导入）。 */
 @Composable
-private fun LogCard(logLines: List<String>, scroll: androidx.compose.foundation.ScrollState, onCopyLog: () -> Unit) {
-    SmallTitle(text = stringResource(R.string.temproot_section_log))
-    AppCard(modifier = Modifier.nextCard()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.temproot_log_hint),
-                    style = SettingsText.summary(),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    text = stringResource(R.string.temproot_action_copy),
-                    onClick = onCopyLog,
-                    enabled = logLines.isNotEmpty(),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 96.dp, max = 260.dp)
-                    .verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (logLines.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.temproot_log_empty),
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                } else {
-                    logLines.forEach { line ->
-                        Text(
-                            text = line,
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = when {
-                                line.startsWith("[" + TempRootStream.Stderr.label + "]") ->
-                                    MiuixTheme.colorScheme.error
-
-                                line.startsWith("[" + TempRootStream.App.label + "]") ->
-                                    MiuixTheme.colorScheme.onSurface
-
-                                else -> MiuixTheme.colorScheme.onSurfaceContainerVariant
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** 二次确认弹窗（官方 AppDialog）。 */
-@Composable
-private fun ConfirmDialog(
-    show: Boolean,
+private fun PackRow(
     title: String,
-    summary: String,
-    risks: List<Int>,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
+    meta: String,
+    inUse: Boolean,
+    onUse: () -> Unit,
+    missingKsu: Boolean = false,
+    onDelete: (() -> Unit)? = null,
+    deleteLabel: String = "",
+    useLabel: String = "",
 ) {
-    AppDialog(
-        show = show,
-        title = title,
-        summary = summary,
-        onDismissRequest = onDismiss,
-    ) {
-        val dismiss = LocalAppDialogDismiss.current
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-            risks.forEach { res ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                    Text(text = "•", fontSize = 12.sp, color = MiuixTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(res),
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                Button(
-                    onClick = onConfirm,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text(stringResource(R.string.temproot_confirm_action), fontSize = 14.sp)
-                }
-                Spacer(Modifier.height(4.dp))
-                TextButton(
-                    text = stringResource(R.string.temproot_confirm_cancel),
-                    onClick = { dismiss?.invoke() ?: onDismiss() },
-                    modifier = Modifier.fillMaxWidth(),
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = SettingsText.title(),
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (inUse) {
+                Text(
+                    text = stringResource(R.string.temproot_pack_in_use),
+                    style = SettingsText.summary(),
+                    color = MiuixTheme.colorScheme.primary,
                 )
+            } else {
+                TextButton(text = useLabel.ifBlank { "Use" }, onClick = onUse)
             }
         }
-    }
-}
-
-/** 卡片内的 1px 分隔线（用极淡的底色，不引入 Divider 组件的额外间距）。 */
-@Composable
-private fun Divider() {
-    androidx.compose.foundation.layout.Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .padding(horizontal = 16.dp),
-    ) {
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.12f)),
+        Text(
+            text = meta,
+            style = SettingsText.summary().copy(fontFamily = FontFamily.Monospace),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
+        if (missingKsu) {
+            Text(
+                text = stringResource(R.string.temproot_pack_missing_module),
+                style = SettingsText.summary(),
+                color = MiuixTheme.colorScheme.error,
+            )
+        }
+        if (onDelete != null) {
+            TextButton(text = deleteLabel, onClick = onDelete)
+        }
     }
 }
 
@@ -1879,52 +2054,6 @@ private fun modeLabel(mode: TempRootMode): Int = when (mode) {
     TempRootMode.Wireless -> R.string.temproot_mode_wireless
     TempRootMode.Shizuku -> R.string.temproot_mode_shizuku
     TempRootMode.ExternalPayload -> R.string.temproot_mode_payload
-}
-
-
-/** 一张「模式卡」：○/● + 全名 + 可用性或不可用原因，点击切换。 */
-@Composable
-private fun ModeCardRow(
-    availability: com.machrui.devicestool.temproot.ModeAvailability,
-    selected: Boolean,
-    onSelect: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onSelect() }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = if (selected) "●" else "○",
-            fontSize = 14.sp,
-            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(modeLabel(availability.mode)),
-                fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = if (availability.isEnabled) {
-                    stringResource(R.string.temproot_prereq_ok)
-                } else {
-                    stringResource(blockerText(availability.blocker))
-                },
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                color = if (availability.isEnabled) {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                } else {
-                    MiuixTheme.colorScheme.error
-                },
-            )
-        }
-    }
 }
 
 /** 模式不可用原因 → 文案资源。 */
@@ -1983,57 +2112,6 @@ private fun payloadMatchDetails(match: PayloadMatch): List<String> {
             listOf(expected + ": " + match.expected.joinToString(", "), actual + ": " + match.actual)
 
         PayloadMatch.NoPayload -> emptyList()
-    }
-}
-
-/** 一条链路包（内置或已导入）。 */
-@Composable
-private fun PackRow(
-    title: String,
-    meta: String,
-    inUse: Boolean,
-    onUse: () -> Unit,
-    missingKsu: Boolean = false,
-    onDelete: (() -> Unit)? = null,
-    deleteLabel: String = "",
-    useLabel: String = "",
-) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.weight(1f))
-            if (inUse) {
-                Text(
-                    text = stringResource(R.string.temproot_pack_in_use),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.primary,
-                )
-            } else {
-                TextButton(text = useLabel.ifBlank { "Use" }, onClick = onUse)
-            }
-        }
-        Text(
-            text = meta,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            fontFamily = FontFamily.Monospace,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        if (missingKsu) {
-            Text(
-                text = stringResource(R.string.temproot_pack_missing_module),
-                fontSize = 11.sp,
-                color = MiuixTheme.colorScheme.error,
-            )
-        }
-        if (onDelete != null) {
-            TextButton(text = deleteLabel, onClick = onDelete)
-        }
     }
 }
 

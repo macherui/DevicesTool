@@ -1,6 +1,7 @@
 package com.machrui.devicestool.temproot.payload
 
 import android.content.Context
+import android.content.res.AssetManager
 import android.net.Uri
 import java.io.File
 
@@ -21,13 +22,20 @@ import java.io.File
  *  └── packs/                           ← 链路包（TempRootPack，另一套格式，别混）
  * ```
  *
- * **不内置任何载荷**：这个类只会读用户在文件管理器里放进来的东西、或用户显式导入的
- * `.dtpack`。APK 里连一个字节的第三方提权二进制都没有（见 SECURITY.md）。
+ * **内置载荷（v2.10）**：APK 里随包发布 118 个 KSuRoot 的 `libksu_*.so`（Apache-2.0，
+ * 清单 `assets/temproot/payloads.json`，逐条带 sha256）。它们与导入包走**同一条**索引 / 匹配 /
+ * 执行路径，区别只有两处：
+ *  - 建索引时读清单（不读 15.7 MB 字节，启动不为体积付出代价）；
+ *  - 取字节时走 [AssetManager]（`assets/temproot/payloads/<file>`）。
+ *
+ * 除内置之外，这个类只会读用户在文件管理器里放进来的东西、或用户显式导入的 `.dtpack`。
  */
 class PayloadLibraryStore(
     context: Context,
     /** 载荷库根目录（生产 = `filesDir/temproot/payloads`；单测可注入临时目录）。 */
     private val root: File = File(context.filesDir, TempRootAssetsDir + "/" + PayloadLibrary.LIBRARY_DIR),
+    /** APK assets（内置载荷清单与字节；单测可注入假的）。 */
+    private val assets: AssetManager = context.assets,
 ) {
 
     companion object {
@@ -53,11 +61,34 @@ class PayloadLibraryStore(
     fun libraryRoot(): File = root
 
     /**
-     * 扫描并建索引：载荷库目录 + 每个导入包目录。
+     * **启动时的完整索引**：内置载荷（assets）+ 载荷库目录 + 每个导入包目录。
+     *
+     * 顺序即优先级：**内置在前**，其后是载荷库目录（用户手动放的文件优先于导入包里的同名副本）。
+     * 去重规则见 [PayloadLibrary.withBuiltin]。
+     */
+    fun scan(): PayloadIndex = PayloadLibrary.withBuiltin(builtin(), scanImported())
+
+    /**
+     * 读内置清单（`assets/temproot/payloads.json`）。
+     *
+     * 读不到 / 解析失败一律返回空表：内置载荷是**加分项**，不该因为它把整页变成不可用
+     * （此时页面照旧显示用户导入的载荷，只是「内置 0 个」）。
+     */
+    fun builtin(): BuiltinPayloads {
+        val text = runCatching {
+            assets.open(TempRootAssetsDir + "/" + PayloadBuiltin.ASSET_DIR + "/" + PayloadBuiltin.MANIFEST)
+                .use { it.readBytes() }
+                .toString(Charsets.UTF_8)
+        }.getOrNull() ?: return PayloadBuiltin.empty()
+        return PayloadBuiltin.parse(text)
+    }
+
+    /**
+     * 扫描用户导入的载荷：载荷库目录 + 每个导入包目录。
      *
      * 顺序即优先级：**载荷库目录在前**（用户手动放的文件优先于导入包里的同名副本）。
      */
-    fun scan(): PayloadIndex {
+    fun scanImported(): PayloadIndex {
         if (!root.isDirectory) return PayloadLibrary.empty()
         val dirs = mutableListOf<PayloadDir>()
         val tooLarge = mutableListOf<PayloadRejection>()
@@ -144,7 +175,15 @@ class PayloadLibraryStore(
      * 来源可能是载荷库目录，也可能是导入包目录：按 [PayloadEntry.source] 反推目录。
      */
     fun read(entry: PayloadEntry): ByteArray? {
+        // 内置载荷：字节在 APK 里，走 AssetManager（路径与打包位置一致）
+        if (entry.source.kind == PayloadSourceKind.Builtin) {
+            return runCatching {
+                assets.open(TempRootAssetsDir + "/" + PayloadBuiltin.ASSET_DIR + "/" + entry.source.fileName)
+                    .use { it.readBytes() }
+            }.getOrNull()
+        }
         val dir = when (entry.source.kind) {
+            PayloadSourceKind.Builtin -> return null
             PayloadSourceKind.LibraryDir -> root
             PayloadSourceKind.ImportedPack -> {
                 val packId = entry.source.label.substringAfterLast(" · ")

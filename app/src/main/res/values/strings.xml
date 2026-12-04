@@ -577,7 +577,7 @@
     <string name="rom_xms_packages_empty">The server returned no package details.</string>
     <!-- ———— 临时 Root（可选高级功能；CVE-2026-99491）———— -->
     <string name="temproot_title">Temporary root (experimental)</string>
-    <string name="temproot_subtitle">Optional advanced feature · one workbench, four elevation modes · payloads are imported, never bundled</string>
+    <string name="temproot_subtitle">Optional advanced feature · one workbench, four elevation modes · KSuRoot payloads bundled (Apache-2.0)</string>
     <string name="temproot_risk_title">⚠ Risk</string>
     <string name="temproot_risk_body">Temporary elevation exploits a kernel vulnerability. Use it only on a device you own: it may fail, reboot the device, or leave the system unstable. What you get is a temporary root, and a reboot removes it.</string>
     <string name="temproot_compliance">Optional advanced feature built on the public CVE-2026-99491. Own devices only, at your own risk — including any distribution-channel policy risk. No data is collected and nothing is uploaded.</string>
@@ -800,7 +800,7 @@
     <string name="temproot_risk_expand">Show details</string>
     <string name="temproot_risk_collapse">Hide details</string>
     <string name="temproot_payload_section">Payload library</string>
-    <string name="temproot_payload_hint">Payloads are never bundled with this app. The library only scans, matches and loads what you import — the same way the reference tool does it (LD_PRELOAD on a system binary, or exec for ET_EXEC). Origin and license responsibility stay with you.</string>
+    <string name="temproot_payload_hint">The library ships 118 KSuRoot payloads (Apache-2.0, sha256 pinned in the manifest) and also scans whatever you import. Matching uses the model code, uname -r and the ABI; loading follows the reference tool (LD_PRELOAD on a system binary, or exec for ET_EXEC). Origin and license responsibility for imported packs stay with you.</string>
     <string name="temproot_payload_none">No payload yet. Import a .dtpack to populate the library.</string>
     <string name="temproot_payload_import">Import payload pack (.dtpack)…</string>
     <string name="temproot_payload_imported">Imported packs</string>
@@ -830,6 +830,17 @@
     <string name="temproot_confirm_payload_summary">The payload comes from outside this app. You are responsible for its origin and license.</string>
     <string name="temproot_confirm_payload_risk_1">It is a shared object launched through LD_PRELOAD on /system/bin/id, exactly like the reference implementation.</string>
     <string name="temproot_confirm_payload_risk_2">It runs with root or shell privileges and may crash, panic or reboot the device.</string>
-    <string name="temproot_confirm_payload_risk_3">This app does not vet, sign or review third-party payloads; nothing is bundled.</string>
+    <string name="temproot_confirm_payload_risk_3">This app does not vet or sign payloads. The bundled ones come from KSuRoot (Apache-2.0); anything you import is yours to trust.</string>
     <string name="temproot_log_section_shared">Log</string>
+
+    <!-- v2.10：内置 KSuRoot 载荷（Apache-2.0）+ 工作台视觉重构 -->
+    <string name="temproot_payload_builtin_count">Built-in %1$d</string>
+    <string name="temproot_payload_imported_count">imported %1$d</string>
+    <string name="temproot_payload_builtin_source">Bundled: KSuRoot · Apache-2.0 · sha256 pinned</string>
+    <string name="temproot_payload_more">…and %1$d more</string>
+    <string name="temproot_mode_current">Current: %1$s</string>
+    <string name="temproot_mode_row_title">Mode</string>
+    <string name="temproot_mode_dialog_cancel">Cancel</string>
+    <string name="temproot_mode_row_summary">Tap to switch · unavailable modes show why</string>
+    <string name="temproot_prereq_status">Status</string>
 </resources>
