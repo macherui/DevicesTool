@@ -87,6 +87,8 @@ private val KEY_COLORS = listOf(
  * @param onChange 以「旧设置 → 新设置」的函数式方式提交改动，由上层负责持久化
  * @param onMessage 用 Snackbar 报一条结果（例如「已应用自定义背景」）
  * @param onOpenLog 打开全屏日志页（见 LogScreen）；级别切换在那一页里
+ * @param appVersion 当前版本号（显示在「检查更新」的摘要里）
+ * @param onCheckUpdate 手动检查更新（启动时的静默检查在 MainScreen 里）
  */
 @Composable
 fun SettingsScreen(
@@ -95,6 +97,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenLog: () -> Unit = {},
     onMessage: (String) -> Unit = {},
+    appVersion: String = "",
+    onCheckUpdate: () -> Unit = {},
     topPadding: Dp = 0.dp,
     bottomPadding: Dp = 0.dp,
 ) {
@@ -369,8 +373,14 @@ fun SettingsScreen(
             }
 
             GroupCard {
-                // 自更新入口（ArrowPreference 版「检查更新」，副标题显示当前版本号）已按需求移除：
-                // 只删入口，updater/ 包与 check_update* 等 strings 原样保留，随时可以再接回来。
+                // 自更新入口：摘要显示当前版本号，点一下向 GitHub Releases 查最新正式版
+                // （启动时 MainScreen 另有一次静默检查，只有发现新版本才弹对话框）
+                ArrowPreference(
+                    title = stringResource(R.string.check_update),
+                    summary = stringResource(R.string.check_update_summary, appVersion),
+                    onClick = onCheckUpdate,
+                    insideMargin = SettingsRowPadding,
+                )
                 SettingRow(
                     title = stringResource(R.string.about_title),
                     onClick = onOpenAbout,

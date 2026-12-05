@@ -347,6 +347,9 @@
     <!-- OOBE: first-launch onboarding (HyperCeiler Provision-style flow) -->
 
     <!-- 检查更新（GitHub Releases） -->
+    <string name="check_update">Check for updates</string>
+    <string name="check_update_summary">Current version %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
     <string name="update_available_title">Update available</string>
     <string name="update_version_summary">Version %1$s</string>
     <string name="update_notes_empty">This release has no changelog.</string>
@@ -363,6 +366,9 @@
     <string name="update_permission_message">Allow Devices Tool to install unknown apps in system settings, then tap "Download &amp; install" again.</string>
     <string name="update_no_installer">No app on this device can install APKs.</string>
     <string name="update_download_failed">Download failed: %1$s</string>
+    <string name="update_no_apk">This release has no downloadable APK.</string>
+    <string name="update_no_release">This repository has no releases yet.</string>
+    <string name="update_network_failed">Cannot reach GitHub. Check the network and try again.</string>
     <!-- ROM query (miotaV3 capability ported from YuKongA/Updater-KMP) -->
     <string name="rom_query_title">ROM query</string>
     <string name="rom_query_subtitle">Look up official HyperOS / MIUI builds</string>
@@ -791,7 +797,7 @@
     <string name="hwprobe_title">RAM/ROM vendors</string>
     <string name="hwprobe_subtitle">Reads the memory and storage vendor nodes of this device (root, read-only)</string>
     <string name="hwprobe_entry_summary">Identify the RAM and storage vendors</string>
-    <string name="hwprobe_section_sources">Data sources</string>
+    <string name="hwprobe_section_sources_count">Data sources (%1$d)</string>
     <string name="hwprobe_sources_label">Nodes that returned data</string>
     <string name="hwprobe_sources_none">No usable source</string>
     <string name="hwprobe_domains_label">Execution domains</string>
@@ -810,7 +816,7 @@
     <string name="hwprobe_no_report">No probe result yet. Tap Refresh to probe again.</string>
     <string name="hwprobe_section_ram">RAM</string>
     <string name="hwprobe_section_rom">ROM</string>
-    <string name="hwprobe_section_raw">Raw content</string>
+    <string name="hwprobe_section_raw_count">Raw content (%1$d)</string>
     <string name="hwprobe_section_detail_count">Probe details (%1$d)</string>
 <string name="hwprobe_detail_expand">Tap to expand</string>
 <string name="hwprobe_detail_collapse">Tap to collapse</string>

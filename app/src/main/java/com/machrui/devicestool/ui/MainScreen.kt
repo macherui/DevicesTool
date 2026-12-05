@@ -84,9 +84,11 @@ import com.machrui.devicestool.ui.screen.HwProbeScreen
 import com.machrui.devicestool.ui.screen.LogScreen
 import com.machrui.devicestool.ui.screen.SettingsScreen
 import com.machrui.devicestool.updater.ApkUpdater
+import com.machrui.devicestool.updater.AutoUpdateCheck
 import com.machrui.devicestool.updater.GitHubReleases
 import com.machrui.devicestool.updater.InstallOutcome
 import com.machrui.devicestool.updater.ReleaseInfo
+import com.machrui.devicestool.updater.UpdateFailure
 import com.machrui.devicestool.updater.UpdateMessageDialog
 import com.machrui.devicestool.updater.UpdateNotesDialog
 import com.machrui.devicestool.updater.UpdateProgressDialog
@@ -458,22 +460,49 @@ fun MainScreen(
         updateMessageBody = body
     }
 
-    fun startUpdateCheck() {
+    /**
+     * 失败原因 → 用户看得懂的文案。
+     *
+     * updater 包只给分类（[UpdateFailure]）+ 技术细节，不写死语言；仓库还没有任何 Release
+     * （GitHub 404）与网络不可用是两种最常见的「什么都没发生」，必须说清楚、不能静默。
+     */
+    fun updateFailureText(failure: UpdateUiState.Failed): String = when (failure.kind) {
+        UpdateFailure.NoRelease -> resources.getString(R.string.update_no_release)
+        UpdateFailure.Network -> resources.getString(R.string.update_network_failed)
+        else -> failure.message.ifBlank { resources.getString(R.string.update_failed_title) }
+    }
+
+    /**
+     * 检查更新。
+     *
+     * [silent] = 启动时的自动检查：只有发现新版本才弹对话框；已是最新 / 检查失败都不打扰用户
+     * （失败只写日志）。「已是最新版本」与失败原因只在用户手动点「设置 → 检查更新」时给。
+     */
+    fun startUpdateCheck(silent: Boolean = false) {
         if (updateState is UpdateUiState.Checking || updateState is UpdateUiState.Downloading) return
         updateState = UpdateUiState.Checking
+        if (!silent) {
+            scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.update_checking)) }
+        }
         scope.launch {
             when (val result = GitHubReleases.check(appVersion)) {
                 is UpdateUiState.Available -> updateState = result
                 is UpdateUiState.Latest -> {
                     updateState = UpdateUiState.Idle
-                    showUpdateMessage(
-                        R.string.update_latest_title,
-                        resources.getString(R.string.update_latest_message, result.current),
-                    )
+                    if (!silent) {
+                        showUpdateMessage(
+                            R.string.update_latest_title,
+                            resources.getString(R.string.update_latest_message, result.current),
+                        )
+                    }
                 }
                 is UpdateUiState.Failed -> {
                     updateState = UpdateUiState.Idle
-                    showUpdateMessage(R.string.update_failed_title, result.message)
+                    if (silent) {
+                        AppLog.warn("update", "启动自动检查失败：" + updateFailureText(result))
+                    } else {
+                        showUpdateMessage(R.string.update_failed_title, updateFailureText(result))
+                    }
                 }
                 else -> updateState = UpdateUiState.Idle
             }
@@ -516,6 +545,11 @@ fun MainScreen(
             delay(200)
         }
     }
+
+    // 启动时静默检查一次：只有发现新版本才弹更新对话框；已是最新 / 失败都不打扰用户
+    // （失败只写日志），「已是最新版本」这类反馈只在手动点「设置 → 检查更新」时给。
+    // 闸门按进程算（[AutoUpdateCheck]）：转屏重建组合不会又去请求一次 GitHub。
+    LaunchedEffect(Unit) { if (AutoUpdateCheck.claim()) startUpdateCheck(silent = true) }
 
     /**
      * 关闭功能页覆盖层。
@@ -1009,7 +1043,9 @@ fun MainScreen(
                                 onOpenLog = { openFeature(6) },
                                 // 写入结果（如「已应用自定义背景」）用顶层的 Snackbar 报，设置页自己不再挂一套宿主
                                 onMessage = { text -> scope.launch { snackbarHostState.showSnackbar(text) } },
-                                // 设置页的「检查更新」入口已移除（自更新功能入口下线，updater/ 包保留）
+                                // 「检查更新」入口：摘要显示当前版本号，点击手动检查（启动时另有一次静默检查）
+                                appVersion = appVersion,
+                                onCheckUpdate = { startUpdateCheck() },
                             )
                         }
                     }
@@ -1387,11 +1423,21 @@ fun MainScreen(
 
             // 检查更新：有新版本 → 版本 + changelog +「下载并安装」/「取消」；下载中 → 确定值进度
             when (val update = updateState) {
-                is UpdateUiState.Available -> UpdateNotesDialog(
-                    release = update.release,
-                    onDismiss = { updateState = UpdateUiState.Idle },
-                    onDownload = { startUpdateDownload(update.release) },
-                )
+                // 有新版本但 release 里没有 .apk 资产：说清原因并给 Releases 页地址，
+                // 而不是给一个点不动的「下载并安装」
+                is UpdateUiState.Available -> if (update.release.apkUrl == null) {
+                    UpdateMessageDialog(
+                        title = stringResource(R.string.update_available_title),
+                        message = stringResource(R.string.update_no_apk) + "\n" + update.release.pageUrl,
+                        onDismiss = { updateState = UpdateUiState.Idle },
+                    )
+                } else {
+                    UpdateNotesDialog(
+                        release = update.release,
+                        onDismiss = { updateState = UpdateUiState.Idle },
+                        onDownload = { startUpdateDownload(update.release) },
+                    )
+                }
                 is UpdateUiState.Downloading -> UpdateProgressDialog(
                     release = update.release,
                     progress = update.progress,

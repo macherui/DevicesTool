@@ -2,6 +2,7 @@ package com.machrui.devicestool.updater
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -18,27 +19,47 @@ object GitHubReleases {
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 20_000
 
+    /** 非 2xx 且非 404 的响应：带上状态码，按 [UpdateFailure.Http] 展示。 */
+    private class HttpStatusException(val code: Int) : IOException("HTTP " + code)
+
     /**
      * 查询最新 release 并与 [currentVersion] 比较。
      *
-     * 任何异常都折成 [UpdateUiState.Failed]，调用方只管展示文案。
+     * 任何异常都折成 [UpdateUiState.Failed]（带 [UpdateFailure] 分类），调用方只管展示文案。
      */
     suspend fun check(currentVersion: String): UpdateUiState = withContext(Dispatchers.IO) {
-        try {
-            val release = fetchLatest()
-            if (release == null) {
-                UpdateUiState.Failed("没有找到发布版本（仓库可能还没有 Release）")
-            } else if (compareVersions(release.versionName, currentVersion) > 0) {
-                UpdateUiState.Available(release)
-            } else {
-                UpdateUiState.Latest(currentVersion)
-            }
-        } catch (e: IOException) {
-            UpdateUiState.Failed(e.message ?: "网络不可用")
-        } catch (e: Exception) {
-            UpdateUiState.Failed(e.message ?: e.javaClass.simpleName)
-        }
+        checkWith(currentVersion) { fetchLatest() }
     }
+
+    /**
+     * 拿到（或拿不到）release 之后怎么判 —— 纯逻辑，不碰网络。
+     *
+     * 抽出来是为了让纯 JVM 单测能钉住边界：
+     *  - [fetch] 返回 null = 仓库还没有任何 Release（GitHub 对空仓库返回 404）；
+     *  - [fetch] 抛 [IOException] = 网络不可用；
+     *  - release 没有 tag（[ReleaseInfo.versionName] 为空）= 解析失败，不谎报「已是最新」；
+     *  - 预发布 tag（v2.18-beta1）与缺 .apk 资产（[ReleaseInfo.apkUrl] 为 null）照常判「有新版本」，
+     *    没有 APK 的情况由 UI 用 update_no_apk 提示。
+     */
+    internal fun checkWith(currentVersion: String, fetch: () -> ReleaseInfo?): UpdateUiState =
+        try {
+            val release = fetch()
+            when {
+                release == null -> UpdateUiState.Failed("", UpdateFailure.NoRelease)
+                release.versionName.isBlank() ->
+                    UpdateUiState.Failed("tag_name missing", UpdateFailure.Parse)
+                compareVersions(release.versionName, currentVersion) > 0 -> UpdateUiState.Available(release)
+                else -> UpdateUiState.Latest(currentVersion)
+            }
+        } catch (e: HttpStatusException) {
+            UpdateUiState.Failed(e.message ?: ("HTTP " + e.code), UpdateFailure.Http)
+        } catch (e: IOException) {
+            UpdateUiState.Failed(e.message.orEmpty(), UpdateFailure.Network)
+        } catch (e: JSONException) {
+            UpdateUiState.Failed(e.message.orEmpty(), UpdateFailure.Parse)
+        } catch (e: Exception) {
+            UpdateUiState.Failed(e.message ?: e.javaClass.simpleName, UpdateFailure.Other)
+        }
 
     private fun fetchLatest(): ReleaseInfo? {
         val connection = (URL(UpdateRepo.LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
@@ -51,8 +72,9 @@ object GitHubReleases {
         }
         try {
             val code = connection.responseCode
+            // 404 = 仓库还没有任何 Release（GitHub 对空仓库就是这么回的），不是错误
             if (code == HttpURLConnection.HTTP_NOT_FOUND) return null
-            if (code !in 200..299) throw IOException("HTTP " + code)
+            if (code !in 200..299) throw HttpStatusException(code)
             val body = connection.inputStream.bufferedReader().use { it.readText() }
             return parseRelease(body)
         } finally {

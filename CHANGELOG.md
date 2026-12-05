@@ -1,5 +1,27 @@
 # 更新日志
 
+## v2.18（2026-12-05）
+
+### 新增：检查更新（设置页入口 + 启动静默检查）
+
+- 设置页底部「检查更新」入口（官方 ArrowPreference，摘要显示当前版本号），点击向 GitHub Releases（`macherui/DevicesTool`）查最新正式版
+- 启动时自动**静默**检查一次：只有发现新版本才弹更新对话框；已是最新 / 检查失败都不打扰用户（失败只写日志），
+  「已是最新版本」与失败原因只在手动点「检查更新」时给
+- 补齐文案（两个 locale 同步）：`check_update` / `check_update_summary` / `update_checking` / `update_no_apk`，
+  另加 `update_no_release`（仓库还没有任何 Release）与 `update_network_failed`（网络不可用）——updater 包只给失败分类
+  （`UpdateFailure`）+ 技术细节，文案一律走 string 资源，不再写死中文
+- 边界：GitHub 404（仓库还没有 Release）、网络失败、非 2xx 状态码、release 没有 tag（不谎报「已是最新」）、
+  release 里没有 `.apk` 资产（提示 `update_no_apk` 并给 Releases 页地址）都有明确提示；版本比较沿用 `compareVersions`（2.10 > 2.9）
+- 单测：`GitHubReleasesVersionTest`（纯 JVM：版本比较 / 预发布 / 无 tag / 缺资产 / 404 / 网络失败）、
+  `GitHubReleaseParseTest`（release JSON 解析）、`SettingsCheckUpdateTest`（设置页入口存在 + 点击触发 + 截图）
+
+### 变更：RAM/ROM 厂商页结果前置
+
+- 「刷新」独立成顶部卡片，RAM / ROM 两张结果卡紧跟其后（厂商 / 代码 / 容量 / 型号 / 固件一进页面就看得到）
+- 「数据来源（N 个）」「原始内容（N 段）」「探测明细（N 条）」三块统一成「默认收起 + 点标题行展开」
+  （沿用 `FoldUnder` + `DetailToggleRow`，动画参数与原来一致）；展开后内容一字不改，「复制诊断信息」位置与内容不变
+- 单测：`HwProbeScreenshotTest` 新增默认态（三块全收起 + 「刷新」在结果卡上方）与展开态用例
+
 ## v2.17（2026-12-05）
 
 ### 新增：RAM/ROM 厂商映射表扩展

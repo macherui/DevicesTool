@@ -54,8 +54,57 @@ sealed interface UpdateUiState {
     data class Available(val release: ReleaseInfo) : UpdateUiState
 
     /** 检查失败（网络 / 仓库无 release / 解析失败）。 */
-    data class Failed(val message: String) : UpdateUiState
+    data class Failed(
+        /** 技术细节（HTTP 状态码 / 异常原文）；用户看得懂的文案由调用方按 [kind] 取 string 资源。 */
+        val message: String,
+        val kind: UpdateFailure = UpdateFailure.Other,
+    ) : UpdateUiState
 
     /** 正在下载 APK；progress 为 0..1，未知总量时为 null（进度条走不定长）。 */
     data class Downloading(val release: ReleaseInfo, val progress: Float?) : UpdateUiState
+}
+
+/**
+ * 检查失败的原因分类。
+ *
+ * updater 包只给分类 + 技术细节，**不写死任何一种语言的文案**：UI 按分类取 string 资源，
+ * 英文 / 中文都不会出现硬编码句子。
+ */
+enum class UpdateFailure {
+    /** 仓库还没有任何 Release（GitHub 对空仓库返回 404）。 */
+    NoRelease,
+
+    /** 网络不可用（DNS 解析失败 / 连接超时 / 飞行模式）。 */
+    Network,
+
+    /** GitHub 返回了非 2xx 且非 404 的状态码（403 限流 / 5xx）。 */
+    Http,
+
+    /** 响应不是合法 JSON，或 release 没有 tag。 */
+    Parse,
+
+    /** 其它异常。 */
+    Other,
+}
+
+/**
+ * 启动时的自动检查闸门：**整个进程只放行一次**。
+ *
+ * 旋转屏幕 / 进程内重建组合都会让 `LaunchedEffect(Unit)` 再跑一遍，不加闸门就是每次转屏都去
+ * 请求一次 GitHub；「启动时检查一次」按进程算才是对的（手动点「检查更新」不受影响）。
+ */
+object AutoUpdateCheck {
+
+    @Volatile
+    private var claimed = false
+
+    /** 抢到「本进程还没自动检查过」的名额时返回 true（整个进程只会 true 一次）。 */
+    fun claim(): Boolean = synchronized(this) {
+        if (claimed) {
+            false
+        } else {
+            claimed = true
+            true
+        }
+    }
 }

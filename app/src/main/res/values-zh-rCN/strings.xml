@@ -347,6 +347,9 @@
     <!-- OOBE：首次启动引导（HyperCeiler Provision 风格） -->
 
     <!-- 检查更新（GitHub Releases） -->
+    <string name="check_update">检查更新</string>
+    <string name="check_update_summary">当前版本 %1$s</string>
+    <string name="update_checking">正在检查更新…</string>
     <string name="update_available_title">发现新版本</string>
     <string name="update_version_summary">版本 %1$s</string>
     <string name="update_notes_empty">该版本没有填写更新说明。</string>
@@ -363,6 +366,9 @@
     <string name="update_permission_message">请在系统设置里允许 Devices Tool 安装未知应用，然后再次点击「下载并安装」。</string>
     <string name="update_no_installer">这台设备上没有可以安装 APK 的应用。</string>
     <string name="update_download_failed">下载失败：%1$s</string>
+    <string name="update_no_apk">该版本没有可下载的 APK。</string>
+    <string name="update_no_release">该仓库还没有发布任何版本。</string>
+    <string name="update_network_failed">无法连接 GitHub，请检查网络后重试。</string>
     <!-- ROM 查询（移植自 YuKongA/Updater-KMP 的 miotaV3 查询能力） -->
     <string name="rom_query_title">ROM 查询</string>
     <string name="rom_query_subtitle">查澎湃 / 小米官方 ROM 版本信息</string>
@@ -791,7 +797,7 @@
     <string name="hwprobe_title">RAM/ROM 厂商</string>
     <string name="hwprobe_subtitle">读取本机内存与闪存的厂商节点（root，只读）</string>
     <string name="hwprobe_entry_summary">识别内存与闪存厂商</string>
-    <string name="hwprobe_section_sources">数据来源</string>
+    <string name="hwprobe_section_sources_count">数据来源（%1$d 个）</string>
     <string name="hwprobe_sources_label">取到数据的节点</string>
     <string name="hwprobe_sources_none">未获取到可用来源</string>
     <string name="hwprobe_domains_label">执行域</string>
@@ -810,7 +816,7 @@
     <string name="hwprobe_no_report">还没有探测结果。点「刷新」重新探测。</string>
     <string name="hwprobe_section_ram">RAM</string>
     <string name="hwprobe_section_rom">ROM</string>
-    <string name="hwprobe_section_raw">原始内容</string>
+    <string name="hwprobe_section_raw_count">原始内容（%1$d 段）</string>
     <string name="hwprobe_section_detail_count">探测明细（%1$d 条）</string>
 <string name="hwprobe_detail_expand">点按展开</string>
 <string name="hwprobe_detail_collapse">点按收起</string>

@@ -77,9 +77,10 @@ private const val DETAIL_LIMIT = 400
  * 全部内容来自 [HwProbeReport]（由 [com.machrui.devicestool.hwprobe.HwProbeRunner] 探测得到），
  * 页面本身**不做任何探测、也不猜任何值**：取不到就显示「未获取」并写明原因。
  *
- * 分块：数据来源 → RAM → ROM → 原始内容（可复制）→ 探测明细（**默认收起**，点标题行展开；
+ * 分块（结果前置）：顶部「刷新」→ RAM → ROM → 数据来源（**默认收起**，标题带条数）→
+ * 原始内容（可复制，**默认收起**，标题带段数）→ 探测明细（**默认收起**，标题带条数；
  * 每个试过的路径 × 执行域：是否存在 / 是否可读 / 错误原文 / 前 200 字符）→ 底部「复制诊断信息」。
- * 折叠只影响页面显示：诊断文本始终包含完整明细。
+ * 折叠只影响页面显示：展开后的内容与改动前一字不差，诊断文本始终包含完整数据来源与原始内容。
  *
  * @param report 探测报告；null = 还没探测过
  * @param loading 是否正在探测（「刷新」禁用）
@@ -101,7 +102,10 @@ fun HwProbeScreen(
         Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE +
             " (API " + Build.VERSION.SDK_INT + ")"
     }
-    // 「探测明细」默认收起：20+ 行全摊开会把页面撑得很长。页面内状态即可，不持久化。
+    // 「数据来源」「原始内容」「探测明细」三块默认收起：全摊开会把页面撑得很长
+    // （两张映射表 + 20+ 行明细）。页面内状态即可，不持久化（与设置页 FoldUnder 同一套写法）。
+    var sourcesExpanded by remember { mutableStateOf(false) }
+    var rawExpanded by remember { mutableStateOf(false) }
     var detailExpanded by remember { mutableStateOf(false) }
 
     fun copy(label: String, text: String, messageRes: Int) {
@@ -119,30 +123,8 @@ fun HwProbeScreen(
         pageColumn {
             Spacer(Modifier.height(12.dp))
 
-            // —— 数据来源 ——
-            SmallTitle(text = stringResource(R.string.hwprobe_section_sources))
+            // —— 顶部：刷新（独立成一张卡，永远在结果卡之上、首屏可见）——
             AppCard(modifier = Modifier.nextCard()) {
-                if (report == null) {
-                    InfoRow(
-                        stringResource(R.string.hwprobe_sources_label),
-                        when {
-                            loading -> stringResource(R.string.hwprobe_loading)
-                            !error.isNullOrBlank() -> error
-                            else -> stringResource(R.string.hwprobe_no_report)
-                        },
-                    )
-                } else {
-                    InfoRow(
-                        stringResource(R.string.hwprobe_sources_label),
-                        if (report.sources.isEmpty()) {
-                            stringResource(R.string.hwprobe_sources_none)
-                        } else {
-                            report.sources.joinToString("\n")
-                        },
-                    )
-                    InfoRow(stringResource(R.string.hwprobe_domains_label), domainsText(report))
-                }
-                InfoRow(stringResource(R.string.hwprobe_hint_label), stringResource(R.string.hwprobe_hint))
                 ArrowPreference(
                     title = stringResource(R.string.hwprobe_refresh),
                     summary = if (loading) {
@@ -154,13 +136,20 @@ fun HwProbeScreen(
                     onClick = onRefresh,
                     insideMargin = SettingsRowPadding,
                 )
-                // 两张表放在「刷新」下面：表一长就会把刷新行挤出首屏（截图用例钉住这一点）
-                if (report != null) {
+            }
+
+            // 还没有报告（正在探测 / 探测抛异常 / 从没探测过）：没有可折叠的内容，直接说清原因
+            if (report == null) {
+                AppCard(modifier = Modifier.nextCard()) {
                     InfoRow(
-                        stringResource(R.string.hwprobe_vendor_table_label),
-                        stringResource(R.string.hwprobe_vendor_table, HwVendorCodes.compactTableText()),
+                        stringResource(R.string.hwprobe_sources_label),
+                        when {
+                            loading -> stringResource(R.string.hwprobe_loading)
+                            !error.isNullOrBlank() -> error
+                            else -> stringResource(R.string.hwprobe_no_report)
+                        },
                     )
-                    InfoRow(stringResource(R.string.hwprobe_prefix_table_label), HwVendorPrefixes.tableText())
+                    InfoRow(stringResource(R.string.hwprobe_hint_label), stringResource(R.string.hwprobe_hint))
                 }
             }
 
@@ -183,25 +172,73 @@ fun HwProbeScreen(
                     InfoRow(stringResource(R.string.hwprobe_field_firmware), fieldText(report.rom.firmware))
                 }
 
-                // —— 原始内容（可复制）——
-                SmallTitle(text = stringResource(R.string.hwprobe_section_raw))
+                // —— 数据来源（默认收起；标题行带条数，点按展开 / 收起）——
                 AppCard(modifier = Modifier.nextCard()) {
-                    val raw = report.rawText()
-                    Text(
-                        text = raw.ifBlank { stringResource(R.string.hwprobe_raw_empty) },
-                        style = SettingsText.summary(),
-                        fontFamily = FontFamily.Monospace,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(SettingsRowPadding),
+                    DetailToggleRow(
+                        title = stringResource(R.string.hwprobe_section_sources_count, report.sources.size),
+                        summary = stringResource(
+                            if (sourcesExpanded) R.string.hwprobe_detail_collapse else R.string.hwprobe_detail_expand,
+                        ),
+                        expanded = sourcesExpanded,
+                        onClick = { sourcesExpanded = !sourcesExpanded },
                     )
-                    ArrowPreference(
-                        title = stringResource(R.string.hwprobe_copy_raw),
-                        enabled = raw.isNotBlank(),
-                        onClick = { copy("hwprobe-raw", raw, R.string.hwprobe_raw_copied) },
-                        insideMargin = SettingsRowPadding,
+                    FoldUnder(visible = sourcesExpanded) {
+                        Column {
+                            InfoRow(
+                                stringResource(R.string.hwprobe_sources_label),
+                                if (report.sources.isEmpty()) {
+                                    stringResource(R.string.hwprobe_sources_none)
+                                } else {
+                                    report.sources.joinToString("\n")
+                                },
+                            )
+                            InfoRow(stringResource(R.string.hwprobe_domains_label), domainsText(report))
+                            InfoRow(
+                                stringResource(R.string.hwprobe_hint_label),
+                                stringResource(R.string.hwprobe_hint),
+                            )
+                            InfoRow(
+                                stringResource(R.string.hwprobe_vendor_table_label),
+                                stringResource(R.string.hwprobe_vendor_table, HwVendorCodes.compactTableText()),
+                            )
+                            InfoRow(
+                                stringResource(R.string.hwprobe_prefix_table_label),
+                                HwVendorPrefixes.tableText(),
+                            )
+                        }
+                    }
+                }
+
+                // —— 原始内容（可复制；默认收起，标题行带段数）——
+                AppCard(modifier = Modifier.nextCard()) {
+                    DetailToggleRow(
+                        title = stringResource(R.string.hwprobe_section_raw_count, report.rawTexts.size),
+                        summary = stringResource(
+                            if (rawExpanded) R.string.hwprobe_detail_collapse else R.string.hwprobe_detail_expand,
+                        ),
+                        expanded = rawExpanded,
+                        onClick = { rawExpanded = !rawExpanded },
                     )
+                    FoldUnder(visible = rawExpanded) {
+                        Column {
+                            val raw = report.rawText()
+                            Text(
+                                text = raw.ifBlank { stringResource(R.string.hwprobe_raw_empty) },
+                                style = SettingsText.summary(),
+                                fontFamily = FontFamily.Monospace,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(SettingsRowPadding),
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.hwprobe_copy_raw),
+                                enabled = raw.isNotBlank(),
+                                onClick = { copy("hwprobe-raw", raw, R.string.hwprobe_raw_copied) },
+                                insideMargin = SettingsRowPadding,
+                            )
+                        }
+                    }
                 }
 
                 // —— 探测明细（默认收起；标题行可点，展开动画与设置页 FoldUnder 完全一致）——
