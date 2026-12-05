@@ -75,6 +75,9 @@ object HwProbeScenarios {
     /** 15 Ultra 实测：`D: 0x06 16` / `U: 0x01ad 512 HN8T271EJKX152 X004`。 */
     const val PROC_MV_15ULTRA: String = "D: 0x06 16\nU: 0x01ad 512 HN8T271EJKX152 X004\n"
 
+    /** Redmi K50（rubens / 22041211AC，kernel 5.10.237-Fuutao）实测：`D: 0x01 8` / `U: 0x01ce 256 KLUEG8UHGC-B0E1 0700`。 */
+    const val PROC_MV_K50: String = "D: 0x01 8\nU: 0x01ce 256 KLUEG8UHGC-B0E1 0700\n"
+
     /** 13 Pro 实测的 /proc/meminfo 头几行。 */
     const val MEMINFO_13PRO: String =
         "MemTotal:       11466456 kB\nMemFree:          248232 kB\nMemAvailable:    4788332 kB\n"
@@ -229,6 +232,16 @@ lrwxrwxrwx 1 root root    0 2026-12-04 21:22 subsystem -> ../../../../bus/scsi
             .onId(HwProbePlan.SDA_REV_ID, HwProbeResults.ok("X004\n"))
             .onId(HwProbePlan.SDA_SIZE_LS_ID, HwProbeResults.ok(lsLine(HwProbePlan.SDA_SIZE)))
             .onId(HwProbePlan.SDA_SIZE_ID, HwProbeResults.ok(SDA_SIZE_SECTORS))
+            .handler(),
+    )
+
+    /** Redmi K50：su 域直接读到 /proc/mv（DRAM 0x01 / UFS 0x01ce，都是三星）。 */
+    fun k50Samsung(): FakeHwProbeShell = FakeHwProbeShell(
+        HwProbeDomain.Su,
+        uid = "0",
+        handler = HwProbeScenario()
+            .onId(HwProbePlan.PROC_MV_LS_ID, HwProbeResults.ok("-r-xr-xr-x 1 root root 0 2026-12-04 21:22 /proc/mv\n"))
+            .onId(HwProbePlan.PROC_MV_CAT_ID, HwProbeResults.ok(PROC_MV_K50))
             .handler(),
     )
 

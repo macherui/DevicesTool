@@ -122,10 +122,20 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
   `/sys/block/sda/size`（扇区数 × 512）与 `blockdev --getsize64 /dev/block/sda`。
 - **兼容 D:/U: 单行文本**：`D: <代码> <容量GB>` / `U: <代码> <容量GB> <型号> <固件>`（实测样本
   `D: 0x06 12` / `U: 0x0198 512 THGJFJT2T85BAT0C 0300`）；多余空格、缺字段、未知行都容错，非法代码保留原值但不解析。
-- **厂商代码映射表只放实测条目**：DRAM `0x06` → 力晶半导体 Powerchip（13 Pro 与 15 Ultra 实测）、
-  UFS `0x0198` → 东芝 Kioxia（13 Pro 实测）、UFS `0x01ad` → 海力士 SK hynix（15 Ultra 实测）；
-  表外的代码一律显示 `未知厂商 (0xXX)` 并保留原值；页面与诊断里的代码只给规范化写法（补到偶数位：`0x06` / `0x0198`），
-  原文不同时另起一行标「原值」，不用 `=` 并列。
+- **厂商代码映射表（数据驱动：`Map<器件类型, Map<代码, 条目>>`，每条都带出处）**：
+  实测条目 —— DRAM `0x01` → 三星 Samsung（Redmi K50 实测）、DRAM `0x06` → 力晶半导体 Powerchip（13 Pro 与 15 Ultra 实测）、
+  UFS `0x0198` → 东芝 Kioxia（13 Pro 实测）、UFS `0x01ad` → 海力士 SK hynix（15 Ultra 实测）、
+  UFS `0x01ce` → 三星 Samsung（Redmi K50 实测）；
+  公开资料条目（标注「公开资料（未在本机验证）」并附来源 URL）—— UFS `0x012c` → 镁光 Micron、UFS `0x0145` → 闪迪/西部数据 SanDisk/WD
+  （Linux 内核 `include/ufs/ufs_quirks.h` 的 `UFS_VENDOR_MICRON` / `UFS_VENDOR_WDC`），
+  以及 eMMC MID `0x03` / `0x11` / `0x13` / `0x15` / `0x45` / `0x88` / `0x9b` / `0xd6` / `0xfe`（EDK2 `mMmcManufacturers[]`；
+  仅供对照：本应用只记录 mmc 原文、不参与识别）。
+- **型号前缀兜底**：代码不在表里时按型号前缀推断（`KLUE/KLUC/KLUB/KLU/KM8/SEC` → 三星、`HN8/H8H/HN` → 海力士、
+  `THG/TH58/TC58` → 东芝 Kioxia、`MT` → 镁光、`SDINF/SDIN/WD` → 闪迪/西部数据、`YMTC/YM` → 长江存储、`FNS` → 江波龙），
+  页面与诊断都标注「按型号前缀推断」，诊断里写明「代码 0xXX 未知，按型号前缀推断为 X」；**与代码表冲突时以代码表为准**。
+  DRAM 只有代码、没有型号，无法按前缀推断：拿不到可靠的 DRAM 厂商 ID 公开表，就只保留实测条目，
+  诊断里提示「若显示未知厂商，请把诊断信息发回以便补充」。前缀也认不出时显示 `未知厂商 (0xXX)` 并保留原值。
+- 页面与诊断里的代码只给规范化写法（补到偶数位：`0x06` / `0x0198`），原文不同时另起一行标「原值」，不用 `=` 并列。
 - **容量两种口径都标**：精确字节数同时给出 GB（10^9）与 GiB（2^30）；文本里给的 GB 数值不替它选口径，两种换算都列出来。
   ROM 的 `U:` 行给的是**标称**容量（如 512 GB），块设备的**实际**字节数（`/sys/block/sda/size` 或 `blockdev --getsize64`，
   如 509.3 GB）另起一行并各注来源。

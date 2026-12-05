@@ -34,11 +34,19 @@ object HwProbeDiagnostics {
         null -> "未知"
     }
 
-    fun vendorText(vendor: HwVendor): String = when {
-        vendor.name != null -> vendor.name + "（" + (vendor.source ?: "") + "）"
-        vendor.rawCode != null && vendor.code != null -> "未知厂商 (" + vendor.rawCode + ")（" + (vendor.source ?: "") + "）"
-        vendor.rawCode != null -> "未获取（代码无法解析：" + vendor.rawCode + "）"
-        else -> missingText(vendor.reason, vendor.detail)
+    fun vendorText(vendor: HwVendor): String {
+        val src = vendor.source ?: ""
+        // 说明（映射表出处 /「代码 0xXX 未知，按型号前缀推断为 X」/「映射表里没有这个代码」）跟在来源后面
+        val note = if (vendor.detail.isBlank()) "" else "；" + vendor.detail
+        return when {
+            vendor.name != null && vendor.basis == HwVendorBasis.ModelPrefix ->
+                vendor.name + "（按型号前缀推断 · " + src + "）" + note
+
+            vendor.name != null -> vendor.name + "（" + src + "）" + note
+            vendor.rawCode != null && vendor.code != null -> "未知厂商 (" + vendor.rawCode + ")（" + src + "）" + note
+            vendor.rawCode != null -> "未获取（代码无法解析：" + vendor.rawCode + "）"
+            else -> missingText(vendor.reason, vendor.detail)
+        }
     }
 
     fun codeText(vendor: HwVendor): String = when {
@@ -89,6 +97,12 @@ object HwProbeDiagnostics {
             },
         )
         appendLine("厂商代码映射表: " + HwVendorCodes.tableText())
+        appendLine("型号前缀表: " + HwVendorPrefixes.tableText())
+        appendLine(
+            "映射表说明: DRAM 只有代码没有型号，无法按型号前缀推断；eMMC MID 条目仅供对照" +
+                "（本应用当前只记录 mmc 原文，不参与识别）；代码表与型号前缀冲突时以代码表为准。",
+        )
+        appendLine("若显示未知厂商，请把诊断信息发回以便补充。")
         appendLine()
         appendLine("== 数据来源 ==")
         if (report.sources.isEmpty()) appendLine("未获取到可用来源") else report.sources.forEach { appendLine(it) }

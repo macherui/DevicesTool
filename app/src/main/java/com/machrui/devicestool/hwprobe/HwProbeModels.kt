@@ -9,8 +9,9 @@ package com.machrui.devicestool.hwprobe
  * ## 绝不编造
  *
  * 每个字段要么有值并且记着它来自哪个节点（[HwField.source]），要么没有值并且写明原因
- * （[HwField.reason] + 原文 [HwField.detail]）。厂商代码只在 [HwVendorCodes] 里有实测出处的
- * 条目才映射成名字，查不到一律「未知厂商 (0xXX)」并保留原值。
+ * （[HwField.reason] + 原文 [HwField.detail]）。厂商代码只在 [HwVendorCodes] 里有出处的
+ * 条目才映射成名字；表外的代码按 [HwVendorPrefixes] 推断时会标注「按型号前缀推断」，
+ * 两者都认不出才显示「未知厂商 (0xXX)」并保留原值。
  */
 
 /** 探测分类：执行域自检 / RAM / ROM。 */
@@ -243,7 +244,13 @@ data class HwVendor(
     val source: String?,
     val reason: HwMissingReason?,
     val detail: String = "",
-)
+    /** 名字的依据：代码映射表 / 按型号前缀推断 / 未知（[name] 为 null）。 */
+    val basis: HwVendorBasis = HwVendorBasis.Unknown,
+) {
+    /** 主页摘要用的名字：按型号前缀推断的名字带上标注，不让它看起来像实测结论。 */
+    val summaryName: String?
+        get() = name?.let { if (basis == HwVendorBasis.ModelPrefix) it + "（按型号前缀推断）" else it }
+}
 
 data class HwRamInfo(
     val vendor: HwVendor,
@@ -315,8 +322,8 @@ data class HwProbeReport(
 
     /** 主页摘要：RAM 与 ROM 的厂商名都拿不到时返回 null（整行不显示）。 */
     fun summary(): HwProbeSummary? {
-        val ramVendor = ram.vendor.name
-        val romVendor = rom.vendor.name ?: rom.vendorText.value?.takeIf { it.isNotBlank() }
+        val ramVendor = ram.vendor.summaryName
+        val romVendor = rom.vendor.summaryName ?: rom.vendorText.value?.takeIf { it.isNotBlank() }
         return if (ramVendor == null && romVendor == null) null else HwProbeSummary(ramVendor, romVendor)
     }
 

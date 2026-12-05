@@ -10,7 +10,7 @@ package com.machrui.devicestool.hwprobe
  * | RAM 厂商 / 代码 | `/proc/mv`（cat → sh -c cat → dd → od -c） | 写明原因（节点不存在 / 存在但 read 返回 ENOENT / 无 root / 内容无法解析） |
  * | RAM 容量 | `/proc/mv` 的 D: 行 → `/proc/meminfo` 的 MemTotal | 同上 |
  * | ROM 厂商代码 | `/proc/mv` 的 U: 行 | 写明原因；有 sysfs vendor 时标「该来源不提供此字段」 |
- * | ROM 厂商名 | 代码映射表 → sysfs `vendor` → SCSI INQUIRY 厂商字段 | 同上 |
+ * | ROM 厂商名 | 代码映射表 →（代码不在表里时）型号前缀推断 → sysfs `vendor` → SCSI INQUIRY 厂商字段 | 同上 |
  * | ROM 容量 | U: 行 → `/sys/block/sda/size`（扇区×512）→ `blockdev --getsize64` | 同上 |
  * | ROM 型号 | U: 行 → sysfs `model` → INQUIRY 产品字段 | 同上 |
  * | ROM 固件 | U: 行 → sysfs `rev` → sysfs `fwrev` → INQUIRY 修订字段 | 同上 |
@@ -299,8 +299,9 @@ object HwProbeAggregator {
             ?: return HwVendor(null, null, null, source, HwMissingReason.ParseFailed, "D:/U: 行里没有厂商代码")
         val code = entry.code
             ?: return HwVendor(raw, null, null, source, HwMissingReason.ParseFailed, "厂商代码不是 0x 十六进制：" + raw)
-        val hit = HwVendorCodes.lookup(kind, code)
-        return HwVendor(raw, code, hit?.displayName, source, null, hit?.source ?: "映射表里没有这个代码")
+        // 代码表优先；表外的代码才按型号前缀推断（DRAM 的 D: 行没有型号，entry.model 恒为 null）
+        val resolved = HwVendorCodes.resolve(kind, code, raw, entry.model)
+        return HwVendor(raw, code, resolved.name, source, null, resolved.note, resolved.basis)
     }
 
     /** /proc/mv 读不到（或读到了但没有 D:/U: 行）时的原因。 */

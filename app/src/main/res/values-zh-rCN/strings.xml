@@ -745,7 +745,7 @@
     <string name="temproot_risk_summary_short">会触发内核漏洞 · 仅限自有设备 · 临时生效，重启失效。</string>
     <string name="temproot_risk_collapse">收起</string>
     <string name="temproot_payload_section">载荷库</string>
-    <string name="temproot_payload_hint">内置 118 个 KSuRoot 载荷（Apache-2.0，清单里逐条钉住 sha256），同时扫描你导入的载荷。匹配看机型代号、uname -r 与 ABI；加载按参考实现的方式（共享对象走 LD_PRELOAD 套系统二进制，可执行文件直接 exec）。导入包的来源与许可证责任在你。仅限自有设备。</string>
+    <string name="temproot_payload_hint">内置 115 个 KSuRoot 载荷（Apache-2.0，清单里逐条钉住 sha256），同时扫描你导入的载荷。匹配看机型代号、uname -r 与 ABI；加载按参考实现的方式（共享对象走 LD_PRELOAD 套系统二进制，可执行文件直接 exec）。导入包的来源与许可证责任在你。仅限自有设备。</string>
     <string name="temproot_payload_none">还没有载荷。导入一个 .dtpack 后这里会列出可用的载荷。</string>
     <string name="temproot_payload_import">导入载荷包（.dtpack）…</string>
     <string name="temproot_payload_imported">已导入载荷包</string>
@@ -798,7 +798,10 @@
     <string name="hwprobe_domain_ok">可用（%1$s）</string>
     <string name="hwprobe_domain_unavailable">不可用（%1$s）</string>
     <string name="hwprobe_vendor_table_label">厂商代码映射表</string>
-    <string name="hwprobe_vendor_table">%1$s。表外的代码一律显示「未知厂商 (0xXX)」并保留原值。</string>
+    <string name="hwprobe_vendor_table">%1$s。表外的代码先按型号前缀推断（标注「按型号前缀推断」），前缀也认不出才显示「未知厂商 (0xXX)」并保留原值。</string>
+    <string name="hwprobe_prefix_table_label">型号前缀表</string>
+    <string name="hwprobe_vendor_inferred">按型号前缀推断</string>
+    <string name="hwprobe_vendor_inferred_note">代码 %1$s 未知，上面的名字按型号前缀推断</string>
     <string name="hwprobe_hint_label">说明</string>
     <string name="hwprobe_hint">全部命令只读，绝不向 /proc/mv 写入任何东西。/proc/mv 能不能读出来取决于执行域，所以每个节点会在每个可用执行域里各试一次，每次失败都列在下面的探测明细里。dmesg 只保留含 dram / ddr / memory 的行，IP 与 MAC 地址一律打码。</string>
     <string name="hwprobe_refresh">刷新</string>

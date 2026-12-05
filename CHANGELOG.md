@@ -1,5 +1,17 @@
 # 更新日志
 
+## v2.17（2026-12-05）
+
+### 新增：RAM/ROM 厂商映射表扩展
+
+- 厂商代码映射表改成数据驱动：`Map<器件类型, Map<代码, 条目>>`，每条带出处（实测 / 公开资料 + 来源 URL）；诊断里的「厂商代码映射表」列出**全部**条目并标注出处
+- 新增三星两条实测条目（Redmi K50 / rubens / 22041211AC，kernel 5.10.237-Fuutao）：DRAM `0x01` → 三星 Samsung（8 GB）、UFS `0x01ce` → 三星 Samsung（256 GB，型号 `KLUEG8UHGC-B0E1`，固件 `0700`）
+- 新增公开资料条目（未在本机验证，附来源 URL）：UFS `0x012c` → 镁光 Micron、UFS `0x0145` → 闪迪/西部数据 SanDisk/WD（Linux 内核 `include/ufs/ufs_quirks.h` 的 `UFS_VENDOR_MICRON` / `UFS_VENDOR_WDC`）；eMMC MID 9 条（EDK2 `mMmcManufacturers[]`，仅供对照，本应用不解析 eMMC）
+- 新增型号前缀兜底：代码不在表里时按型号前缀推断（三星 / 海力士 / 东芝 Kioxia / 镁光 / 闪迪-西部数据 / 长江存储 / 江波龙），页面与诊断标注「按型号前缀推断」，诊断写明「代码 0xXX 未知，按型号前缀推断为 X」；与代码表冲突时以代码表为准
+- DRAM 只有代码没有型号，只能靠代码表：没有可靠的 DRAM 厂商 ID 公开表就只保留实测条目，诊断里提示「若显示未知厂商，请把诊断信息发回以便补充」
+- 未知且前缀也认不出时仍显示 `未知厂商 (0xXX)` 并保留原值（行为不变）
+- 单测：新增 HwVendorPrefixesTest / HwVendorInferenceTest，HwVendorCodesTest 按新表重写
+
 ## v2.16（2026-12-05）
 
 ### 变更：抽取重复逻辑

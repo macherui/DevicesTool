@@ -40,7 +40,9 @@ import com.machrui.devicestool.hwprobe.HwProbeStrings
 import com.machrui.devicestool.hwprobe.HwProbeReport
 import com.machrui.devicestool.hwprobe.HwRomInfo
 import com.machrui.devicestool.hwprobe.HwVendor
+import com.machrui.devicestool.hwprobe.HwVendorBasis
 import com.machrui.devicestool.hwprobe.HwVendorCodes
+import com.machrui.devicestool.hwprobe.HwVendorPrefixes
 import com.machrui.devicestool.ui.component.InfoRow
 import com.machrui.devicestool.ui.component.SettingsRowPadding
 import com.machrui.devicestool.ui.component.SettingsText
@@ -139,10 +141,6 @@ fun HwProbeScreen(
                         },
                     )
                     InfoRow(stringResource(R.string.hwprobe_domains_label), domainsText(report))
-                    InfoRow(
-                        stringResource(R.string.hwprobe_vendor_table_label),
-                        stringResource(R.string.hwprobe_vendor_table, HwVendorCodes.tableText()),
-                    )
                 }
                 InfoRow(stringResource(R.string.hwprobe_hint_label), stringResource(R.string.hwprobe_hint))
                 ArrowPreference(
@@ -156,6 +154,14 @@ fun HwProbeScreen(
                     onClick = onRefresh,
                     insideMargin = SettingsRowPadding,
                 )
+                // 两张表放在「刷新」下面：表一长就会把刷新行挤出首屏（截图用例钉住这一点）
+                if (report != null) {
+                    InfoRow(
+                        stringResource(R.string.hwprobe_vendor_table_label),
+                        stringResource(R.string.hwprobe_vendor_table, HwVendorCodes.compactTableText()),
+                    )
+                    InfoRow(stringResource(R.string.hwprobe_prefix_table_label), HwVendorPrefixes.tableText())
+                }
             }
 
             if (report != null) {
@@ -255,8 +261,16 @@ private fun domainsText(report: HwProbeReport): String {
 
 @Composable
 private fun vendorText(vendor: HwVendor): String = when {
-    vendor.name != null ->
-        vendor.name + "\n" + stringResource(R.string.hwprobe_source_line, vendor.source.orEmpty())
+    vendor.name != null -> {
+        // 按型号前缀推断的名字必须标出来：它不是代码表那样有出处的结论
+        val inferred = if (vendor.basis == HwVendorBasis.ModelPrefix) {
+            "\n" + stringResource(R.string.hwprobe_vendor_inferred) +
+                "\n" + stringResource(R.string.hwprobe_vendor_inferred_note, vendor.rawCode ?: "")
+        } else {
+            ""
+        }
+        vendor.name + "\n" + stringResource(R.string.hwprobe_source_line, vendor.source.orEmpty()) + inferred
+    }
 
     vendor.rawCode != null && vendor.code != null ->
         stringResource(R.string.hwprobe_unknown_vendor, vendor.rawCode) + "\n" +

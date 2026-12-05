@@ -745,7 +745,7 @@
     <string name="temproot_risk_summary_short">Hits a kernel bug · owned devices only · temporary, gone after reboot.</string>
     <string name="temproot_risk_collapse">Hide details</string>
     <string name="temproot_payload_section">Payload library</string>
-    <string name="temproot_payload_hint">The library ships 118 KSuRoot payloads (Apache-2.0, sha256 pinned in the manifest) and also scans whatever you import. Matching uses the model code, uname -r and the ABI; loading follows the reference tool (LD_PRELOAD on a system binary, or exec for ET_EXEC). Origin and license responsibility for imported packs stay with you.</string>
+    <string name="temproot_payload_hint">The library ships 115 KSuRoot payloads (Apache-2.0, sha256 pinned in the manifest) and also scans whatever you import. Matching uses the model code, uname -r and the ABI; loading follows the reference tool (LD_PRELOAD on a system binary, or exec for ET_EXEC). Origin and license responsibility for imported packs stay with you.</string>
     <string name="temproot_payload_none">No payload yet. Import a .dtpack to populate the library.</string>
     <string name="temproot_payload_import">Import payload pack (.dtpack)…</string>
     <string name="temproot_payload_imported">Imported packs</string>
@@ -798,7 +798,10 @@
     <string name="hwprobe_domain_ok">available (%1$s)</string>
     <string name="hwprobe_domain_unavailable">unavailable (%1$s)</string>
     <string name="hwprobe_vendor_table_label">Vendor code table</string>
-    <string name="hwprobe_vendor_table">%1$s. Codes outside this table are shown as Unknown vendor (0xXX) with the raw value kept.</string>
+    <string name="hwprobe_vendor_table">%1$s. Codes outside this table fall back to the model prefix (marked as inferred); if that fails too, Unknown vendor (0xXX) is shown with the raw value kept.</string>
+    <string name="hwprobe_prefix_table_label">Model prefix table</string>
+    <string name="hwprobe_vendor_inferred">Inferred from the model prefix</string>
+    <string name="hwprobe_vendor_inferred_note">Code %1$s is not in the table; the name above is inferred from the model prefix</string>
     <string name="hwprobe_hint_label">Notes</string>
     <string name="hwprobe_hint">Every command is read-only; nothing is ever written to /proc/mv. Whether /proc/mv can be read depends on the execution domain, so every node is tried in each available domain and every failure is listed below. dmesg is filtered to dram / ddr / memory lines only, with IP and MAC addresses masked.</string>
     <string name="hwprobe_refresh">Refresh</string>
