@@ -1,5 +1,6 @@
 package com.machrui.devicestool.flash
 
+import com.machrui.devicestool.util.ShellQuote
 import java.io.File
 import java.util.Locale
 
@@ -202,11 +203,11 @@ object FlashScript {
             val target = targetPartition(entry, options)
             commands += when (options.target) {
                 ScriptTarget.LOCAL ->
-                    "dd if=" + shellQuote(entry.path) + " of=" + shellQuote(BY_NAME_DIR + "/" + target) +
+                    "dd if=" + ShellQuote.shellQuote(entry.path) + " of=" + ShellQuote.shellQuote(BY_NAME_DIR + "/" + target) +
                         " bs=" + DD_BS
 
                 ScriptTarget.FASTBOOT ->
-                    "fastboot flash " + target + " " + shellQuote(entry.path)
+                    "fastboot flash " + target + " " + ShellQuote.shellQuote(entry.path)
             }
             commands += echoLine("==> " + describe(entry, target))
         }
@@ -242,7 +243,7 @@ object FlashScript {
             sb.append(echoLine("==> 清数据（格式化 userdata）")).append('\n')
             sb.append(
                 when (options.target) {
-                    ScriptTarget.LOCAL -> "mkfs.ext4 -F " + shellQuote(BY_NAME_DIR + "/userdata")
+                    ScriptTarget.LOCAL -> "mkfs.ext4 -F " + ShellQuote.shellQuote(BY_NAME_DIR + "/userdata")
                     ScriptTarget.FASTBOOT -> "fastboot -w"
                 },
             ).append('\n')
@@ -337,9 +338,6 @@ object FlashScript {
 
     private fun describe(entry: ImgEntry, target: String): String =
         "刷写 " + target + " ← " + entry.fileName + "（" + entry.path + "）"
-
-    /** shell 单引号转义：路径里可能有空格 / 引号。 */
-    fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     /** echo 一行（统一用双引号，内容里的双引号做转义）。 */
     private fun echoLine(text: String): String =

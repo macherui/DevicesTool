@@ -3,6 +3,7 @@ package com.machrui.devicestool.flash
 import android.content.Context
 import android.net.Uri
 import com.machrui.devicestool.logging.AppLog
+import com.machrui.devicestool.util.ShellQuote
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipFile
@@ -289,13 +290,13 @@ class Ak3Flasher(private val context: Context) {
             val block = "/dev/block/by-name/" + partition
             val busyboxDir = File(busybox).parent.orEmpty()
             val command = buildString {
-                append("cd ").append(shellQuote(layout.workDir.absolutePath)).append(" && ")
+                append("cd ").append(ShellQuote.shellQuote(layout.workDir.absolutePath)).append(" && ")
                 if (busyboxDir.isNotEmpty()) {
-                    append("export PATH=").append(shellQuote(busyboxDir)).append(":\$PATH && ")
+                    append("export PATH=").append(ShellQuote.shellQuote(busyboxDir)).append(":\$PATH && ")
                 }
-                append("export BLOCK=").append(shellQuote(block)).append(" && ")
-                append("export KERNEL_NAME=").append(shellQuote(name)).append(" && ")
-                append(shellQuote(busybox)).append(" sh ").append(Ak3Archive.SCRIPT_NAME).append(" 2>&1")
+                append("export BLOCK=").append(ShellQuote.shellQuote(block)).append(" && ")
+                append("export KERNEL_NAME=").append(ShellQuote.shellQuote(name)).append(" && ")
+                append(ShellQuote.shellQuote(busybox)).append(" sh ").append(Ak3Archive.SCRIPT_NAME).append(" 2>&1")
             }
             onLine("[AK3] 执行：BLOCK=" + block + " KERNEL_NAME=" + name + " sh " + Ak3Archive.SCRIPT_NAME)
 
@@ -374,7 +375,7 @@ class Ak3Flasher(private val context: Context) {
             "/vendor/bin/busybox",
         )
         for (path in fixed) {
-            if (shellTest("-x " + shellQuote(path))) return path
+            if (shellTest("-x " + ShellQuote.shellQuote(path))) return path
         }
         val viaPath = runSuQuiet("command -v busybox").trim()
         if (viaPath.isNotEmpty() && viaPath.startsWith("/")) return viaPath
@@ -413,6 +414,5 @@ class Ak3Flasher(private val context: Context) {
             dest
         }
     }.getOrNull()
-
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }
+

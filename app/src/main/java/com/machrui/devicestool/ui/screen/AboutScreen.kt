@@ -1,9 +1,8 @@
 package com.machrui.devicestool.ui.screen
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
+import com.machrui.devicestool.util.OpenUrl
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -84,8 +83,9 @@ private const val AUTHOR_NAME = "machrui"
 private const val AUTHOR_PROFILE_URL = "https://www.coolapk.com/u/39573437"
 private const val AUTHOR_PROFILE_DISPLAY = "www.coolapk.com/u/39573437"
 
+/** 打开链接；失败不提示（关于页的跳转失败时保持静默，由 [OpenUrl.open] 吞掉异常）。 */
 private fun openUrl(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    OpenUrl.open(context, url)
 }
 
 /** 卡片配色：半透明 surfaceContainer，让底下的流动背景透出来（对齐参考项目 aboutCardColors）。 */

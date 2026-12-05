@@ -1,5 +1,6 @@
 package com.machrui.devicestool.adbwireless
 
+import com.machrui.devicestool.util.ShellQuote
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -265,26 +266,13 @@ internal object ShellV2Packet {
  */
 internal object WirelessAdbCommandLine {
 
-    /** 单引号字符（用码点构造，避免源码里出现难读的转义）。 */
-    private val SINGLE: Char = 39.toChar()
-
-    /** 双引号字符（POSIX 里可以把单引号包进双引号）。 */
-    private val DOUBLE: Char = 34.toChar()
-
-    /** 不需要加引号的字符集（日志更可读）。 */
-    private const val SAFE: String = "._-/=:@%+,"
-
-    /** POSIX 单引号转义：a'b → 'a'\''b' 的等价写法 'a'"'"'b'。 */
-    fun shQuote(value: String): String {
-        if (value.isEmpty()) return SINGLE.toString() + SINGLE
-        if (value.all { it.isLetterOrDigit() || SAFE.indexOf(it) >= 0 }) return value
-        // 单引号里不能出现单引号：关引号 + 双引号包一个单引号 + 重开引号
-        val escaped = value.replace(
-            SINGLE.toString(),
-            SINGLE.toString() + DOUBLE + SINGLE + DOUBLE + SINGLE,
-        )
-        return SINGLE + escaped + SINGLE
-    }
+    /**
+     * POSIX 单引号转义（白名单 + `'"'"'` 写法）：`a'b` → `'a'"'"'b'`。
+     *
+     * 实现已抽到 [ShellQuote.shQuoteWhitelisted]（逐字符等价）；这里只留一个转发入口，
+     * 供 WirelessAdbProcessHost 与既有用例按原名调用。
+     */
+    fun shQuote(value: String): String = ShellQuote.shQuoteWhitelisted(value)
 
     /**
      * 拼一行：[环境变量…] [cd 工作目录 &&] argv…。
@@ -301,16 +289,16 @@ internal object WirelessAdbCommandLine {
         val parts = mutableListOf<String>()
         if (!workDir.isNullOrBlank()) {
             // 用 cd -- 防止以 - 开头的目录名被当成选项
-            parts += "cd -- " + shQuote(workDir) + " &&"
+            parts += "cd -- " + ShellQuote.shQuoteWhitelisted(workDir) + " &&"
         }
-        env.forEach { (key, value) -> parts += key + "=" + shQuote(value) }
-        parts += argv.joinToString(" ") { shQuote(it) }
+        env.forEach { (key, value) -> parts += key + "=" + ShellQuote.shQuoteWhitelisted(value) }
+        parts += argv.joinToString(" ") { ShellQuote.shQuoteWhitelisted(it) }
         return parts.joinToString(" ")
     }
 
     /** 把 stdin 原样写到远端路径（二进制搬运用；字节走 stdin，不经过命令行）。 */
-    fun writeFile(path: String): String = "cat > " + shQuote(path)
+    fun writeFile(path: String): String = "cat > " + ShellQuote.shQuoteWhitelisted(path)
 
     /** 回读字节数（校验搬运完整性）。 */
-    fun fileSize(path: String): String = "wc -c < " + shQuote(path)
+    fun fileSize(path: String): String = "wc -c < " + ShellQuote.shQuoteWhitelisted(path)
 }

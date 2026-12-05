@@ -3,6 +3,7 @@ package com.machrui.devicestool.ui.screen
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,9 @@ import com.machrui.devicestool.hwprobe.HwField
 import com.machrui.devicestool.hwprobe.HwMissingReason
 import com.machrui.devicestool.hwprobe.HwProbeAttempt
 import com.machrui.devicestool.hwprobe.HwProbeDiagnostics
+import com.machrui.devicestool.hwprobe.HwProbeFieldText
 import com.machrui.devicestool.hwprobe.HwProbeKind
+import com.machrui.devicestool.hwprobe.HwProbeStrings
 import com.machrui.devicestool.hwprobe.HwProbeReport
 import com.machrui.devicestool.hwprobe.HwRomInfo
 import com.machrui.devicestool.hwprobe.HwVendor
@@ -306,66 +309,83 @@ private fun codeText(vendor: HwVendor): String = when {
 
 /** 容量：精确字节数同时给出 10^9 与 2^30 两种换算；文本原值不替它选口径，两种都列出来。 */
 @Composable
-private fun capacityText(field: HwField<HwCapacityInfo>): String {
-    val cap = field.value ?: return missingText(field.reason, field.detail)
-    val bytes = cap.bytes
-    val base = if (bytes != null) {
-        stringResource(R.string.hwprobe_capacity_gb, HwCapacity.formatDecimalGb(bytes)) + " · " +
-            stringResource(R.string.hwprobe_capacity_gib, HwCapacity.formatBinaryGib(bytes)) + " · " +
-            stringResource(R.string.hwprobe_capacity_bytes, HwCapacity.formatBytes(bytes))
-    } else {
-        val nominal = cap.nominalGb ?: return missingText(HwMissingReason.ParseFailed, "")
-        val decimal = HwCapacity.bytesFromDecimalGb(nominal) ?: 0L
-        val binary = HwCapacity.bytesFromBinaryGib(nominal) ?: 0L
-        stringResource(R.string.hwprobe_capacity_nominal_label) + " " +
-            stringResource(R.string.hwprobe_capacity_nominal, HwCapacity.formatNominalGb(nominal)) + "；" +
-            stringResource(R.string.hwprobe_capacity_nominal_decimal, HwCapacity.formatBytes(decimal)) + "，" +
-            stringResource(R.string.hwprobe_capacity_nominal_binary, HwCapacity.formatBytes(binary))
-    }
-    val note = if (cap.kind == HwCapacityKind.MemTotal) {
-        "\n" + stringResource(R.string.hwprobe_memtotal_note)
-    } else {
-        ""
-    }
-    return base + note + "\n" + stringResource(R.string.hwprobe_source_line, cap.source)
-}
+private fun capacityText(field: HwField<HwCapacityInfo>): String =
+    HwProbeFieldText.capacity(strings(), field)
 
 /** ROM 容量：U: 行给的是标称值时，把块设备的实际字节数也列出来（各注来源）。 */
 @Composable
-private fun romCapacityText(rom: HwRomInfo): String {
-    val primary = capacityText(rom.capacity)
-    if (rom.capacity.value?.kind != HwCapacityKind.Text) return primary
-    val block = rom.blockCapacity
-    val blockText = block.value?.let { capacityText(block) } ?: missingText(block.reason, block.detail)
-    return primary + "\n" + stringResource(R.string.hwprobe_capacity_block_label) + " " + blockText
-}
+private fun romCapacityText(rom: HwRomInfo): String =
+    HwProbeFieldText.romCapacity(strings(), rom)
 
 @Composable
-private fun fieldText(field: HwField<String>): String {
-    val value = field.value ?: return missingText(field.reason, field.detail)
-    return value + "\n" + stringResource(R.string.hwprobe_source_line, field.source.orEmpty())
-}
+private fun fieldText(field: HwField<String>): String =
+    HwProbeFieldText.field(strings(), field)
 
 /** 「未获取（原因）」+ 失败原文（截断到 [DETAIL_LIMIT]）。 */
 @Composable
-private fun missingText(reason: HwMissingReason?, detail: String): String {
-    val base = stringResource(R.string.hwprobe_not_available) + "（" + reasonText(reason) + "）"
-    return if (detail.isBlank()) base else base + "\n" + clip(detail)
+private fun missingText(reason: HwMissingReason?, detail: String): String =
+    HwProbeFieldText.missing(strings(), reason, detail)
+
+/**
+ * 页面侧文案：全部来自 string 资源。
+ *
+ * `stringResource(id, args)` 的实现就是 `LocalContext.current.resources.getString(id, args)`；
+ * 共享结构 [HwProbeFieldText] 是纯函数、接不了 @Composable lambda，所以这里先拿 resources 再注入 ——
+ * 仍是同一份资源，文案不写死。
+ */
+private class ResourceStrings(private val res: Resources) : HwProbeStrings {
+
+    override fun notAvailable(): String = res.getString(R.string.hwprobe_not_available)
+
+    override fun reason(reason: HwMissingReason?): String = when (reason) {
+        HwMissingReason.NoRoot -> res.getString(R.string.hwprobe_reason_no_root)
+        HwMissingReason.NodeMissing -> res.getString(R.string.hwprobe_reason_missing)
+        HwMissingReason.ReadEnoent -> res.getString(R.string.hwprobe_reason_enoent)
+        HwMissingReason.ReadFailed -> res.getString(R.string.hwprobe_reason_read_failed)
+        HwMissingReason.Empty -> res.getString(R.string.hwprobe_reason_empty)
+        HwMissingReason.Timeout -> res.getString(R.string.hwprobe_reason_timeout)
+        HwMissingReason.LaunchFailed -> res.getString(R.string.hwprobe_reason_launch_failed)
+        HwMissingReason.NotProvided -> res.getString(R.string.hwprobe_reason_not_provided)
+        HwMissingReason.ParseFailed -> res.getString(R.string.hwprobe_reason_parse_failed)
+        null -> res.getString(R.string.hwprobe_reason_unknown)
+    }
+
+    override fun detailSuffix(detail: String): String = if (detail.isBlank()) "" else "\n" + clip(detail)
+
+    override fun capacityExact(decimalGb: String, binaryGib: String, bytes: String): String =
+        res.getString(R.string.hwprobe_capacity_gb, decimalGb) + " · " +
+            res.getString(R.string.hwprobe_capacity_gib, binaryGib) + " · " +
+            res.getString(R.string.hwprobe_capacity_bytes, bytes)
+
+    override fun capacityNominal(
+        nominalGb: String,
+        kind: HwCapacityKind,
+        decimalBytes: Long?,
+        binaryBytes: Long?,
+    ): String =
+        res.getString(R.string.hwprobe_capacity_nominal_label) + " " +
+            res.getString(R.string.hwprobe_capacity_nominal, nominalGb) + "；" +
+            res.getString(R.string.hwprobe_capacity_nominal_decimal, HwCapacity.formatBytes(decimalBytes ?: 0L)) + "，" +
+            res.getString(R.string.hwprobe_capacity_nominal_binary, HwCapacity.formatBytes(binaryBytes ?: 0L))
+
+    override fun capacitySource(source: String, kind: HwCapacityKind): String {
+        val note = if (kind == HwCapacityKind.MemTotal) {
+            "\n" + res.getString(R.string.hwprobe_memtotal_note)
+        } else {
+            ""
+        }
+        return note + "\n" + res.getString(R.string.hwprobe_source_line, source)
+    }
+
+    override fun blockLabel(): String = res.getString(R.string.hwprobe_capacity_block_label)
+
+    override fun fieldSource(source: String?): String =
+        "\n" + res.getString(R.string.hwprobe_source_line, source.orEmpty())
 }
 
+/** 当前组合的文案注入。 */
 @Composable
-private fun reasonText(reason: HwMissingReason?): String = when (reason) {
-    HwMissingReason.NoRoot -> stringResource(R.string.hwprobe_reason_no_root)
-    HwMissingReason.NodeMissing -> stringResource(R.string.hwprobe_reason_missing)
-    HwMissingReason.ReadEnoent -> stringResource(R.string.hwprobe_reason_enoent)
-    HwMissingReason.ReadFailed -> stringResource(R.string.hwprobe_reason_read_failed)
-    HwMissingReason.Empty -> stringResource(R.string.hwprobe_reason_empty)
-    HwMissingReason.Timeout -> stringResource(R.string.hwprobe_reason_timeout)
-    HwMissingReason.LaunchFailed -> stringResource(R.string.hwprobe_reason_launch_failed)
-    HwMissingReason.NotProvided -> stringResource(R.string.hwprobe_reason_not_provided)
-    HwMissingReason.ParseFailed -> stringResource(R.string.hwprobe_reason_parse_failed)
-    null -> stringResource(R.string.hwprobe_reason_unknown)
-}
+private fun strings(): HwProbeStrings = ResourceStrings(LocalContext.current.resources)
 
 /**
  * 「探测明细」标题行：点一下展开 / 收起（默认收起，状态在 [HwProbeScreen] 里用 `remember` 保存）。

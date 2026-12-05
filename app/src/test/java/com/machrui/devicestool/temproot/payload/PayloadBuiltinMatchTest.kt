@@ -9,7 +9,7 @@ import java.io.File
  * **内置载荷的匹配矩阵**（[PayloadMatcher] + 真实的内置清单）。
  *
  * 与导入包走的是同一个匹配器，这里钉住四件事：
- *  1. `any` 内核提示 = 任意内核都命中（78/118 条是这类，占绝大多数）；
+ *  1. `any` 内核提示 = 任意内核都命中（78/115 条是这类，占绝大多数）；
  *  2. 机型比较会归一化（`Pixel 7` == `pixel7`）；
  *  3. 具体的内核提示（`6630`）只命中对应内核前缀；
  *  4. 机型 / ABI 对不上时给的是**带原因**的结论（DeviceMismatch / AbiMismatch），不是一句「不支持」。
@@ -24,12 +24,11 @@ class PayloadBuiltinMatchTest {
 
     @Test
     fun realManifestIsIndexedAsBuiltin() {
-        // 清单 118 条；其中 3 条（mi_sm8550/sm8650/sm8750，只有 SoC 段没有内核提示）如实拒绝，
-        // 于是可索引 115 条 —— 拒绝记录也要一起进索引（页面「未纳入索引」一栏）。
+        // 清单 115 条，全部可索引（上游那 3 条只有 SoC 段、没有内核提示的 mi_sm8550/sm8650/sm8750 不再内置）。
         assertEquals(115, index.size)
         assertEquals(115, index.builtinCount)
         assertEquals(0, index.importedCount)
-        assertEquals(3, index.rejections.size)
+        assertEquals(0, index.rejections.size)
         assertTrue(index.entries.all { it.source.kind == PayloadSourceKind.Builtin })
     }
 
@@ -112,7 +111,7 @@ class PayloadBuiltinMatchTest {
 
     /**
      * `any` 也能出现在 **vendor / device** 位（导入包可能这么写）：语义是「任意机型」。
-     * 内置清单里没有这种条目（118 条全是真实机型），所以这条用例用合成索引钉规则。
+     * 内置清单里没有这种条目（115 条全是真实机型），所以这条用例用合成索引钉规则。
      */
     @Test
     fun anyDeviceWildcardMatchesAnyModel() {

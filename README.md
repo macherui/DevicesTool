@@ -149,12 +149,12 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 #### 载荷库（`temproot/payload/`）
 
-- **内置 118 个 KSuRoot 载荷**（v2.10，Apache-2.0，`assets/temproot/payloads/libksu_*.so`，
+- **内置 115 个 KSuRoot 载荷**（v2.10，Apache-2.0，`assets/temproot/payloads/libksu_*.so`，
   逐条 sha256 见 `assets/temproot/payloads.json`，许可证全文 `LICENSES/KSuRoot-Apache-2.0.txt`）：
   内置载荷**不需要导入**就能参与匹配，页面显示「内置 N 个 / 导入 M 个」。
   GhostKey（上游无正式许可证）与 DirtyFrag VR / DFRoot（GPL-2.0）**没有**被复制进来。
   你也可以继续在应用内导入自己的 `.dtpack`。
-- **命名规则**（对齐月虹 `assistant/src/main/jniLibs/arm64-v8a/` 的 118 个 `libksu_*`）：
+- **命名规则**（对齐月虹 `assistant/src/main/jniLibs/arm64-v8a/` 的 118 个 `libksu_*`，本项目内置其中可索引的 115 个）：
   `libksu_<vendor>_<device>_<kernelHint>[_<tag>].so`，`kernelHint` 可为 `any` / `6657` /
   `k66118-android15` / `a15` / `-abogki553682993-4k`；`tag` 用于同名消歧
   （同一 `pixel7` 有两份 `any` 载荷 `b0d4` / `e3df`）。
@@ -165,7 +165,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
   | 载荷 | ELF `e_type` | 调用方式 |
   |---|---|---|
-  | `libksu_*`（118 个） | `3`（ET_DYN 共享对象） | `LD_PRELOAD=<payload> /system/bin/id`，经 `sh -c` 以 shell / root 身份执行 |
+  | `libksu_*`（115 个） | `3`（ET_DYN 共享对象） | `LD_PRELOAD=<payload> /system/bin/id`，经 `sh -c` 以 shell / root 身份执行 |
   | `libdfroot.so` / `libbootstrap.so` | `2`（ET_EXEC） | 拷到可写目录 `setExecutable` 后 `ProcessBuilder` 直接 exec |
 
   依据：`bundled_payloads.json` 里每条 `command` 都是 `LD_PRELOAD=<payload> /system/bin/id`；
@@ -317,7 +317,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 | 终端 | 关于 |
 |---|---|
-| ![终端](docs/screenshots/12-terminal.png) | ![关于](docs/screenshots/10-about-screen.png) |
+| ![终端](docs/screenshots/12-terminal.png) | ![关于](docs/screenshots/10-about-screen.webp) |
 
 ## 构建
 
@@ -431,7 +431,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | [libxzr/HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher) | 刷写流程与分区处理参考 | GPL-3.0 |
 | [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3) | AnyKernel3 内核包格式 | 见上游仓库 |
 | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | **二进制来源**：`jniLibs/*/libadb.so` 从官方 v13.6.0 APK 原样提取；**v2.8 起不再内置该 APK**（见下） | Apache-2.0 |
-| [hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/) | **二进制来源（v2.10）**：`assets/temproot/payloads/libksu_*.so`，118 个 / 16,319,724 B，字节未修改，逐条 sha256 见 `assets/temproot/payloads.json`；上游 `LICENSES/Apache-2.0.txt` 全文转载为 `LICENSES/KSuRoot-Apache-2.0.txt` | Apache-2.0 |
+| [hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/) | **二进制来源（v2.10）**：`assets/temproot/payloads/libksu_*.so`，115 个 / 16,062,884 B，字节未修改，逐条 sha256 见 `assets/temproot/payloads.json`；上游 `LICENSES/Apache-2.0.txt` 全文转载为 `LICENSES/KSuRoot-Apache-2.0.txt` | Apache-2.0 |
 
 > **本仓库确实包含上表若干项目的源码级衍生代码**（逐文件清单见下一节）：HyperNavBar / MIUIX（Apache-2.0）、
 > HyperCeiler（**AGPL-3.0**）、HyperChanger（**AGPL-3.0-or-later**）、Oolong（**GPL-3.0**）、HyperMusicCover 与
@@ -464,7 +464,7 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | `ui/util/SeamlessNavigation.kt` | ColdP/HyperChanger 1.2.2（`SharedViewTransitions.kt` + `SeamlessCard.kt`） | **AGPL-3.0-or-later** | 一镜到底转场，逐段移植后按本项目结构改写 |
 | `ui/util/MomentumPredictiveBack.kt` | ColdP/HyperChanger（`btm.m.liquidglass.MomentumPredictiveBack`） | 文件头未写许可证；上游 HyperChanger 为 **AGPL-3.0-or-later** | 动量预测性返回 |
 | `romquery/RomApi.kt`、`RomCrypto.kt`、`RomDeviceInfo.kt`、`RomDevices.kt`、`RomLoginApi.kt`、`RomOtaMeta.kt`、`RomPassport.kt`、`RomXms.kt` | YuKongA/Updater-KMP | **上游许可证未核实，以其仓库为准** | 8 个文件的注释写明「逐段移植 / 逐条来自」上游 |
-| `app/src/main/assets/temproot/payloads/libksu_*.so` | KSuRoot（hmascs，Apache-2.0） | 118 个 ARM64 载荷（ET_DYN），**从上游 `assistant/src/main/jniLibs/arm64-v8a/` 原样复制、未修改**（复制时逐个核对 sha256，清单 `assets/temproot/payloads.json`）；只收 `libksu_*` 前缀，GhostKey / DirtyFrag 系一律不收 |
+| `app/src/main/assets/temproot/payloads/libksu_*.so` | KSuRoot（hmascs，Apache-2.0） | 115 个 ARM64 载荷（ET_DYN），**从上游 `assistant/src/main/jniLibs/arm64-v8a/` 原样复制、未修改**（复制时逐个核对 sha256，清单 `assets/temproot/payloads.json`）；只收 `libksu_*` 前缀，GhostKey / DirtyFrag 系一律不收 |
 | `app/src/main/jniLibs/*/libadb.so` | Shizuku（Rikka，Apache-2.0）/ AOSP `system/core/adb` | SPAKE2 配对所需的原生库，**从 Shizuku v13.6.0 官方 APK 里原样提取、未修改**（提取时逐字节核对 sha256，见 [SECURITY.md](SECURITY.md)；该 APK 自 v2.8 起不再随仓库分发）；Kotlin 侧的配对 / shell 通道按 AOSP adb 协议自行实现，不含 Shizuku 的 Kotlin 源码 |
 
 如果你认为上述某一处与上游许可证不符，请开 issue 指出，我们会**立即调整或移除**。

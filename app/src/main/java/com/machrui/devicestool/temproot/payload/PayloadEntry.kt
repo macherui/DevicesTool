@@ -1,5 +1,7 @@
 package com.machrui.devicestool.temproot.payload
 
+import com.machrui.devicestool.util.SizeFormat
+
 /**
  * 「外部载荷包」的载荷条目（**纯 JVM**，无 Android 依赖，单测直接跑）。
  *
@@ -167,13 +169,7 @@ data class PayloadEntry(
 
     companion object {
 
-        /** 字节 → 人类可读。 */
-        fun formatSize(bytes: Long): String = when {
-            bytes >= 1024L * 1024L ->
-                String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-
-            bytes >= 1024L -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0)
-            else -> bytes.toString() + " B"
-        }
+        /** 字节 → 人类可读（载荷口径：B / KB 整数 / MB 一位，不设 GB 档）。 */
+        fun formatSize(bytes: Long): String = SizeFormat.payloadSize(bytes)
     }
 }

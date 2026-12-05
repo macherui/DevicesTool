@@ -1,5 +1,20 @@
 # 更新日志
 
+## v2.16（2026-12-05）
+
+### 变更：抽取重复逻辑
+
+- 新增 util/ShellQuote.kt：4 份逐字相同的 shellQuote 与 2 份变体（字符集判断 / 白名单）统一到一处，保留各自语义；单测用 30 条语料钉住新旧实现逐字符一致
+- 新增 util/SizeFormat.kt：合并实现但保留 4 种既有显示口径（备份 / 镜像 / 载荷 / ROM），HwCapacity 的 10^9 与 2^30 双口径保持独立
+- 新增 util/OpenUrl.kt：4 处「打开链接」统一发起逻辑，各自失败文案原样保留
+- HwProbe 两套文案合并为 HwProbeFieldText（诊断保持固定中文，页面仍走 stringResource）
+
+### 精简
+
+- 移除 3 个无法索引的 KSuRoot 载荷（libksu_mi_sm8550/sm8650/sm8750_a.so），内置载荷 118 → 115，assets -256,840 B
+- docs/screenshots/10-about-screen.png 转 WebP（2,373,893 B → 188,430 B），引用同步
+
+
 ## v2.15（2026-12-05）
 
 ### 修复

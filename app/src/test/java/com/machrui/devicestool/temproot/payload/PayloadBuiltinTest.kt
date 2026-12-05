@@ -13,13 +13,13 @@ import java.io.File
 /**
  * **内置载荷清单**（`app/src/main/assets/temproot/payloads.json`）的真实数据校验。
  *
- * 这些用例读的是**打包进 APK 的那份清单与那 118 个 .so**（不是 fixture）：
- *  - 清单 118 条、总计 16,319,724 B，全部是 `libksu_*`；
- *  - 文件名按 [PayloadName] 的既有规则解析：**115 条可索引**，3 条被拒；
+ * 这些用例读的是**打包进 APK 的那份清单与那 115 个 .so**（不是 fixture）：
+ *  - 清单 115 条、总计 16,062,884 B，全部是 `libksu_*`；
+ *  - 文件名按 [PayloadName] 的既有规则解析：**115 条全部可索引**，0 条被拒；
  *  - 每个文件的体积与 sha256 与清单逐字节一致（复制时不许改字节）；
  *  - 厂商 / 机型 / 内核提示的分布与上游一致。
  *
- * ## 为什么是 115 而不是 118
+ * ## 上游有 3 个文件为什么不内置
  *
  * 上游有 3 个文件是 `libksu_mi_sm8550_a.so` / `sm8650` / `sm8750`：只有
  * `<vendor>_<device>_<tag>` 三段，**没有内核提示段**（第 3 段 `a` 是变体字母，不是 `a15` 那种 Android 标签）。
@@ -29,7 +29,8 @@ import java.io.File
  *    即使硬塞进去也永远匹配不到真机；
  *  - 猜成 `any` 反而会让一条不针对任何内核的载荷在任意内核上被选中，风险更大。
  *
- * 文件仍然**原样保留在 APK 里**（清单 118 条、sha256 全部登记），页面的「未纳入索引」一栏会列出这 3 条。
+ * 它们既进不了索引、又白占 256,840 B，所以**不再随 APK 发布**：assets 与清单里都没有这 3 个文件
+ * （[socOnlyPayloadsAreNotShipped]）。拒绝逻辑本身仍由 [socOnlyPayloadsAreRejectedWithReason] 用合成清单钉住。
  *
  * 工作目录是模块目录（`app/`），与既有的截图用例（`build/screenshots`）同一个前提。
  */
@@ -50,7 +51,7 @@ class PayloadBuiltinTest {
 
     private val sha256Hex = Regex("^[0-9a-f]{64}$")
 
-    /** 那 3 个「只有 SoC、没有内核提示」的文件（解析不出来，如实拒绝）。 */
+    /** 那 3 个「只有 SoC、没有内核提示」的文件（解析不出来，如实拒绝）；用合成清单钉住拒绝逻辑。 */
     private val socOnlyFiles = setOf(
         "libksu_mi_sm8550_a.so",
         "libksu_mi_sm8650_a.so",
@@ -58,24 +59,30 @@ class PayloadBuiltinTest {
     )
 
     @Test
-    fun manifestParsesWith118Records() {
+    fun manifestParsesWith115Records() {
         assertTrue("缺少内置清单：" + manifestFile.absolutePath, manifestFile.isFile)
-        assertEquals(118, manifestRecords().size)
+        assertEquals(115, manifestRecords().size)
         val builtin = builtin()
-        assertEquals(118, builtin.declaredCount)
+        assertEquals(115, builtin.declaredCount)
         assertEquals(115, builtin.size)
-        assertEquals(3, builtin.rejections.size)
+        assertTrue("内置清单应当不再有解析不出来的条目", builtin.rejections.isEmpty())
         assertFalse(builtin.isEmpty)
         assertEquals(PayloadBuiltin.LICENSE, builtin.license)
         assertEquals(PayloadBuiltin.UPSTREAM, builtin.upstream)
-        // 115 条的体积合计（118 条合计 16,319,724 B，其中 3 条 256,840 B）
+        // 115 条的体积合计（上游 118 条合计 16,319,724 B，其中 3 条 256,840 B 不再内置）
         assertEquals(16_062_884L, builtin.totalBytes)
     }
 
     /** 解析不出来的那 3 条：原因明确（内核提示无法识别），不是「静默丢掉」。 */
     @Test
     fun socOnlyPayloadsAreRejectedWithReason() {
-        val builtin = builtin()
+        val sha = "a".repeat(64)
+        val synthetic = "{\"schema\":\"" + PayloadBuiltin.SCHEMA + "\",\"payloads\":[" +
+            socOnlyFiles.joinToString(",") { name ->
+                "{\"file\":\"" + name + "\",\"size\":85608,\"sha256\":\"" + sha + "\"," +
+                    "\"command\":\"LD_PRELOAD=<payload> /system/bin/id\"}"
+            } + "]}"
+        val builtin = PayloadBuiltin.parse(synthetic)
         assertEquals(socOnlyFiles, builtin.rejections.map { it.fileName }.toSet())
         builtin.rejections.forEach { rejection ->
             assertEquals(PayloadNameIssue.UnknownKernelHint, rejection.issue)
@@ -107,7 +114,7 @@ class PayloadBuiltinTest {
         assertEquals(115, ids.size)
     }
 
-    /** **118 个文件全在，且逐个 sha256 与清单一致**（被拒绝的 3 个也一样核对）。 */
+    /** **115 个文件全在，且逐个 sha256 与清单一致**。 */
     @Test
     fun copiedFilesMatchTheManifestByteForByte() {
         val records = manifestRecords()
@@ -117,7 +124,7 @@ class PayloadBuiltinTest {
             ?.toSet()
             ?: emptySet()
         val declared = records.mapNotNull { it["file"]?.stringOrNull() }.toSet()
-        assertEquals(118, declared.size)
+        assertEquals(115, declared.size)
         assertEquals(declared, onDisk)
         var total = 0L
         records.forEach { fields ->
@@ -130,7 +137,23 @@ class PayloadBuiltinTest {
             assertEquals("sha256 不一致：" + name, sha, PayloadLibrary.sha256(file.readBytes()))
             total += size
         }
-        assertEquals(16_319_724L, total)
+        assertEquals(16_062_884L, total)
+    }
+
+    /** 那 3 个「只有 SoC、没有内核提示」的文件既不在 assets 里、也不在清单里（不再随 APK 发布）。 */
+    @Test
+    fun socOnlyPayloadsAreNotShipped() {
+        val declared = manifestRecords().mapNotNull { it["file"]?.stringOrNull() }.toSet()
+        socOnlyFiles.forEach { name ->
+            assertFalse("清单里不应再有 " + name, declared.contains(name))
+            assertFalse("assets 里不应再有 " + name, File(payloadDir, name).exists())
+        }
+        // 其余 115 个一个都不能少，清单头部的 count / totalBytes 与实际一致
+        assertEquals(115, declared.size)
+        assertEquals(115, payloadDir.listFiles()?.count { it.isFile && it.name.endsWith(".so") })
+        val root = TempRootJson.parseObject(manifestFile.readText()) ?: error("清单不是合法 JSON")
+        assertEquals(115L, (root["count"] as TempRootJson.Value.Num).value.toLong())
+        assertEquals(16_062_884L, (root["totalBytes"] as TempRootJson.Value.Num).value.toLong())
     }
 
     @Test

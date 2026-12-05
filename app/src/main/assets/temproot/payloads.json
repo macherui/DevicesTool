@@ -6,8 +6,8 @@
   "licenseFile": "LICENSES/KSuRoot-Apache-2.0.txt",
   "snapshot": "KSuRoot-main.zip (2026-09-29, sha256 AE24388FEA5ED0E21EF4F344DB59CB05E7A6F60742C6BF052CE8F2B3413440FC)",
   "note": "Only the libksu_* payloads (KSuRoot, Apache-2.0) are bundled. GhostKey (no license) and DirtyFrag/DFRoot (GPL-2.0) are deliberately excluded. Bytes are copied verbatim from upstream jniLibs/arm64-v8a; sha256 is the copied file's digest.",
-  "count": 118,
-  "totalBytes": 16319724,
+  "count": 115,
+  "totalBytes": 16062884,
   "payloads": [
     {
       "file": "libksu_google_cubs_any_1ed0.so",
@@ -353,42 +353,6 @@
       "tag": "bbe7",
       "size": 141600,
       "sha256": "bbe74a56989f4f30ff7650889948287cd19d931f23c9eca4430becfae04f3518",
-      "command": "LD_PRELOAD=<payload> /system/bin/id",
-      "license": "Apache-2.0",
-      "upstream": "https://github.com/hmascs/KSuRoot/"
-    },
-    {
-      "file": "libksu_mi_sm8550_a.so",
-      "vendor": "mi",
-      "device": "sm8550",
-      "kernelHint": "a",
-      "tag": "",
-      "size": 85608,
-      "sha256": "576deb3385c38dc283fccb2734e80a87334c4c784520768ede487c002f7d2ad8",
-      "command": "LD_PRELOAD=<payload> /system/bin/id",
-      "license": "Apache-2.0",
-      "upstream": "https://github.com/hmascs/KSuRoot/"
-    },
-    {
-      "file": "libksu_mi_sm8650_a.so",
-      "vendor": "mi",
-      "device": "sm8650",
-      "kernelHint": "a",
-      "tag": "",
-      "size": 85608,
-      "sha256": "e9090eccf96dd2890fcd2bafcfdc48178b9569fe1fdcf795c90b4290edba5c12",
-      "command": "LD_PRELOAD=<payload> /system/bin/id",
-      "license": "Apache-2.0",
-      "upstream": "https://github.com/hmascs/KSuRoot/"
-    },
-    {
-      "file": "libksu_mi_sm8750_a.so",
-      "vendor": "mi",
-      "device": "sm8750",
-      "kernelHint": "a",
-      "tag": "",
-      "size": 85624,
-      "sha256": "9950c6a6483361e68ea550950354e032953406517119a06b3a1b8a5a527045da",
       "command": "LD_PRELOAD=<payload> /system/bin/id",
       "license": "Apache-2.0",
       "upstream": "https://github.com/hmascs/KSuRoot/"

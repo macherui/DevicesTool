@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
+import com.machrui.devicestool.util.ShellQuote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -184,7 +185,7 @@ class FlashScriptRunner(
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
         val file = File(dir, safeName)
         file.writeText(script, Charsets.UTF_8)
-        val quoted = FlashScript.shellQuote(file.absolutePath)
+        val quoted = ShellQuote.shellQuote(file.absolutePath)
         val command = if (rootAvailable()) listOf("su", "-c", "sh $quoted") else listOf("sh", "-c", "sh $quoted")
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).start()

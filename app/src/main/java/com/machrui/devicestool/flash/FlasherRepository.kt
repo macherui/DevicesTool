@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.machrui.devicestool.util.RustBinary
+import com.machrui.devicestool.util.ShellQuote
+import com.machrui.devicestool.util.SizeFormat
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -117,9 +119,9 @@ class FlasherRepository(
         val rustBin = RustBinary.binaryPath(context)
         if (rustBin != null) {
             onPhase(FlashStep.Flashing)
-            val cmd = "cp ${shellQuote(rustBin)} /data/local/tmp/rustflash && " +
+            val cmd = "cp ${ShellQuote.shellQuote(rustBin)} /data/local/tmp/rustflash && " +
                 "chmod 755 /data/local/tmp/rustflash && " +
-                "/data/local/tmp/rustflash flash ${shellQuote(partition)} ${shellQuote(imagePath)}"
+                "/data/local/tmp/rustflash flash ${ShellQuote.shellQuote(partition)} ${ShellQuote.shellQuote(imagePath)}"
             val result = runSu(arrayOf("-c", cmd))
             if (result.first == 0) {
                 val sb = StringBuilder(result.second.ifBlank { "rustflash: done" })
@@ -128,7 +130,7 @@ class FlasherRepository(
                     onPhase(FlashStep.Verifying)
                     sb.append("\n\n--- verify ---")
                     val verifyCmd = "/data/local/tmp/rustflash verify " +
-                        "${shellQuote(partition)} ${shellQuote(imagePath)}"
+                        "${ShellQuote.shellQuote(partition)} ${ShellQuote.shellQuote(imagePath)}"
                     val v = runSu(arrayOf("-c", verifyCmd))
                     sb.append('\n').append(v.second.trim().ifBlank { "(no output)" })
                     if (v.first != 0) {
@@ -143,7 +145,7 @@ class FlasherRepository(
 
         // 2. dd 回退方案
         onPhase(FlashStep.Flashing)
-        val ddCmd = "dd if=${shellQuote(imagePath)} " +
+        val ddCmd = "dd if=${ShellQuote.shellQuote(imagePath)} " +
             "of=/dev/block/by-name/$partition bs=4096"
         val result = runSu(arrayOf("-c", ddCmd))
         if (result.first != 0) {
@@ -224,7 +226,7 @@ class FlasherRepository(
         if (reason.isBlank()) {
             reboot()
         } else {
-            runSu(arrayOf("-c", shellQuote("reboot $reason")))
+            runSu(arrayOf("-c", ShellQuote.shellQuote("reboot $reason")))
         }
     }
 
@@ -272,9 +274,6 @@ class FlasherRepository(
         return exit to synchronized(output) { output.toString() }
     }
 
-    /** 对 shell 参数进行单引号转义，避免路径含空格导致命令解析错误。 */
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
-
     private companion object {
         /** su 调用的最长等待时间：授权提示 / 无 su 时不再无限阻塞。 */
         const val SU_TIMEOUT_SECONDS = 5L
@@ -289,11 +288,5 @@ data class ImageInfo(val name: String, val size: Long) {
 
     /** 人类可读的大小文本；大小未知时返回 null。 */
     val readableSize: String?
-        get() = when {
-            size <= 0L -> null
-            size < 1024L -> "$size B"
-            size < 1024L * 1024 -> String.format("%.1f KB", size / 1024.0)
-            size < 1024L * 1024 * 1024 -> String.format("%.1f MB", size / (1024.0 * 1024))
-            else -> String.format("%.2f GB", size / (1024.0 * 1024 * 1024))
-        }
+        get() = SizeFormat.humanReadableOrNull(size)
 }

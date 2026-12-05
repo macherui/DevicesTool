@@ -1,5 +1,6 @@
 package com.machrui.devicestool.temproot
 
+import com.machrui.devicestool.util.ShellQuote
 import java.io.File
 
 /**
@@ -21,23 +22,17 @@ data class TempRootCommand(
     val env: Map<String, String> = emptyMap(),
 ) {
     /** 转成 su -c 接受的一行命令。 */
-    fun shellLine(): String = argv.joinToString(" ") { quote(it) }
+    fun shellLine(): String = argv.joinToString(" ") { ShellQuote.quote(it) }
 
     companion object {
         /**
          * POSIX 单引号转义：不含特殊字符时原样返回，否则包一层单引号并把内部的 ' 换成
          * '\''。Android 的 su 把参数交给 sh -c，按这条规则转义一定安全。
+         *
+         * 实现已抽到 [ShellQuote.quote]（逐字符等价）；这里只留一个转发入口，供 TempRootChannel /
+         * PayloadLaunch / PayloadExecutor 按原名调用。
          */
-        fun quote(arg: String): String {
-            if (arg.isEmpty()) return "''"
-            val needsQuote = arg.any {
-                it == ' ' || it == '\t' || it == '\'' || it == '"' ||
-                    it == '\$' || it == '\\' || it == '&' || it == '|' || it == ';' ||
-                    it == '(' || it == ')' || it == '<' || it == '>' || it == '*' || it == '?'
-            }
-            if (!needsQuote) return arg
-            return "'" + arg.replace("'", "'\\''") + "'"
-        }
+        fun quote(arg: String): String = ShellQuote.quote(arg)
     }
 }
 

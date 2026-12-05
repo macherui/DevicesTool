@@ -2,7 +2,6 @@ package com.machrui.devicestool.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,6 +106,7 @@ import com.machrui.devicestool.ui.util.MomentumBackState
 import com.machrui.devicestool.ui.util.MomentumPredictiveBackEffect
 import com.machrui.devicestool.ui.util.momentumBackTransform
 import com.machrui.devicestool.ui.util.rememberBlurBackdrop
+import com.machrui.devicestool.util.OpenUrl
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -713,14 +713,12 @@ fun MainScreen(
                 "content://com.android.externalstorage.documents/document/" +
                     Uri.encode(documentId),
             )
-            runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "vnd.android.document/directory")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    },
-                )
-            }.isSuccess
+            OpenUrl.open(
+                context,
+                uri,
+                mimeType = "vnd.android.document/directory",
+                newTask = true,
+            )
         } else {
             false
         }

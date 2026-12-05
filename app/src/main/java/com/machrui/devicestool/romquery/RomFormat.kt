@@ -1,5 +1,6 @@
 package com.machrui.devicestool.romquery
 
+import com.machrui.devicestool.util.SizeFormat
 import java.util.Locale
 
 /**
@@ -24,8 +25,6 @@ object RomFormat {
 
     /** `6.6G` / `6.6GB` / `1024` 这类写法：数字 + 可选单位 + 可选 B。 */
     private val SIZE_PATTERN = Regex("^(\\d+(?:\\.\\d+)?)\\s*([KMGTP]?)B?$", RegexOption.IGNORE_CASE)
-
-    private val UNITS = listOf("KB", "MB", "GB", "TB", "PB")
 
     /**
      * 文件大小 → 人类可读。
@@ -53,17 +52,7 @@ object RomFormat {
     }
 
     /** 纯字节数 → `6.58 GB`（1024 进制，两位小数；小于 1 KB 用 B）。 */
-    fun humanBytes(bytes: Long): String {
-        if (bytes < 0) return ""
-        if (bytes < 1024) return bytes.toString() + " B"
-        var value = bytes.toDouble()
-        var index = 0
-        while (value >= 1024.0 && index < UNITS.size) {
-            value /= 1024.0
-            index++
-        }
-        return String.format(Locale.US, "%.2f %s", value, UNITS[index - 1])
-    }
+    fun humanBytes(bytes: Long): String = SizeFormat.romSize(bytes)
 
     /**
      * MD5 展示值：**全量 32 位**，只做大小写归一（统一小写，方便跟官方页面比对）。

@@ -1,5 +1,6 @@
 package com.machrui.devicestool.flash
 
+import com.machrui.devicestool.util.ShellQuote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -308,7 +309,7 @@ class FlashScriptTest {
     /** 路径里的单引号要按 shell 规则转义（否则 dd 会把路径截断）。 */
     @Test
     fun shellQuoteEscapesQuotes() {
-        assertEquals("'/sdcard/flash/boot.img'", FlashScript.shellQuote("/sdcard/flash/boot.img"))
-        assertEquals("'/sdcard/it'\\''s.img'", FlashScript.shellQuote("/sdcard/it's.img"))
+        assertEquals("'/sdcard/flash/boot.img'", ShellQuote.shellQuote("/sdcard/flash/boot.img"))
+        assertEquals("'/sdcard/it'\\''s.img'", ShellQuote.shellQuote("/sdcard/it's.img"))
     }
 }

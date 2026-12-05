@@ -3,6 +3,8 @@ package com.machrui.devicestool.flash
 import android.content.Context
 import android.os.Build
 import com.machrui.devicestool.logging.AppLog
+import com.machrui.devicestool.util.ShellQuote
+import com.machrui.devicestool.util.SizeFormat
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FilterInputStream
@@ -406,14 +408,7 @@ object PartitionBackupArchive {
     }
 
     /** 人类可读大小（1024 进制），用于「已写入 12.3 MB」这类文案。 */
-    fun formatBytes(bytes: Long): String = when {
-        // 0 在备份链路里的语义是「未知」（blockdev / proc 都读不到），显示成 0 B 会误导
-        bytes <= 0L -> "—"
-        bytes < 1024L -> bytes.toString() + " B"
-        bytes < 1024L * 1024 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-        bytes < 1024L * 1024 * 1024 -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
-        else -> String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024 * 1024))
-    }
+    fun formatBytes(bytes: Long): String = SizeFormat.humanReadable(bytes)
 
     /** 人类可读速率，用于「12.3 MB/s」。 */
     fun formatRate(bytesPerSecond: Long): String =
@@ -483,7 +478,7 @@ class PartitionBackup(private val context: Context) {
     fun partitionSize(partition: String): Long {
         if (!PartitionBackupArchive.isValidPartitionName(partition)) return 0L
         val path = PARTITION_DIR + partition
-        val direct = exec("blockdev --getsize64 " + shellQuote(path), 15_000L)
+        val direct = exec("blockdev --getsize64 " + ShellQuote.shellQuote(path), 15_000L)
         if (direct.first == 0) {
             direct.second.trim().toLongOrNull()?.takeIf { it > 0L }?.let { return it }
         }
@@ -664,7 +659,7 @@ class PartitionBackup(private val context: Context) {
     /** 打开分区读取流：dd 的输出直接当输入流用，**不落盘**。 */
     private fun openPartition(partition: String): InputStream {
         val path = PARTITION_DIR + partition
-        val command = "dd if=" + shellQuote(path) + " bs=1M 2>/dev/null"
+        val command = "dd if=" + ShellQuote.shellQuote(path) + " bs=1M 2>/dev/null"
         AppLog.debug(TAG, "backup read: " + command)
         val process = ProcessBuilder("su", "-c", command).start()
         readProcess = process
@@ -688,7 +683,7 @@ class PartitionBackup(private val context: Context) {
 
     /** 打开 root 管道写入：su -c "cat > <path>"，把 zip 字节喂给它的 stdin。 */
     private fun openRootPipe(path: String): RootPipe {
-        val process = ProcessBuilder("su", "-c", "cat > " + shellQuote(path)).start()
+        val process = ProcessBuilder("su", "-c", "cat > " + ShellQuote.shellQuote(path)).start()
         sinkProcess = process
         return RootPipe(process, process.outputStream)
     }
@@ -697,16 +692,16 @@ class PartitionBackup(private val context: Context) {
     private fun canWriteViaRoot(): Boolean {
         val dir = PartitionBackupArchive.SDCARD_DIR
         val probe = dir + "/.devicestool-probe"
-        val command = "mkdir -p " + shellQuote(dir) +
-            " && touch " + shellQuote(probe) +
-            " && rm -f " + shellQuote(probe)
+        val command = "mkdir -p " + ShellQuote.shellQuote(dir) +
+            " && touch " + ShellQuote.shellQuote(probe) +
+            " && rm -f " + ShellQuote.shellQuote(probe)
         val result = exec(command, 20_000L)
         return result.first == 0
     }
 
     /** root 删除单个文件（半成品清理）。 */
     private fun deleteViaRoot(path: String): Boolean {
-        val result = exec("rm -f " + shellQuote(path), 20_000L)
+        val result = exec("rm -f " + ShellQuote.shellQuote(path), 20_000L)
         return result.first == 0
     }
 
@@ -757,8 +752,6 @@ class PartitionBackup(private val context: Context) {
         val exit = runCatching { process.exitValue() }.getOrDefault(-1)
         return exit to synchronized(output) { output.toString() }
     }
-
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     private companion object {
         /** 设备上分区符号链接所在目录。 */

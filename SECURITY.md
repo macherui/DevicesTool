@@ -183,7 +183,7 @@ v2.7 曾把官方 Shizuku manager v13.6.0 的整包 APK（2,571,773 字节，sha
 
 ### 本应用做了什么 / 没做什么
 
-- **做**：把内置清单（`assets/temproot/payloads.json`，118 条，逐条 sha256）与用户导入的
+- **做**：把内置清单（`assets/temproot/payloads.json`，115 条，逐条 sha256）与用户导入的
   `filesDir/temproot/payloads/`（含每个 `.dtpack` 解出的子目录）合并成一份索引，
   按文件名 `<vendor>_<device>_<hint>[_<tag>].so` 建立条目，按 `ro.product.device` + `uname -r` + ABI
   做匹配（`any` 可通配），并按参考实现的方式装载（共享对象 → `LD_PRELOAD=<payload> /system/bin/id`；
@@ -194,11 +194,10 @@ v2.7 曾把官方 Shizuku manager v13.6.0 的整包 APK（2,571,773 字节，sha
 ### 内置载荷来自 KSuRoot（Apache-2.0），仅用于自有设备
 
 - **来源**：[hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/)（快照 `KSuRoot-main.zip`，2026-09-29），
-  只取 `assistant/src/main/jniLibs/arm64-v8a/libksu_*.so` 共 **118 个 / 16,319,724 B**，
+  只取 `assistant/src/main/jniLibs/arm64-v8a/libksu_*.so` 中可索引的 **115 个 / 16,062,884 B**，
   **字节与上游逐字节一致**（复制时 sha256 核对），清单 `assets/temproot/payloads.json` 逐条钉住 sha256。
-  其中 **115 条可索引**（解析出 vendor / device / kernelHint / tag），
-  另外 3 条（`libksu_mi_sm8550_a.so` / `sm8650` / `sm8750`）缺少内核提示段，
-  按既有文件名规则**如实拒绝**并在页面「未纳入索引」里给出原因（不猜 `any`）。
+  上游另有 3 条（`libksu_mi_sm8550_a.so` / `sm8650` / `sm8750`）缺少内核提示段，按既有文件名规则
+  解析不出来（应用不猜 `any`），且登记的是 SoC、永远匹配不到真机，因此**没有内置**。
 - **许可证**：Apache-2.0，全文随仓库发布在 `LICENSES/KSuRoot-Apache-2.0.txt`；
   登记在 [NOTICE.md](NOTICE.md)。
 - **明确排除**：GhostKey（上游无正式许可证）与 DirtyFrag VR / DFRoot（GPL-2.0）**没有**被复制或打包 ——
@@ -229,7 +228,7 @@ v2.7 曾把官方 Shizuku manager v13.6.0 的整包 APK（2,571,773 字节，sha
 ### 用户需要自己承担的事
 
 1. **来源**：只导入你信任的 `.dtpack`；包里放的就是能在你设备上拿到 root 的代码。
-   内置的那 118 条来自 KSuRoot（Apache-2.0），要核对就用 `NOTICE.md` 里那段 sha256 脚本。
+   内置的那 115 条来自 KSuRoot（Apache-2.0），要核对就用 `NOTICE.md` 里那段 sha256 脚本。
 2. **许可证**：如果你把某个上游（例如 GPL-2.0 的 DFRoot 系）的二进制打进 `.dtpack` 并分发，
    **那是你在分发**，GPL-2.0 的义务（提供对应源码等）由你承担，与本应用无关。
 3. **风险**：载荷以 root / shell 身份运行，可能 panic、重启或损坏数据；仅限自有设备。

@@ -51,40 +51,18 @@ object HwProbeDiagnostics {
         else -> missingText(vendor.reason, vendor.detail)
     }
 
-    fun missingText(reason: HwMissingReason?, detail: String): String {
-        val base = "未获取（" + (reason?.label ?: "未知原因") + "）"
-        return if (detail.isBlank()) base else base + "：" + detail
-    }
+    fun missingText(reason: HwMissingReason?, detail: String): String =
+        HwProbeFieldText.missing(FixedChinese, reason, detail)
 
-    fun capacityText(field: HwField<HwCapacityInfo>): String {
-        val cap = field.value ?: return missingText(field.reason, field.detail)
-        val bytes = cap.bytes
-        val base = if (bytes != null) {
-            HwCapacity.formatDecimalGb(bytes) + " GB（10^9）· " +
-                HwCapacity.formatBinaryGib(bytes) + " GiB（2^30）· " +
-                HwCapacity.formatBytes(bytes) + " B"
-        } else {
-            val nominal = cap.nominalGb ?: return missingText(HwMissingReason.ParseFailed, "")
-            val decimal = HwCapacity.bytesFromDecimalGb(nominal)?.let { HwCapacity.formatBytes(it) } ?: "?"
-            val binary = HwCapacity.bytesFromBinaryGib(nominal)?.let { HwCapacity.formatBytes(it) } ?: "?"
-            "标称 " + HwCapacity.formatNominalGb(nominal) + " GB（" + cap.kind.label + "；按 10^9 = " + decimal +
-                " B，按 2^30 = " + binary + " B）"
-        }
-        return base + " · 来源：" + cap.source
-    }
+    fun capacityText(field: HwField<HwCapacityInfo>): String =
+        HwProbeFieldText.capacity(FixedChinese, field)
 
     /** ROM 容量：U: 行给的是标称值时，把块设备的实际字节数也列出来（各注来源）。 */
-    fun romCapacityText(rom: HwRomInfo): String {
-        val primary = capacityText(rom.capacity)
-        if (rom.capacity.value?.kind != HwCapacityKind.Text) return primary
-        val block = rom.blockCapacity
-        val blockLine = block.value?.let { "实际块设备 " + capacityText(block) }
-            ?: "实际块设备 " + missingText(block.reason, block.detail)
-        return primary + "\n" + blockLine
-    }
+    fun romCapacityText(rom: HwRomInfo): String =
+        HwProbeFieldText.romCapacity(FixedChinese, rom)
 
     fun fieldText(field: HwField<String>): String =
-        field.value?.let { it + "（" + (field.source ?: "") + "）" } ?: missingText(field.reason, field.detail)
+        HwProbeFieldText.field(FixedChinese, field)
 
     /** 一次尝试的一行明细。 */
     fun attemptLine(attempt: HwProbeAttempt): String {
@@ -145,4 +123,33 @@ object HwProbeDiagnostics {
         appendLine("格式: [分类] 路径 | 读法 | 执行域 | 存在 | 可读 | 退出码 | 错误原文 | 输出前" + PREVIEW_LIMIT + "字符 | 备注")
         report.attempts.forEach { appendLine(attemptLine(it)) }
     }.trimEnd()
+
+    /** 诊断文本的文案：**固定中文**，不随系统语言变（排障材料要格式稳定）。 */
+    private object FixedChinese : HwProbeStrings {
+
+        override fun notAvailable(): String = "未获取"
+
+        override fun reason(reason: HwMissingReason?): String = reason?.label ?: "未知原因"
+
+        override fun detailSuffix(detail: String): String = if (detail.isBlank()) "" else "：" + detail
+
+        override fun capacityExact(decimalGb: String, binaryGib: String, bytes: String): String =
+            decimalGb + " GB（10^9）· " + binaryGib + " GiB（2^30）· " + bytes + " B"
+
+        override fun capacityNominal(
+            nominalGb: String,
+            kind: HwCapacityKind,
+            decimalBytes: Long?,
+            binaryBytes: Long?,
+        ): String =
+            "标称 " + nominalGb + " GB（" + kind.label + "；按 10^9 = " +
+                (decimalBytes?.let { HwCapacity.formatBytes(it) } ?: "?") + " B，按 2^30 = " +
+                (binaryBytes?.let { HwCapacity.formatBytes(it) } ?: "?") + " B）"
+
+        override fun capacitySource(source: String, kind: HwCapacityKind): String = " · 来源：" + source
+
+        override fun blockLabel(): String = "实际块设备"
+
+        override fun fieldSource(source: String?): String = "（" + (source ?: "") + "）"
+    }
 }

@@ -6,7 +6,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,6 +112,7 @@ import com.machrui.devicestool.ui.util.PageScaffold
 import com.machrui.devicestool.ui.util.firstCard
 import com.machrui.devicestool.ui.util.nextCard
 import com.machrui.devicestool.ui.util.pageColumn
+import com.machrui.devicestool.util.OpenUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -384,12 +384,12 @@ fun TempRootScreen(
             if (context !is Activity) launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (runCatching { context.startActivity(launch) }.isSuccess) return
         }
-        val store = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("market://details?id=" + ShizukuBridge.MANAGER_PACKAGE),
+        val opened = OpenUrl.open(
+            context,
+            "market://details?id=" + ShizukuBridge.MANAGER_PACKAGE,
+            newTask = context !is Activity,
         )
-        if (context !is Activity) store.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(store) }.isSuccess) return
+        if (opened) return
         onMessage(
             context.getString(
                 if (ShizukuBridge.isInstalled(context)) {
@@ -1450,7 +1450,7 @@ private fun WirelessBlock(
     )
 }
 
-/** 载荷库里一次最多列出的条数（内置有 118 条，全列出来页面会失控）。 */
+/** 载荷库里一次最多列出的条数（内置有 115 条，全列出来页面会失控）。 */
 private const val PAYLOAD_ROWS_VISIBLE: Int = 8
 
 /** 链路包：内置包 / 已导入包 + 导入按钮。 */
@@ -2114,20 +2114,13 @@ private fun packMeta(manifest: TempRootPackManifest): String {
         "—"
     }
     val parts = mutableListOf<String>()
-    parts += formatSize(manifest.sizeBytes)
+    parts += PayloadEntry.formatSize(manifest.sizeBytes)
     parts += time
     if (manifest.kernelSuffix.isNotBlank()) parts += manifest.kernelSuffix
     if (!manifest.ksudVariant.isNullOrBlank()) parts += "ksu=" + manifest.ksudVariant
     if (!manifest.hasModule) parts += "no .ko"
     if (!manifest.hasKsud) parts += "no ksud"
     return parts.joinToString(" · ")
-}
-
-/** 字节 → 人类可读（清单里报体积用）。 */
-private fun formatSize(bytes: Long): String = when {
-    bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-    bytes >= 1024L -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
-    else -> bytes.toString() + " B"
 }
 
 /** 匹配结论 → 一行文案。 */

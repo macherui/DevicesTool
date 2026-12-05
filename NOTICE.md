@@ -6,7 +6,7 @@
 
 | 目录 / 文件 | 来源 | 数量 | 许可证 | 说明 |
 |---|---|---|---|---|
-| `app/src/main/assets/temproot/payloads/libksu_*.so` | [hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/) | **118 个 / 16,319,724 B** | **Apache-2.0** | 「临时 Root」页的内置提权载荷。**字节与上游一致，未做任何修改**；逐条 sha256 见下表与 `assets/temproot/payloads.json` |
+| `app/src/main/assets/temproot/payloads/libksu_*.so` | [hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/) | **115 个 / 16,062,884 B** | **Apache-2.0** | 「临时 Root」页的内置提权载荷。**字节与上游一致，未做任何修改**；逐条 sha256 见下表与 `assets/temproot/payloads.json` |
 | `app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/libadb.so` | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) v13.6.0 | **2 个 ABI / 153,416 B** | Apache-2.0 | 无线调试（SPAKE2 配对）用原生库，从官方 APK 原样提取；x86 / x86_64 两份（248,036 B）已从仓库删除（`abiFilters` 本来就不打包它们） |
 
 ### 曾内置、现已改为导入：pyb110 RealCred（v2.13）
@@ -27,15 +27,15 @@
 - **上游**：https://github.com/hmascs/KSuRoot/
 - **快照**：`KSuRoot-main.zip`（2026-09-29，sha256 `AE24388FEA5ED0E21EF4F344DB59CB05E7A6F60742C6BF052CE8F2B3413440FC`）
 - **许可证**：Apache-2.0，全文见 [LICENSES/KSuRoot-Apache-2.0.txt](LICENSES/KSuRoot-Apache-2.0.txt)（上游 `LICENSES/Apache-2.0.txt` 原样转载）
-- **内置范围**：只复制了 `libksu_*` 前缀的 118 个 ARM64 载荷（全部是 `ET_DYN` 共享对象，
-  调用方式 `LD_PRELOAD=<payload> /system/bin/id`）。文件字节与上游逐字节一致（复制时用 sha256 核对），
-  清单见 `app/src/main/assets/temproot/payloads.json`（每条带 `file` / `vendor` / `device` /
-  `kernelHint` / `tag` / `size` / `sha256` / `command` / `license` / `upstream`）。
-- **可索引 115 条 / 3 条如实拒绝**：`libksu_mi_sm8550_a.so` / `sm8650` / `sm8750` 只有
+- **内置范围**：只复制了 `libksu_*` 前缀的 **115 个** ARM64 载荷（全部是 `ET_DYN` 共享对象，
+  调用方式 `LD_PRELOAD=<payload> /system/bin/id`），**全部可索引**。文件字节与上游逐字节一致
+  （复制时用 sha256 核对），清单见 `app/src/main/assets/temproot/payloads.json`（每条带 `file` /
+  `vendor` / `device` / `kernelHint` / `tag` / `size` / `sha256` / `command` / `license` / `upstream`）。
+- **上游另有 3 个文件没有内置**（合计 256,840 B）：`libksu_mi_sm8550_a.so` / `sm8650` / `sm8750` 只有
   `<vendor>_<device>_<tag>` 三段、**没有内核提示段**（第 3 段 `a` 是变体字母），
   按本项目既有的文件名规则解析不出来。应用**不替它们猜**一个 `any`（那会让一条不针对任何内核的
-  载荷在任意内核上被选中），而是把它们列进页面的「未纳入索引」并记录原因。
-  这 3 个文件仍然随 APK 发布、sha256 照常登记。
+  载荷在任意内核上被选中）；它们登记的是 SoC（`sm8550` …）而匹配用的是 `ro.product.device`，
+  永远匹配不到真机，却白占 APK 体积，所以**不再随 APK 发布**（assets 与清单里都没有）。
 - **明确排除**（**没有**复制、**没有**打包）：
   - **GhostKey**：上游没有任何正式 `LICENSE` 文件，README 的「授权研究 / 自用」说明不等同于开源许可证；
   - **DirtyFrag VR / DFRoot**：上游仓库标示 **GPL-2.0**，其义务无法在本项目的 GPL-3.0 之外消解。

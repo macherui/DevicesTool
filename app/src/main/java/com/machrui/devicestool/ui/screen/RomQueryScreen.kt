@@ -2,9 +2,7 @@ package com.machrui.devicestool.ui.screen
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
 import android.content.res.Resources
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +55,7 @@ import com.machrui.devicestool.R
 import com.machrui.devicestool.romquery.RomCatalog
 import com.machrui.devicestool.romquery.RomDevice
 import com.machrui.devicestool.romquery.RomDownload
+import com.machrui.devicestool.util.OpenUrl
 import com.machrui.devicestool.romquery.RomEntry
 import com.machrui.devicestool.romquery.RomEntryKind
 import com.machrui.devicestool.romquery.RomErrorKind
@@ -273,9 +272,7 @@ fun RomQueryScreen(
                     onOpen = { url ->
                         // 只把 http(s) 交给浏览器：数据不对时给提示，而不是抛 ActivityNotFoundException
                         val target = RomFormat.openableUrl(url)
-                        val ok = target != null && runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-                        }.isSuccess
+                        val ok = target != null && OpenUrl.open(context, target)
                         if (!ok) onMessage(openFailedText)
                     },
                     onRetryXms = onRetryXms,

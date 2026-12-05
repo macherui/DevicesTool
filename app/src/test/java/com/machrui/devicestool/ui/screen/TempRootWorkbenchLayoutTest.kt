@@ -311,8 +311,8 @@ class TempRootWorkbenchLayoutTest {
     }
 
     /**
-     * **真实内置清单**（115 条可索引）渲染一次载荷库：截图里就是用户装好 App 看到的数字。
-     * 3 条被拒的 `libksu_mi_sm*` 会出现在「Not indexed」一栏（清单 118 条 → 可索引 115 条）。
+     * **真实内置清单**（115 条，全部可索引）渲染一次载荷库：截图里就是用户装好 App 看到的数字。
+     * 上游那 3 条被拒的 `libksu_mi_sm*` 不再内置，所以「Not indexed」一栏不再出现。
      */
     @Test
     fun payloadLibraryRealManifestScreenshot() {
@@ -329,7 +329,7 @@ class TempRootWorkbenchLayoutTest {
         //  所以这里用一次下滑手势把卡片顶部那行计数带进视野）
         composeRule.onRoot().performTouchInput { swipeDown(startY = 900f, endY = 1250f) }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Not indexed").assertExists()
+        composeRule.onAllNodesWithText("Not indexed").assertCountEquals(0)
         capture("114-temproot-workbench-payload-real")
     }
 
