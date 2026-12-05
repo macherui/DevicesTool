@@ -103,9 +103,12 @@ internal object TerminalLog {
     /** 单条命令最多记多少行输出：再多只记一行省略提示，避免刷爆 800 条环形缓冲。 */
     const val OUTPUT_MAX_LINES: Int = 200
 
-    /** 命令日志：terminal $ <命令>。 */
+    /** 命令日志：terminal $ <命令>（多行脚本的换行折成 ⏎，日志页一条一行）。 */
     fun commandMessage(command: String): String =
-        "terminal $ " + truncate(command.trim(), COMMAND_MAX_LENGTH)
+        "terminal $ " + truncate(
+            command.trim().replace("\r\n", "\n").replace('\n', '⏎'),
+            COMMAND_MAX_LENGTH,
+        )
 
     /** 单行输出日志：原文，超 [OUTPUT_MAX_LENGTH] 截断。 */
     fun outputMessage(line: String): String = truncate(line, OUTPUT_MAX_LENGTH)
@@ -231,6 +234,15 @@ private const val TERMINAL_TIMEOUT_HINT = "未结束，已终止"
 private const val TERMINAL_TIMEOUT_EXIT_CODE = 124
 
 /**
+ * 输入行最多长到几行（超过就在框内滚动）。
+ *
+ * 输入行**不能**再是单行：Compose 的 `TextFieldLineLimits.SingleLine` 会把换行符改写成空格，
+ * 多行粘贴在进到执行器之前就被压成一行（`for …; do …; done` 必然语法错误）。
+ * 现在换行原样保留，整段文本作为一个脚本交给 [TerminalRunner]。
+ */
+private const val TERMINAL_INPUT_MAX_LINES = 6
+
+/**
  * 「键盘占了多少底部空间」的**唯一**判据（纯函数，可直接验证）。
  *
  * 两个可观测量取大者：
@@ -324,7 +336,7 @@ fun TerminalScreen(
 ) {
     val context = LocalContext.current
     val runner = remember(rootAvailable) {
-        TerminalRunner(context.applicationContext) { rootAvailable }
+        TerminalRunner(context.applicationContext, rootAvailable = { rootAvailable })
     }
     val scope = rememberCoroutineScope()
 
@@ -557,7 +569,10 @@ fun TerminalScreen(
                     }
                     BasicTextField(
                         state = inputState,
-                        lineLimits = TextFieldLineLimits.SingleLine,
+                        lineLimits = TextFieldLineLimits.MultiLine(
+                            minHeightInLines = 1,
+                            maxHeightInLines = TERMINAL_INPUT_MAX_LINES,
+                        ),
                         textStyle = TextStyle(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp,

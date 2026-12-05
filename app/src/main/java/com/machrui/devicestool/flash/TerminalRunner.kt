@@ -14,7 +14,9 @@ import java.io.File
  * 本应用**不要求 root**（终端 / ROM 查询在无 root 时照常可用）。本机命令的执行身份
  * 由 [rootAvailable] 决定：已授予 root 才走 `su`，否则以应用身份（普通 shell）执行。
  *
- *  - **shell**：有 root → `su -c <line>`；无 root → `sh -c <line>`，输出按行实时回传；
+ *  - **shell**：整段文本写成一个脚本文件（[TerminalScript]），有 root → `su -c "sh '<文件>'"`、
+ *    无 root → `sh <文件>`，输出按行实时回传。命令行里只有脚本路径，用户的引号 / `$(...)` /
+ *    循环原样留在脚本里，不会被外层 shell 先解析一遍；脚本第一行固定补全 PATH（toybox）。
  *  - **adb**：adb 是 PC 侧工具。系统里装了 adb 客户端时直接执行；没有时
  *    `adb shell <cmd>` 落到本机 root shell，其余子命令直接提示需要 PC；
  *  - **fastboot**：同样优先用系统里的 fastboot 二进制；没有的话走本项目自带的
@@ -27,10 +29,20 @@ class TerminalRunner(
     private val context: Context,
     /** 是否已授予 root：true 走 su，false 以应用身份执行（无 root 也能用终端）。 */
     private val rootAvailable: () -> Boolean = { false },
+    /** 脚本落盘处（生产 = `filesDir/terminal`；单测注入临时目录）。 */
+    private val scriptStore: TerminalScriptStore = FileTerminalScriptStore(
+        File(context.filesDir, TerminalScript.DIR_NAME),
+    ),
 ) {
 
     /** 无 root 提示只弹一次，避免每条命令都刷屏。 */
     private var rootHintShown = false
+
+    /** 写脚本 → 起一个进程 → 删脚本（纯 JVM 逻辑，单测可整体替换）。 */
+    private val shellSession = TerminalShellSession(
+        store = scriptStore,
+        exec = { argv, emit -> exec(argv, emit) },
+    )
 
     private val usbManager: UsbManager
         get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -52,6 +64,8 @@ class TerminalRunner(
         if (line.isEmpty()) return 0
         val args = tokenize(line)
         if (args.isEmpty()) return 0
+        // 多行输入一律当**一段脚本**整体执行：不按首行分派（首行是 adb / fastboot 也不能丢掉后面的行）
+        if (!TerminalScript.isSingleLine(line)) return shell(line, emit)
         return when (args.first()) {
             "adb" -> adb(args.drop(1), line, emit)
             "fastboot" -> fastboot(args.drop(1), line, emit)
@@ -65,7 +79,13 @@ class TerminalRunner(
 
     // ---------------------------------------------------------------- shell
 
-    /** 执行一条 shell 命令（以 root 身份），逐行回传输出。 */
+    /**
+     * 执行一段 shell 文本（root 模式下以 root 身份），逐行回传输出。
+     *
+     * 整段文本写成 `filesDir/terminal/<时间戳>.sh` 后交给 [TerminalShellSession]：
+     * 不按行拆开、不把文本塞进命令行，所以 `$(...)` / 反引号 / `for` / 管道 / 重定向 / `;` / `&&` / `||`
+     * 都原样到达 shell。
+     */
     private suspend fun shell(line: String, emit: suspend (String) -> Unit): Int =
         withContext(Dispatchers.IO) {
             // 只有「真的拿到了 root」才走 su：su 二进制存在但没授权时，su -c 会停在
@@ -75,8 +95,7 @@ class TerminalRunner(
                 rootHintShown = true
                 emit("（无 root：命令以应用身份执行；需要 root 的命令会失败）")
             }
-            val cmd = if (elevated) listOf("su", "-c", line) else listOf("sh", "-c", line)
-            exec(cmd, emit)
+            shellSession.run(line, elevated, emit)
         }
 
     /** 起进程、边读边回传，超时 kill。 */

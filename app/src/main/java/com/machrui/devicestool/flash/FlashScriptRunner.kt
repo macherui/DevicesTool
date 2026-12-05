@@ -157,7 +157,7 @@ class FlashScriptRunner(
         if (FlashScript.isLineModeScript(script)) runLineMode(script, emit) else runWholeFile(script, name, emit)
 
     private suspend fun runLineMode(script: String, emit: suspend (String) -> Unit): Int {
-        val runner = TerminalRunner(context.applicationContext) { rootAvailable() }
+        val runner = TerminalRunner(context.applicationContext, rootAvailable = { rootAvailable() })
         var exit = 0
         var executed = 0
         for (raw in script.lineSequence()) {

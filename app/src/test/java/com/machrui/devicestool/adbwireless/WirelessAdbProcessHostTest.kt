@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -101,5 +102,97 @@ class WirelessAdbProcessHostTest {
         val main = channel.commands[channel.commands.size - 2]
         assertTrue("主命令应当真的执行：" + main, main.contains("exp"))
         assertTrue("跑完要清理远端目录", channel.commands.last().startsWith("rm -rf "))
+    }
+
+    /**
+     * 无线调试通道同样是「先拷贝到 run 目录再执行」：发布到远端的是 run 副本，
+     * 跑完远端目录由 host 清、本地 run 副本由 Runner 清，包目录一个字节都不动。
+     */
+    @Test
+    fun importedPackRunsFromARunCopyAndThePackIsNeverTouched() {
+        val temproot = tempDir()
+        val packRoot = File(temproot, "packs")
+        val dir = File(packRoot, "prague").also { it.mkdirs() }
+        File(dir, "exploit").writeText("EXPLOIT")
+        File(dir, "ksu.ko").writeText("KO")
+        File(dir, "ksud").writeText("KSUD")
+        val entry = com.machrui.devicestool.temproot.TempRootProfiles
+            .byFamily(com.machrui.devicestool.temproot.TempRootFamily.Prague)!!
+        val sha = com.machrui.devicestool.temproot.TempRootPack.sha256(File(dir, "exploit"))
+        val before = dir.listFiles().orEmpty().sortedBy { it.name }
+            .associate { it.name to com.machrui.devicestool.temproot.TempRootPack.sha256(it) }
+        val remoteDir = com.machrui.devicestool.temproot.TempRootShellLayout.remoteDir(entry.id)
+
+        var written = 0L
+        val channel = FakeChannel { command ->
+            when {
+                command.startsWith("cat > ") -> {
+                    written = File(dir, command.substringAfterLast('/').removeSuffix("'")).length()
+                    ok()
+                }
+                command.startsWith("wc -c < ") -> ok(written.toString())
+                else -> ok()
+            }
+        }
+        var probes = 0
+        val runner = com.machrui.devicestool.temproot.TempRootRunner(
+            assetSource = object : com.machrui.devicestool.temproot.TempRootAssetSource {
+                override fun list(dir: String): List<String> = emptyList()
+                override fun read(path: String): ByteArray = throw java.io.FileNotFoundException(path)
+            },
+            host = host(channel, budgetMs = 5_000L),
+            stageRoot = temproot,
+            factsProvider = {
+                com.machrui.devicestool.temproot.DeviceFacts(
+                    kernelRelease = "6.12.69-android16-6-g586bfab1b9c5-abogki536749445-4k",
+                    buildId = "BP2A.250705.008",
+                    productDevice = "prague",
+                    boardPlatform = "sun",
+                    pageSize = 4096,
+                    abi = "arm64-v8a",
+                )
+            },
+            uidProvider = { 2000 },
+            selinuxProvider = { "u:r:shell:s0" },
+            suProbe = {
+                if (probes++ == 0) {
+                    "uid=2000(shell) gid=2000(shell) context=u:r:shell:s0"
+                } else {
+                    "uid=0(root) gid=0(root) context=u:r:ksu:s0"
+                }
+            },
+            afterChmod = null,
+            packRoot = packRoot,
+            channel = com.machrui.devicestool.temproot.ExecutionChannel.Shizuku,
+        )
+
+        val state = runner.execute(
+            entry,
+            com.machrui.devicestool.temproot.TempRootChainSource.Imported(
+                com.machrui.devicestool.temproot.TempRootPackManifest(
+                    family = "prague",
+                    label = "JANUS-KSU",
+                    sizeBytes = 64L,
+                    archiveBytes = 64L,
+                    importedAt = 1_700_000_000_000L,
+                    sha256 = sha,
+                    devices = listOf("prague", "yili"),
+                    kernelSuffix = "-abogki536749445-4k",
+                    pageSize = 4096,
+                    abi = "arm64",
+                    entry = "shell",
+                ),
+            ),
+        ) { _, _ -> }
+
+        assertTrue("应当成功，实际=" + state, state is com.machrui.devicestool.temproot.TempRootState.Succeeded)
+        assertTrue(channel.commands.any { it.startsWith("mkdir -p " + remoteDir) })
+        assertTrue(
+            "主命令的入口必须在远端目录里：" + channel.commands,
+            channel.commands.any { it.contains(remoteDir + "/exploit") },
+        )
+        assertEquals("包必须原样保留", before, dir.listFiles().orEmpty().sortedBy { it.name }
+            .associate { it.name to com.machrui.devicestool.temproot.TempRootPack.sha256(it) })
+        assertFalse("跑完只清理 run 目录", File(temproot, "run/" + entry.id).exists())
     }
 }

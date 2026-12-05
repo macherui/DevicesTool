@@ -759,6 +759,12 @@ object TempRootRootLayout {
  *
  * 运行前复核（内核后缀 / 文件是否在 / sha256 未变）仍由 [TempRootRunner] 在调用 [run]
  * 之前完成 —— 通道分叉依旧位于「复核通过之后、真正 spawn 之前」。
+ *
+ * ## 绝不删已导入的包
+ *
+ * 2.13 及更早：导入包的入口就在 `filesDir/temproot/packs/<family>/`，第 3 步的清理把**包目录**
+ * 整个删掉，跑一次链路用户就得重新导入。现在 [TempRootRunner] 先把包拷到 `run/<entryId>/` 再执行
+ * （[TempRootPackRun]），这里再加一道兜底：入口目录落在 [packRoot] 之下时**拒绝清理**并记一行日志。
  */
 class RootShellHost(
     /** 真正 spawn 的实现（单测注入假实现）。 */
@@ -769,6 +775,8 @@ class RootShellHost(
     private val keepRunFiles: Boolean = false,
     /** 删除动作（单测注入记录器）。 */
     private val deleter: (File) -> Boolean = { it.deleteRecursively() },
+    /** 已导入包根目录（生产 = `filesDir/temproot/packs`）；它下面的目录**绝不**清理。 */
+    private val packRoot: File? = null,
 ) : TempRootProcessHost {
 
     override fun run(
@@ -799,15 +807,21 @@ class RootShellHost(
         val result = host.run(suArgv, timeoutMs, emptyMap(), onLine)
 
         if (!keepRunFiles) {
-            val cleaned = TempRootRootLayout.cleanup(localDir, deleter)
-            app(
-                if (cleaned.ok) {
-                    "已清理运行目录：" + localDir.absolutePath +
-                        "（" + cleaned.files + " 个文件 / " + cleaned.bytes + " 字节）"
-                } else {
-                    "运行目录清理失败（可手动删除）：" + localDir.absolutePath
-                },
-            )
+            if (packRoot != null && TempRootPackRun.isUnder(localDir, packRoot)) {
+                // 兜底：入口目录在 packs/ 下时绝不删（原来的 bug 就是这里把已导入的包删了）。
+                // 正常路径下 Runner 已经把包拷到 run/<entryId>/，这里不会命中。
+                app("已跳过清理：这是已导入的链路包目录，必须保留：" + localDir.absolutePath)
+            } else {
+                val cleaned = TempRootRootLayout.cleanup(localDir, deleter)
+                app(
+                    if (cleaned.ok) {
+                        "已清理运行目录：" + localDir.absolutePath +
+                            "（" + cleaned.files + " 个文件 / " + cleaned.bytes + " 字节）"
+                    } else {
+                        "运行目录清理失败（可手动删除）：" + localDir.absolutePath
+                    },
+                )
+            }
         }
         return result
     }
@@ -836,7 +850,7 @@ object TempRootChannelFactory {
     fun create(context: Context, channel: ExecutionChannel): TempRootRunner {
         val root = File(context.filesDir, TempRootAssets.ROOT_DIR)
         val host: TempRootProcessHost = when (channel) {
-            ExecutionChannel.Root -> RootShellHost()
+            ExecutionChannel.Root -> RootShellHost(packRoot = packRootFor(root))
             ExecutionChannel.Shizuku -> ShizukuShellHost()
             ExecutionChannel.InApp -> SystemTempRootProcessHost()
         }

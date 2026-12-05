@@ -482,4 +482,173 @@ class TempRootRootChannelTest {
         // 用 contains 而不是 startsWith：Windows 上临时目录路径含 `\`，会被 quote() 包上单引号
         assertTrue(host.capturedArgv!![2].contains(File(runDir, "exp").absolutePath))
     }
+
+    // ———— 7. 导入包：先拷贝到 run 目录再执行，跑完只清 run 目录（包一个字节都不动）————
+
+    private class ThrowingHost : TempRootProcessHost {
+        override fun run(
+            argv: List<String>,
+            timeoutMs: Long,
+            onLine: (TempRootStream, String) -> Unit,
+        ): TempRootRunResult = throw IllegalStateException("spawn failed")
+    }
+
+    /** 三族各一条：机型族、内核事实、清单里的内核后缀。 */
+    private class FamilyCase(val family: TempRootFamily, val facts: DeviceFacts, val kernelSuffix: String)
+
+    private fun factsFor(kernelRelease: String, device: String) = DeviceFacts(
+        kernelRelease = kernelRelease,
+        buildId = "BP2A.250705.008",
+        productDevice = device,
+        boardPlatform = "sun",
+        pageSize = 4096,
+        abi = "arm64-v8a",
+    )
+
+    private val familyCases = listOf(
+        FamilyCase(
+            TempRootFamily.Prague,
+            factsFor("6.12.69-android16-6-g586bfab1b9c5-abogki536749445-4k", "prague"),
+            "-abogki536749445-4k",
+        ),
+        FamilyCase(
+            TempRootFamily.Xring,
+            factsFor("6.18.21-android17-5-g7fcbffcad3e1-abogki553682993-4k", "violin"),
+            "-abogki553682993-4k",
+        ),
+        FamilyCase(
+            TempRootFamily.Pyb110,
+            factsFor("6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k", "PYB110"),
+            "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
+        ),
+    )
+
+    /** 造一个已导入的包目录（入口 / ko / ksud / profile.json 都有）。 */
+    private fun stagedPack(packRoot: File, family: TempRootFamily): File {
+        val dir = File(packRoot, family.id).also { it.mkdirs() }
+        File(dir, TempRootPackFormat.EXPLOIT).writeText("EXPLOIT-" + family.id)
+        File(dir, TempRootPackFormat.MODULE).writeText("KO")
+        File(dir, TempRootPackFormat.KSUD).writeText("KSUD")
+        File(dir, "profile.json").writeText("{}")
+        return dir
+    }
+
+    /** 目录里每个文件的 sha256（钉住「跑完包一个字节都不变」）。 */
+    private fun digests(dir: File): Map<String, String> =
+        dir.listFiles().orEmpty().sortedBy { it.name }.associate { it.name to TempRootPack.sha256(it) }
+
+    private fun manifestFor(case: FamilyCase, sha: String) = TempRootPackManifest(
+        family = case.family.id,
+        label = case.family.label,
+        sizeBytes = 64L,
+        archiveBytes = 64L,
+        importedAt = 1_700_000_000_000L,
+        sha256 = sha,
+        devices = TempRootProfiles.byFamily(case.family)!!.codenames,
+        kernelSuffix = case.kernelSuffix,
+        pageSize = 4096,
+        abi = "arm64",
+        entry = "shell",
+    )
+
+    private fun packRunner(host: TempRootProcessHost, packRoot: File, facts: DeviceFacts) = TempRootRunner(
+        assetSource = okAssets,
+        host = host,
+        // root 通道的导出根 = filesDir/temproot/run
+        stageRoot = File(packRoot.parentFile, TempRootRootLayout.RUN_DIR),
+        factsProvider = { facts },
+        uidProvider = { 2000 },
+        selinuxProvider = { "u:r:shell:s0" },
+        suProbe = { rootId },
+        afterChmod = null,
+        packRoot = packRoot,
+        channel = ExecutionChannel.Root,
+    )
+
+    @Test
+    fun rootChannelRunsImportedPacksFromARunCopyAndNeverDeletesThem() {
+        for (case in familyCases) {
+            val temproot = tempDir()
+            val packRoot = File(temproot, "packs")
+            val dir = stagedPack(packRoot, case.family)
+            val sha = TempRootPack.sha256(File(dir, TempRootPackFormat.EXPLOIT))
+            val before = digests(dir)
+            val entry = TempRootProfiles.byFamily(case.family)!!
+            val host = FakeHost(TempRootRunResult(exitCode = 0))
+            val logs = mutableListOf<String>()
+
+            val state = packRunner(RootShellHost(host = host, packRoot = packRoot), packRoot, case.facts)
+                .execute(entry, TempRootChainSource.Imported(manifestFor(case, sha))) { _, text -> logs += text }
+
+            assertTrue(case.family.id + " 应当成功，实际=" + state, state is TempRootState.Succeeded)
+            val runDir = File(temproot, "run/" + entry.id)
+            val suLine = host.capturedArgv!![2]
+            assertTrue("入口必须指向 run 目录：" + suLine, suLine.contains(File(runDir, TempRootPackFormat.EXPLOIT).absolutePath))
+            assertFalse("绝不能指向包目录", suLine.contains(File(dir, TempRootPackFormat.EXPLOIT).absolutePath))
+            if (entry.extras.contains("profile.json")) {
+                assertTrue(suLine.contains("--profile=" + File(runDir, "profile.json").absolutePath))
+                assertTrue(suLine.contains("--workdir=" + runDir.absolutePath))
+            }
+            assertEquals(case.family.id + " 的包必须原样保留", before, digests(dir))
+            assertFalse("跑完只清理 run 目录", runDir.exists())
+            assertTrue(logs.any { it.contains("已复制运行副本") })
+        }
+    }
+
+    @Test
+    fun rootChannelKeepsThePackWhenTheChainFails() {
+        for (case in familyCases) {
+            val temproot = tempDir()
+            val packRoot = File(temproot, "packs")
+            val dir = stagedPack(packRoot, case.family)
+            val sha = TempRootPack.sha256(File(dir, TempRootPackFormat.EXPLOIT))
+            val before = digests(dir)
+            val entry = TempRootProfiles.byFamily(case.family)!!
+            val host = FakeHost(TempRootRunResult(exitCode = 1))
+
+            val state = packRunner(RootShellHost(host = host, packRoot = packRoot), packRoot, case.facts)
+                .execute(entry, TempRootChainSource.Imported(manifestFor(case, sha))) { _, _ -> }
+
+            assertTrue(state is TempRootState.Failed)
+            assertEquals(TempRootFailureReason.NonZeroExit, (state as TempRootState.Failed).reason)
+            assertEquals("失败也不能动包", before, digests(dir))
+            assertFalse(File(temproot, "run/" + entry.id).exists())
+        }
+    }
+
+    @Test
+    fun rootChannelKeepsThePackWhenTheProcessCannotStart() {
+        val temproot = tempDir()
+        val packRoot = File(temproot, "packs")
+        val dir = stagedPack(packRoot, TempRootFamily.Prague)
+        val sha = TempRootPack.sha256(File(dir, TempRootPackFormat.EXPLOIT))
+        val before = digests(dir)
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+
+        val state = packRunner(RootShellHost(host = ThrowingHost(), packRoot = packRoot), packRoot, familyCases[0].facts)
+            .execute(entry, TempRootChainSource.Imported(manifestFor(familyCases[0], sha))) { _, _ -> }
+
+        assertTrue(state is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.ProcessStartFailed, (state as TempRootState.Failed).reason)
+        assertEquals("起进程失败也不能动包", before, digests(dir))
+        assertFalse(File(temproot, "run/" + entry.id).exists())
+    }
+
+    /** 兜底：即使有人把入口直接指到 packs/ 下，root 通道也绝不删包目录。 */
+    @Test
+    fun rootHostRefusesToDeleteAnImportedPackDirectory() {
+        val packRoot = File(tempDir(), "packs")
+        val dir = stagedPack(packRoot, TempRootFamily.Prague)
+        val entry = File(dir, TempRootPackFormat.EXPLOIT)
+        val logs = mutableListOf<String>()
+
+        RootShellHost(host = FakeHost(TempRootRunResult(exitCode = 0)), packRoot = packRoot)
+            .run(listOf(entry.absolutePath), 1_000L) { _, text -> logs += text }
+
+        assertTrue("包目录必须还在", dir.isDirectory)
+        assertTrue(File(dir, "profile.json").isFile)
+        assertTrue(File(dir, TempRootPackFormat.KSUD).isFile)
+        assertTrue(logs.any { it.contains("已跳过清理") })
+        assertFalse(logs.any { it.startsWith("已清理运行目录") })
+    }
 }

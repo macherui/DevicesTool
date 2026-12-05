@@ -1,6 +1,7 @@
 package com.machrui.devicestool.temproot
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -333,6 +334,7 @@ class TempRootRunnerTest {
         packRoot: File,
         factsOverride: DeviceFacts = pragueFacts,
         su: () -> String? = { null },
+        packRunRoot: File = File(packRoot.parentFile, TempRootPackRun.RUN_DIR),
     ) = TempRootRunner(
         assetSource = okAssets,
         host = host,
@@ -343,7 +345,22 @@ class TempRootRunnerTest {
         suProbe = su,
         afterChmod = null,
         packRoot = packRoot,
+        packRunRoot = packRunRoot,
     )
+
+    /** 包目录里每个文件的 sha256（钉住「跑完包一个字节都不变」）。 */
+    private fun packDigests(packRoot: File): Map<String, String> =
+        File(packRoot, "prague").listFiles().orEmpty().sortedBy { it.name }
+            .associate { it.name to TempRootPack.sha256(it) }
+
+    /** 起进程就抛异常的假执行器（模拟 spawn 失败）。 */
+    private class ThrowingHost : TempRootProcessHost {
+        override fun run(
+            argv: List<String>,
+            timeoutMs: Long,
+            onLine: (TempRootStream, String) -> Unit,
+        ): TempRootRunResult = throw IllegalStateException("spawn failed")
+    }
 
     @Test
     fun missingPackFailsBeforeRunning() {
@@ -376,13 +393,70 @@ class TempRootRunnerTest {
         val host = EnvHost(TempRootRunResult(exitCode = 0))
         var calls = 0
         val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val before = packDigests(packRoot)
         val result = packRunner(host, packRoot, su = { if (calls++ == 0) shellId else rootId })
             .execute(entry, TempRootChainSource.Imported(pragueManifest(sha))) { _, _ -> }
         assertTrue("应当成功，实际 " + result, result is TempRootState.Succeeded)
-        assertEquals(exploit.absolutePath, host.capturedArgv?.first())
-        assertEquals(File(packRoot, "prague/ksu.ko").absolutePath, host.capturedEnv["KSU_MODULE"])
-        assertEquals(File(packRoot, "prague/ksud").absolutePath, host.capturedEnv["KSUD_SRC"])
+        // 入口 / 模块 / ksud / 工作目录全部指向**运行副本**，不是包目录
+        val runDir = File(packRoot.parentFile, "run/" + entry.id)
+        assertEquals(File(runDir, "exploit").absolutePath, host.capturedArgv?.first())
+        assertEquals(File(runDir, "ksu.ko").absolutePath, host.capturedEnv["KSU_MODULE"])
+        assertEquals(File(runDir, "ksud").absolutePath, host.capturedEnv["KSUD_SRC"])
         assertEquals(entry.family.label, host.capturedEnv["KSU_LABEL"])
+        assertEquals(runDir.absolutePath, host.capturedEnv["KSU_WORKDIR"])
+        // 包原样保留（sha256 不变），跑完只清理运行副本
+        assertEquals(before, packDigests(packRoot))
+        assertFalse("跑完只清理运行副本", runDir.exists())
+    }
+
+    @Test
+    fun importedPackSurvivesAFailedRun() {
+        val packRoot = stagedPackRoot()
+        val exploit = File(File(packRoot, "prague"), "exploit")
+        val sha = TempRootPack.sha256(exploit)
+        val host = EnvHost(TempRootRunResult(exitCode = 1))
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val before = packDigests(packRoot)
+        val result = packRunner(host, packRoot, su = { shellId })
+            .execute(entry, TempRootChainSource.Imported(pragueManifest(sha))) { _, _ -> }
+        assertTrue(result is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.NonZeroExit, (result as TempRootState.Failed).reason)
+        assertEquals("失败也不能动包", before, packDigests(packRoot))
+        assertFalse(File(packRoot.parentFile, "run/" + entry.id).exists())
+    }
+
+    @Test
+    fun importedPackSurvivesWhenTheHostThrows() {
+        val packRoot = stagedPackRoot()
+        val exploit = File(File(packRoot, "prague"), "exploit")
+        val sha = TempRootPack.sha256(exploit)
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val before = packDigests(packRoot)
+        val result = packRunner(ThrowingHost(), packRoot, su = { shellId })
+            .execute(entry, TempRootChainSource.Imported(pragueManifest(sha))) { _, _ -> }
+        assertTrue(result is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.ProcessStartFailed, (result as TempRootState.Failed).reason)
+        assertEquals("起进程失败也不能动包", before, packDigests(packRoot))
+        assertFalse(File(packRoot.parentFile, "run/" + entry.id).exists())
+    }
+
+    @Test
+    fun packIsLeftUntouchedWhenTheRunCopyCannotBeCreated() {
+        // 运行副本根目录被一个同名文件占住 → 复制失败：绝不能去执行，也绝不能动包
+        val packRoot = stagedPackRoot()
+        val exploit = File(File(packRoot, "prague"), "exploit")
+        val sha = TempRootPack.sha256(exploit)
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val before = packDigests(packRoot)
+        val host = EnvHost(TempRootRunResult(exitCode = 0))
+        val blocked = File(packRoot.parentFile, "run").also { it.writeText("not a directory") }
+        val result = packRunner(host, packRoot, su = { shellId }, packRunRoot = blocked)
+            .execute(entry, TempRootChainSource.Imported(pragueManifest(sha))) { _, _ -> }
+        assertTrue(result is TempRootState.Failed)
+        assertEquals(TempRootFailureReason.StageFailed, (result as TempRootState.Failed).reason)
+        assertNull("复制失败时绝不能执行", host.capturedArgv)
+        assertEquals(before, packDigests(packRoot))
+        assertTrue(blocked.isFile)
     }
 
     @Test

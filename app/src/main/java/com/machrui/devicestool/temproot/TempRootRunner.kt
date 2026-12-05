@@ -297,6 +297,13 @@ class TempRootRunner(
     private val afterChmod: ((File) -> Unit)? = null,
     /** 导入包根目录（生产 = `filesDir/temproot/packs`）。 */
     private val packRoot: File = File(stageRoot, "packs"),
+    /**
+     * 导入包的**运行副本**根目录（生产 = `filesDir/temproot/run`）。
+     *
+     * 导入包绝不在 `packs/` 里直接跑：先整目录拷到这里（[TempRootPackRun.stage]），入口 /
+     * `--profile` / `--workdir` / 环境变量全部指向副本，跑完只清理副本。默认取包目录的兄弟目录 `run/`。
+     */
+    private val packRunRoot: File = File(packRoot.parentFile ?: stageRoot, TempRootPackRun.RUN_DIR),
     /** 取文件 sha256（单测注入假实现）。 */
     private val packHasher: (File) -> String = { TempRootPack.sha256(it) },
     /**
@@ -406,12 +413,15 @@ class TempRootRunner(
                 emit(stream, text)
             }
         } catch (t: Throwable) {
+            prepared.releaseRunCopy { text -> log(text) }
             log("启动异常：" + (t.message ?: t.javaClass.simpleName))
             return TempRootState.Failed(
                 reason = TempRootFailureReason.ProcessStartFailed,
                 detail = t.message ?: t.javaClass.simpleName,
             )
         }
+        // 跑完（无论成败）只清理运行副本；原包永远不动
+        prepared.releaseRunCopy { text -> log(text) }
         log("退出码=" + result.exitCode + " 超时=" + result.timedOut)
 
         // —— 5. 用 su -c id 出结论 ——
@@ -456,9 +466,35 @@ class TempRootRunner(
     /** 准备好的入口：命令 + （可选）导出目录。 */
     private sealed interface TempRootPreparation {
 
-        data class Ok(val command: TempRootCommand) : TempRootPreparation
+        /**
+         * 准备好的命令。
+         *
+         * [runDir] 非 null = 导入包的运行副本（`filesDir/temproot/run/<entryId>/`），跑完由
+         * [releaseRunCopy] 清理；内置导出没有这一项（由通道自己的 host 清理）。
+         */
+        data class Ok(val command: TempRootCommand, val runDir: File? = null) : TempRootPreparation
 
         data class Failed(val state: TempRootState.Failed) : TempRootPreparation
+    }
+
+    /**
+     * 清理导入包的运行副本（原包永远不动）。
+     *
+     * Root 通道的 [RootShellHost] 在自己的 run 里已经删过一遍：目录不存在时这里什么都不做、
+     * 也不重复记日志；Shizuku / 无线调试 / 应用内通道只清远端目录，本地副本由这里删。
+     */
+    private fun TempRootPreparation.Ok.releaseRunCopy(log: (String) -> Unit) {
+        val dir = runDir ?: return
+        if (!dir.exists()) return
+        val cleaned = TempRootRootLayout.cleanup(dir)
+        log(
+            if (cleaned.ok) {
+                "已清理运行副本：" + dir.absolutePath +
+                    "（" + cleaned.files + " 个文件 / " + cleaned.bytes + " 字节）"
+            } else {
+                "运行副本清理失败（可手动删除）：" + dir.absolutePath
+            },
+        )
     }
 
     /** 内置包 → 导出资产；导入包 → 运行前复核（第三次门禁）。 */
@@ -549,9 +585,6 @@ class TempRootRunner(
             }
 
             is TempRootPackVerify.Outcome.Ok -> {
-                afterChmod?.invoke(verified.exploit)
-                verified.ksud?.let { afterChmod?.invoke(it) }
-                val files = listOfNotNull(verified.exploit, verified.module, verified.ksud)
                 log(
                     "链路包复核通过：" + manifest.family + " · " + manifest.label +
                         " · exploit sha256=" + manifest.sha256.take(12) +
@@ -562,15 +595,41 @@ class TempRootRunner(
                 ) {
                     log("提示：包内没有 ksu.ko / ksud，需自备（否则最后一步会失败）")
                 }
-                TempRootPreparation.Ok(
-                    TempRootCommandBuilder.buildFromPack(
-                        entry = entry,
-                        dir = verified.dir,
-                        exploit = verified.exploit,
-                        module = verified.module,
-                        ksud = verified.ksud,
-                    ),
-                )
+                // —— 先拷贝再执行：包目录只读，入口 / --profile / --workdir / 环境变量全部指向运行副本 ——
+                val runDir = TempRootPackRun.runDir(packRunRoot, entry.id)
+                when (val copied = TempRootPackRun.stage(verified.dir, runDir)) {
+                    is TempRootPackRun.Result.Failed -> {
+                        log("复制运行副本失败：" + copied.message)
+                        TempRootPreparation.Failed(
+                            TempRootState.Failed(
+                                reason = TempRootFailureReason.StageFailed,
+                                detail = copied.message,
+                            ),
+                        )
+                    }
+
+                    is TempRootPackRun.Result.Ok -> {
+                        log(
+                            "已复制运行副本：" + copied.files + " 个文件 / " + copied.bytes + " 字节 → " +
+                                runDir.absolutePath + "（原包保留在 " + verified.dir.absolutePath + "）",
+                        )
+                        val exploit = File(runDir, verified.exploit.name)
+                        val module = verified.module?.let { File(runDir, it.name) }
+                        val ksud = verified.ksud?.let { File(runDir, it.name) }
+                        afterChmod?.invoke(exploit)
+                        ksud?.let { afterChmod?.invoke(it) }
+                        TempRootPreparation.Ok(
+                            command = TempRootCommandBuilder.buildFromPack(
+                                entry = entry,
+                                dir = runDir,
+                                exploit = exploit,
+                                module = module,
+                                ksud = ksud,
+                            ),
+                            runDir = runDir,
+                        )
+                    }
+                }
             }
         }
     }

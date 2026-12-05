@@ -434,6 +434,88 @@ class TempRootChannelTest {
         assertEquals(124, result.exitCode)
     }
 
+    // ———— 6. 导入包：Shizuku 通道同样是「先拷贝到 run 目录再执行」————
+
+    @Test
+    fun shizukuChannelRunsAnImportedPackFromARunCopy() {
+        val temproot = tempDir("temproot-shizuku-pack")
+        val packRoot = File(temproot, "packs")
+        val dir = File(packRoot, "prague").also { it.mkdirs() }
+        File(dir, TempRootPackFormat.EXPLOIT).writeText("EXPLOIT")
+        File(dir, TempRootPackFormat.MODULE).writeText("KO")
+        File(dir, TempRootPackFormat.KSUD).writeText("KSUD")
+        val entry = TempRootProfiles.byFamily(TempRootFamily.Prague)!!
+        val sha = TempRootPack.sha256(File(dir, TempRootPackFormat.EXPLOIT))
+        val before = dir.listFiles().orEmpty().sortedBy { it.name }
+            .associate { it.name to TempRootPack.sha256(it) }
+        val remoteDir = TempRootShellLayout.remoteDir(entry.id)
+        val runtime = RecordingRuntime()
+        val publisher = FakePublisher(
+            TempRootPublishResult.Ok(remoteDir, remoteDir + "/exploit", 3, 16L),
+        )
+        val host = ShizukuShellHost(publisher = publisher, bridge = runtime, graceMs = 50L)
+        var probes = 0
+        val runner = TempRootRunner(
+            assetSource = object : TempRootAssetSource {
+                override fun list(dir: String): List<String> = emptyList()
+                override fun read(path: String): ByteArray = throw java.io.FileNotFoundException(path)
+            },
+            host = host,
+            stageRoot = temproot,
+            factsProvider = {
+                DeviceFacts(
+                    kernelRelease = "6.12.69-android16-6-g586bfab1b9c5-abogki536749445-4k",
+                    buildId = "BP2A.250705.008",
+                    productDevice = "prague",
+                    boardPlatform = "sun",
+                    pageSize = 4096,
+                    abi = "arm64-v8a",
+                )
+            },
+            uidProvider = { 2000 },
+            selinuxProvider = { "u:r:shell:s0" },
+            suProbe = {
+                if (probes++ == 0) {
+                    "uid=2000(shell) gid=2000(shell) context=u:r:shell:s0"
+                } else {
+                    "uid=0(root) gid=0(root) context=u:r:ksu:s0"
+                }
+            },
+            afterChmod = null,
+            packRoot = packRoot,
+            channel = ExecutionChannel.Shizuku,
+        )
+
+        val state = runner.execute(
+            entry,
+            TempRootChainSource.Imported(
+                TempRootPackManifest(
+                    family = "prague",
+                    label = "JANUS-KSU",
+                    sizeBytes = 64L,
+                    archiveBytes = 64L,
+                    importedAt = 1_700_000_000_000L,
+                    sha256 = sha,
+                    devices = listOf("prague", "yili"),
+                    kernelSuffix = "-abogki536749445-4k",
+                    pageSize = 4096,
+                    abi = "arm64",
+                    entry = "shell",
+                ),
+            ),
+        ) { _, _ -> }
+
+        assertTrue("应当成功，实际=" + state, state is TempRootState.Succeeded)
+        val runDir = File(temproot, "run/" + entry.id)
+        // 发布的是 run 副本，不是包目录
+        assertEquals(runDir, publisher.seen?.second)
+        assertEquals(TempRootPackFormat.EXPLOIT, publisher.seen?.third)
+        assertEquals("包必须原样保留", before, dir.listFiles().orEmpty().sortedBy { it.name }
+            .associate { it.name to TempRootPack.sha256(it) })
+        assertFalse("跑完只清理 run 目录", runDir.exists())
+        assertTrue(runtime.calls.any { it.script == "rm -rf " + remoteDir })
+    }
+
     // ———— 假实现 ————
 
     /** 记录一次 shell 调用（argv / env / workDir / 写进 stdin 的字节）。 */
