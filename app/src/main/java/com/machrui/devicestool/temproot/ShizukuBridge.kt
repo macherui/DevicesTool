@@ -187,13 +187,6 @@ object ShizukuBridge : ShizukuRuntime {
         false
     }
 
-    /** 授权被永久拒绝后，是否该先解释理由再请求（与 Android 运行时权限的语义一致）。 */
-    fun shouldShowRequestRationale(): Boolean = try {
-        Shizuku.shouldShowRequestPermissionRationale()
-    } catch (t: Throwable) {
-        false
-    }
-
     /** 授权结果回调（由 Activity 的 listener 转发）。 */
     fun addPermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener): Boolean = try {
         Shizuku.addRequestPermissionResultListener(listener)

@@ -107,14 +107,6 @@ class FlashScriptRunner(
         return report.copy(entries = entries)
     }
 
-    /** 扫描一个普通目录（回退路径 / 测试用）。 */
-    fun scanDirectory(dir: File, table: List<String>, skipMi: Boolean = false): ScanReport {
-        val names = runCatching { dir.listFiles()?.filter { it.isFile }?.map { it.name } }.getOrNull()
-            ?: emptyList()
-        val report = FlashScript.scanReport(names, table, skipMi)
-        return report.copy(entries = FlashScript.withBasePath(report.entries, dir.absolutePath))
-    }
-
     /**
      * 把脚本写回用户选的目录（回退到应用外部目录）。
      *

@@ -1,5 +1,24 @@
 # 更新日志
 
+## v2.14（2026-12-05）
+
+### 合规
+
+- 许可证标注按文件头原文逐文件改正：GlowPainter.kt 与 welcome_next*.xml 为 HyperCeiler **AGPL-3.0**、SeamlessNavigation.kt 为 HyperChanger **AGPL-3.0-or-later**、Condense.kt 为 Oolong **GPL-3.0**；NOTICE 与 README 改为逐文件表格，不再按目录笼统归类
+- LICENSES/ 补齐 AGPL-3.0 与 GPL-2.0 官方全文（含来源与 sha256 登记）
+- pyb110 RealCred 链路（GPL-2.0-only 预编译二进制，与本项目 GPL-3.0 不兼容）**不再随 APK 内置，改为导入包**；scripts/build_temproot_pack.sh 新增 --family pyb110
+- Updater-KMP 口径统一：README/NOTICE 改为与代码注释一致（明示为移植/衍生代码），许可证栏如实标注未核实
+
+### 清理
+
+- 删除 15 个零引用符号、56 条零引用字符串（两个 locale 同步）、2 个无引用 color、x86/x86_64 的 libadb.so、空 assets/shizuku 目录
+- 修复无线调试辅助命令无超时的问题（原先声明了 15s 预算却未生效，辅助命令卡住会挂死），新增两条单测
+
+### 文档
+
+- README 版本表/产物名/「未发布」标记、libadb ABI 数量、docs 的 Kotlin/MIUIX/Compose 版本全部对齐现状
+
+
 ## v2.13（2026-12-05）
 
 ### 变更：动效与交互统一到官方 MIUIX 组件

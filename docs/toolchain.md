@@ -52,14 +52,14 @@
 |---|---|---|
 | Gradle | 9.4.1 | AGP 9 要求；wrapper 分发包已缓存在 `toolchain/gradle-home` |
 | AGP | 9.2.0 | 9.3+ 均要求 Gradle ≥ 9.6，而 Gradle 分发包回源 GitHub Release（本机实测 ~40 KB/s），故停留在 9.2.0 |
-| Kotlin | **2.4.21** | 必须 ≥ 2.4.x：MIUIX 0.9.5-beta02 依赖 kotlin-stdlib 2.4.21（元数据 2.4.0） |
+| Kotlin | **2.5.0** | MIUIX 0.9.5-rc04 依赖 kotlin-stdlib 2.5.0（元数据 2.5.0） |
 | JDK | 17.0.20.1 | AGP 9 最低要求 |
 | Android Platform | android-37.2 | API 37.2：Compose 1.13 要求依赖方编译版本 ≥ 37.1，故 `compileSdkMinor = 2` |
 | Build-Tools | 36.0.0 / 37.0.0 | AGP 会按自身需要选用 |
 | NDK | 27.2.12479018 | r27 LTS |
 | Rust | stable (1.99.0) | 三个 Android target |
-| MIUIX | **0.9.5-beta02** | UI 库（含 `miuix-material` / `miuix-glass` 两个新模块） |
-| Compose Multiplatform | 1.13.0-rc01 | MIUIX 0.9.5-beta02 的运行时要求 |
+| MIUIX | **0.9.5-rc04** | UI 库（含 `miuix-material` / `miuix-glass` 两个新模块） |
+| Compose Multiplatform | 1.13.0 | MIUIX 0.9.5-rc04 的运行时要求 |
 | androidx.compose | 1.13.0 | 仅截图测试用（ui-test-junit4 / ui-test-manifest） |
 | androidx core-ktx | 1.19.1 | — |
 | androidx activity-compose | 1.13.0 | — |
@@ -76,17 +76,17 @@
 # 外部 Kotlin 插件与 AGP 9 的新 DSL 不兼容（KGP 会直接报错并给出该绕过方案）
 android.newDsl=false
 # 关闭 AGP 9 内置 Kotlin —— 内置版本固定为 AGP 自带的 2.2.10，
-# 无法读取 MIUIX 0.9.5-beta02 所需的 Kotlin 2.4.0 元数据
+# 无法读取 MIUIX 0.9.5-rc04 所需的 Kotlin 2.5.0 元数据
 android.builtInKotlin=false
 ```
 
 **为什么必须这样配**：
 
 1. AGP 9 默认启用「内置 Kotlin」，版本锁定为 AGP 自带的 **2.2.10**；
-2. MIUIX 0.9.5-beta02 依赖 `kotlin-stdlib 2.4.21`，其类元数据版本为 **2.4.0**；
-3. 2.2.x 编译器最多只能读到元数据 2.3.0 → 全量 stdlib 引用解析失败；
-4. 症状是数百条 `Class '...' was compiled with an incompatible version of Kotlin` 与 `Unresolved reference 'firstOrNull' / 'use' / 'copyTo'`（其实是 stdlib 读不了，而非代码写错）；
-5. 解法是把 Kotlin 升到 2.4.21，而外部 KGP 又与 AGP 9 新 DSL 不兼容，故两个开关都要关。
+2. MIUIX 0.9.5-rc04 依赖 `kotlin-stdlib 2.5.0`，2.2.x 编译器读不了它的元数据（全量 stdlib 引用解析失败，
+   症状是数百条 `Class '...' was compiled with an incompatible version of Kotlin` 与
+   `Unresolved reference 'firstOrNull' / 'use' / 'copyTo'` —— 是 stdlib 读不了，不是代码写错）；
+3. 所以改用外部 KGP（Kotlin 2.5.0），而外部 KGP 又与 AGP 9 新 DSL 不兼容，故两个开关都要关。
 
 > 注意属性名就是 `android.newDsl`，**没有** `.enable` 后缀——写错会静默不生效。
 

@@ -96,9 +96,6 @@ internal class GlowPainter(
     /** The ring's centre, as a fraction of the height above the middle. */
     fun setCircleYOffset(value: Float) = shader.setFloatUniform("uCircleYOffset", value)
 
-    /** Whether the opening ring runs; after it, the shader stops calculating it. */
-    fun needAdmission(need: Boolean) = shader.setFloatUniform("uShowCircle", if (need) 1.0f else 0.0f)
-
     fun createEffect(): RenderEffect = RenderEffect.createShaderEffect(shader)
 
     companion object {

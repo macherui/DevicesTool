@@ -39,11 +39,8 @@
     <string name="status_working">已获取到 root 权限</string>
     <string name="status_no_root">未授权</string>
     <string name="status_version">版本：%1$s</string>
-    <string name="status_engine_rust">Rust 引擎</string>
-    <string name="status_engine_dd">dd 回退</string>
 
     <!-- 设置 -->
-    <string name="section_theme">主题</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
@@ -76,13 +73,10 @@
     <string name="settings_background_scrim_summary">主题色压住图片的强度：越低图片越清楚，越高正文越稳</string>
     <string name="settings_background_scrim_warning">背景过透可能影响文字可读性</string>
 
-    <string name="section_interface">界面</string>
     <string name="blur_toggle">模糊</string>
     <string name="blur_summary">启用顶栏和底栏的模糊效果</string>
     <string name="seamless_animation_toggle">一镜到底动画</string>
     <string name="seamless_animation_summary">从点击的卡片放大进入功能页，关闭时缩回那张卡片，而不是滑入滑出</string>
-    <string name="floating_bar">悬浮底栏</string>
-    <string name="floating_bar_summary">使用 Apple 风格的悬浮底栏</string>
     <string name="ui_scale">界面缩放</string>
     <string name="ui_scale_summary">调整全局显示比例</string>
     <string name="predictive_back_toggle">预测性返回动画</string>
@@ -173,7 +167,6 @@
     <string name="status_no_root_summary">终端与 ROM 查询无需 root；刷写需要 root 权限且 Bootloader 已解锁。</string>
     <string name="flash_blocked_no_root">刷写需要 root 权限：请先给 Devices Tool 授权。终端与 ROM 查询不受影响。</string>
     <string name="flash_blocked_bootloader_locked">Bootloader 未解锁，已拒绝刷写分区。请在开发者选项 / fastboot 中解锁后重试。</string>
-    <string name="flash_blocked_bootloader_unknown">读不到 Bootloader 解锁状态：继续刷写，但若实际未解锁会失败。</string>
     <string name="terminal_no_root_hint">无 root：命令以应用身份（shell）执行。授予 root 后才会经 su 执行。</string>
     <string name="terminal_root_hint">已获得 root：命令经 su 执行。</string>
     <string name="root_exit_confirm">退出</string>
@@ -182,8 +175,6 @@
     <string name="reboot_recovery">重启到 Recovery</string>
     <string name="reboot_bootloader">重启到 Bootloader</string>
     <string name="reboot_edl">重启到 EDL (9008)</string>
-    <string name="fastboot_entry">USB 线刷（C-to-C）</string>
-    <string name="fastboot_entry_summary">通过 C-to-C 数据线刷写另一台设备</string>
     <string name="tab_fastboot">USB 线刷</string>
     <string name="fastboot_not_xiaomi_title">设备不受支持</string>
     <string name="fastboot_not_xiaomi_desc">USB 线刷仅支持小米 / Redmi / POCO 机型。</string>
@@ -208,7 +199,6 @@
     <string name="fastboot_script_section">刷机脚本</string>
     <string name="fastboot_script_subtitle">选择一个 .sh 脚本，用 root shell 执行；输出逐行回显到下方日志。</string>
     <string name="fastboot_script_none">尚未选择脚本</string>
-    <string name="fastboot_script_pick">点击选择 .sh 刷机脚本</string>
     <string name="fastboot_script_run">执行脚本</string>
     <string name="fastboot_script_running">执行中…</string>
     <string name="fastboot_script_run_generated">执行刚生成的脚本</string>
@@ -218,7 +208,6 @@
     <string name="fastboot_gen_section">生成刷机脚本</string>
     <string name="fastboot_gen_subtitle">选择一个放有 *.img 的目录，按目标机分区表匹配后生成 flashing.sh。</string>
     <string name="fastboot_gen_dir_none">尚未选择目录</string>
-    <string name="fastboot_gen_pick_dir">点击选择存放 *.img 的目录</string>
     <string name="fastboot_gen_dir_count">可写入 %1$d 个镜像</string>
     <string name="fastboot_gen_dir_empty">该目录里还没有 .img 镜像</string>
     <string name="fastboot_gen_skip_mi">跳过 mi_</string>
@@ -226,7 +215,6 @@
     <string name="fastboot_gen_erase_data">清数据</string>
     <string name="fastboot_gen_erase_data_summary">刷完后格式化 userdata（mkfs.ext4 / fastboot -w）</string>
     <string name="fastboot_gen_slot">切换槽位</string>
-    <string name="fastboot_gen_slot_summary">写入 _a / _b 分区，并把选中的槽位设为活动槽</string>
     <string name="fastboot_gen_slot_none">不切换</string>
     <string name="fastboot_gen_slot_a">槽位 a</string>
     <string name="fastboot_gen_slot_b">槽位 b</string>
@@ -235,14 +223,12 @@
     <string name="fastboot_gen_action">生成刷机脚本</string>
     <string name="fastboot_gen_generating">正在生成…</string>
     <string name="fastboot_gen_done">已保存到 %1$s</string>
-    <string name="fastboot_gen_empty">没有可写入的镜像：文件名需为 &lt;分区&gt;.img</string>
     <string name="fastboot_script_log_title">脚本日志</string>
     <string name="fastboot_script_log_empty">暂无输出</string>
     <string name="fastboot_script_log_clear">清空</string>
 
     <!-- 分区刷写/备份 -->
     <string name="partition_field_label">目标分区</string>
-    <string name="partition_picker_title">选择分区</string>
     <string name="partition_picker_loading">正在读取分区列表…</string>
     <string name="partition_picker_none">请选择分区</string>
     <string name="partition_picker_empty">未能读取分区列表，请点「重新读取」重试。</string>
@@ -307,9 +293,6 @@
     <string name="action_confirm_flash">确认刷写</string>
 
     <!-- AK3 内核 -->
-    <string name="kernel_boot_title">刷入内核（boot）</string>
-    <string name="kernel_ak3_hint">这里也可以直接选 AnyKernel3 的 .zip：会解压后以 root 执行 anykernel.sh（需要 busybox，Magisk / KernelSU 自带）。</string>
-    <string name="kernel_dtbo_title">刷入 Device Tree（dtbo）</string>
     <string name="ak3_page_title">AK3 内核</string>
     <string name="ak3_section_package">内核包</string>
     <string name="ak3_pick_title">选择 AnyKernel3 .zip 压缩包</string>
@@ -346,7 +329,6 @@
     <string name="snack_backup_folder_unsupported">没有可用的文件管理器，备份路径已复制</string>
 
     <!-- 错误 -->
-    <string name="error_no_root">未获得 root 权限</string>
     <string name="error_image_open_failed">无法读取所选镜像</string>
     <string name="error_flash_failed">刷写失败</string>
     <string name="error_verify_failed">校验失败：分区内容与镜像不一致</string>
@@ -360,39 +342,11 @@
     <string name="about_section_license">许可</string>
     <string name="about_section_credits">致谢</string>
     <string name="about_title">关于 Devices Tool</string>
-    <string name="action_ok">确定</string>
     <string name="action_back">返回</string>
 
     <!-- OOBE：首次启动引导（HyperCeiler Provision 风格） -->
-    <string name="oobe_headline_welcome">欢迎使用</string>
-    <string name="oobe_welcome_subtitle">分步引导你完成刷写前的准备，所有内容都可以稍后在设置中调整。</string>
-    <string name="oobe_terms_title">条款与声明</string>
-    <string name="oobe_terms_agree">我已阅读并同意上述条款</string>
-    <string name="oobe_terms_agree_next">同意并继续</string>
-    <string name="oobe_term_agreement">用户协议</string>
-    <string name="oobe_term_agreement_desc">使用 Devices Tool 刷写分区镜像即表示你已知悉修改设备的相关风险，并承诺遵守适用法律法规。</string>
-    <string name="oobe_term_disclaimer">免责声明</string>
-    <string name="oobe_term_disclaimer_desc">刷写操作存在变砖与数据丢失风险，请确保镜像与设备完全匹配，并提前备份重要数据。</string>
-    <string name="oobe_term_privacy">隐私说明</string>
-    <string name="oobe_term_privacy_desc">应用不收集、不上传任何数据，所有检测与刷写操作均在本地完成。</string>
-    <string name="oobe_settings_title">基础设置</string>
-    <string name="oobe_permission_title">权限说明</string>
-    <string name="oobe_permission_hint">以下检查仅在本地执行，结果不会上传。Root 可稍后授予，授予后会自动检测。</string>
-    <string name="oobe_check_root">Root 权限</string>
-    <string name="oobe_check_root_ok">已获得授权</string>
-    <string name="oobe_check_root_wait">正在检测…</string>
-    <string name="oobe_check_root_fail">未检测到 Root</string>
-    <string name="oobe_theme_hint">浅色、深色或跟随系统，之后可随时在设置中修改。</string>
-    <string name="oobe_complete_title">设置完成！</string>
-    <string name="oobe_complete_subtitle">一切就绪，开始体验吧。</string>
-    <string name="oobe_btn_continue">继续</string>
-    <string name="oobe_back">返回</string>
-    <string name="oobe_btn_start">开始使用</string>
 
     <!-- 检查更新（GitHub Releases） -->
-    <string name="check_update">检查更新</string>
-    <string name="check_update_summary">当前版本 %1$s</string>
-    <string name="update_checking">正在检查更新…</string>
     <string name="update_available_title">发现新版本</string>
     <string name="update_version_summary">版本 %1$s</string>
     <string name="update_notes_empty">该版本没有填写更新说明。</string>
@@ -405,7 +359,6 @@
     <string name="update_latest_title">已是最新版本</string>
     <string name="update_latest_message">当前已是最新版本（%1$s）。</string>
     <string name="update_failed_title">检查更新失败</string>
-    <string name="update_no_apk">该版本没有附带 APK，请到 Releases 页面手动下载。</string>
     <string name="update_permission_title">需要授予安装权限</string>
     <string name="update_permission_message">请在系统设置里允许 Devices Tool 安装未知应用，然后再次点击「下载并安装」。</string>
     <string name="update_no_installer">这台设备上没有可以安装 APK 的应用。</string>
@@ -591,10 +544,7 @@
     <string name="temproot_match_supported">支持</string>
     <string name="temproot_match_unsupported">不支持</string>
     <string name="temproot_reason_empty_kernel">读不到内核版本（uname -r 为空）</string>
-    <string name="temproot_reason_unknown_kernel">该内核构建不在内置支持列表内</string>
     <string name="temproot_reason_device_mismatch">内核命中，但机型对不上</string>
-    <string name="temproot_reason_platform_mismatch">内核命中，但平台对不上</string>
-    <string name="temproot_reason_no_binary">内核命中，但本包未内置对应二进制（仓库只有源码，需自行用 NDK 编译）</string>
     <string name="temproot_reason_page_size">页大小不是 4 KiB，链路不适用</string>
     <string name="temproot_reason_abi">不是 arm64 设备，链路不适用</string>
     <string name="temproot_unsupported_hint">当前设备不受支持，按钮已禁用——二进制自己也会在未知内核上拒绝运行。不要尝试用 --force 绕过。</string>
@@ -642,8 +592,6 @@
     <string name="temproot_devices">机型</string>
     <string name="temproot_section_packs">链路包</string>
     <string name="temproot_pack_hint">链路包来自应用外部：导入前请自行校验来源。导入只做存储与校验，不执行任何东西。</string>
-    <string name="temproot_pack_builtin_title">内置包（APK assets）</string>
-    <string name="temproot_pack_builtin_summary">OnePlus PYB110 · 6.18.21 · exp + profile.json</string>
     <string name="temproot_pack_none">还没有导入任何链路包。</string>
     <string name="temproot_pack_import">导入链路包（.dtpack）…</string>
     <string name="temproot_pack_delete">删除</string>
@@ -695,7 +643,6 @@
     <string name="temproot_channel_root_hint">已检测到 root（su 可用）：链路以 uid 0 执行，无需 Shizuku；二进制也不必搬到 /data/local/tmp（root 不看权限位）。</string>
     <string name="temproot_shizuku_optional">Shizuku（未 root 时可选）</string>
     <string name="temproot_channel_allow_inapp">仍然尝试应用内执行（几乎必然失败）</string>
-    <string name="temproot_channel_gate">既没有 root，也没有授权 Shizuku。请安装并授权 Shizuku；或者勾选上面那项强行用应用进程执行（链路需要 root / shell 域，必然失败）。</string>
     <string name="temproot_fail_root_unavailable">root 已不可用（su 缺失或授权被拒）</string>
     <string name="temproot_fail_shizuku">Shizuku 不可用（未安装 / 未运行 / 未授权），无法以 shell 身份执行</string>
 
@@ -788,7 +735,6 @@
     <string name="temproot_prereq_system">系统版本</string>
     <string name="temproot_prereq_abi">ABI</string>
     <string name="temproot_prereq_page">页大小</string>
-    <string name="temproot_prereq_tool">需要的东西</string>
     <string name="temproot_prereq_ok">满足</string>
     <string name="temproot_prereq_fail">不满足</string>
     <string name="temproot_tool_su">su（root 授权）</string>
@@ -797,7 +743,6 @@
     <string name="temproot_tool_payload">匹配的载荷</string>
     <string name="temproot_tool_identity">执行身份</string>
     <string name="temproot_risk_summary_short">会触发内核漏洞 · 仅限自有设备 · 临时生效，重启失效。</string>
-    <string name="temproot_risk_expand">展开详情</string>
     <string name="temproot_risk_collapse">收起</string>
     <string name="temproot_payload_section">载荷库</string>
     <string name="temproot_payload_hint">内置 118 个 KSuRoot 载荷（Apache-2.0，清单里逐条钉住 sha256），同时扫描你导入的载荷。匹配看机型代号、uname -r 与 ABI；加载按参考实现的方式（共享对象走 LD_PRELOAD 套系统二进制，可执行文件直接 exec）。导入包的来源与许可证责任在你。仅限自有设备。</string>
@@ -831,7 +776,6 @@
     <string name="temproot_confirm_payload_risk_1">它是共享对象，通过 LD_PRELOAD 套在 /system/bin/id 上执行，与参考实现一致。</string>
     <string name="temproot_confirm_payload_risk_2">它以 root 或 shell 身份运行，可能导致崩溃、panic 或重启。</string>
     <string name="temproot_confirm_payload_risk_3">本应用不审核、不签名载荷。内置的来自 KSuRoot（Apache-2.0）；你导入的那部分由你自己判断来源。</string>
-    <string name="temproot_log_section_shared">日志</string>
 
     <!-- v2.10：内置 KSuRoot 载荷（Apache-2.0）+ 工作台视觉重构 -->
     <string name="temproot_payload_builtin_count">内置 %1$d 个</string>

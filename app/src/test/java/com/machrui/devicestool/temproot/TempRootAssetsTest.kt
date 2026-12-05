@@ -10,7 +10,14 @@ import java.nio.file.Files
 
 class TempRootAssetsTest {
 
-    private val profile = TempRootProfiles.byId("pyb110-61821")!!
+    /**
+     * 注册表里已经没有内置族了（v2.13 起 pyb110 也改成导入包），但这一组用例要验证的正是
+     * 「内置资产导出」这条路径，所以在这里自己造一个内置 entry（入口名仍是上游的 `exp`）。
+     */
+    private val profile = TempRootProfiles.byId("pyb110-61821")!!.copy(
+        exploit = "exp",
+        packaging = TempRootPackaging.Builtin,
+    )
 
     private fun tempDir(): File =
         Files.createTempDirectory("temproot-assets").toFile().also { it.deleteOnExit() }

@@ -23,8 +23,10 @@ package com.machrui.devicestool.temproot
  *     符号表与 `-abogki553682993-4k` 完全不同，带着错地址跑会 panic。它必须是
  *     [TempRootMatch.KnownIncompatibleBuild]，而不是笼统的「内核不在表里」。
  *
- * 打包策略（[TempRootPackaging]）：只有 `pyb110-61821` 内置在 APK 里；另外两族（prague / xring）
- * 合计约 5 MB 的预编译二进制，改为**外部链路包导入**（见 [TempRootPack]），避免 APK 涨到 25 MB+；
+ * 打包策略（[TempRootPackaging]）：**没有任何一族内置在 APK 里**。pyb110 / prague / xring 三族
+ * 合计约 7.5 MB 的预编译二进制一律走**外部链路包导入**（见 [TempRootPack]），避免 APK 涨到 25 MB+；
+ * 其中 pyb110 的 `exp` 是 **GPL-2.0-only** 的第三方预编译二进制，与本项目的 GPL-3.0 不兼容，
+ * 更不能随 APK 分发（v2.13 起改为导入，见 NOTICE.md）；
  * vermeer / pd2505 在上游仓库里只有源码，本应用不提供链路（[TempRootPackaging.SourceOnly]）。
  */
 
@@ -371,8 +373,7 @@ object TempRootProfiles {
     /**
      * 注册表。
      *
-     * 只有 `pyb110-61821` 是 [TempRootPackaging.Builtin]（`assets/temproot/pyb110-61821/`）；
-     * `prague-61269` / `xring-61821` 是 [TempRootPackaging.ExternalPack]（导入链路包）；
+     * `pyb110-61821` / `prague-61269` / `xring-61821` 都是 [TempRootPackaging.ExternalPack]（导入链路包）；
      * `vermeer-515178` / `pd2505-61258` 是 [TempRootPackaging.SourceOnly]（仓库只有源码）。
      *
      * 保留后两条的理由：在**命中的设备**上可以给出「内核命中，但这条链路只有源码」这种精确结论，
@@ -385,12 +386,13 @@ object TempRootProfiles {
             label = "OnePlus PYB110 · Android 17 · 6.18.21",
             devices = listOf(TempRootDevice("PYB110", marketing = "OnePlus PYB110", model = "PYB110")),
             kernel = TempRootKernelRule.Exact("6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k"),
-            exploit = "exp",
+            exploit = TempRootPackFormat.EXPLOIT,
             extras = listOf("profile.json"),
             arguments = listOf("--mode=real_cred"),
-            packaging = TempRootPackaging.Builtin,
+            packaging = TempRootPackaging.ExternalPack,
             notes = "CVE-2026-99491 原始仓库的 RealCred 链路：预编译静态 aarch64 ELF，" +
-                "不需要内核符号表，运行时读 profile.json。这一条内置在 APK 里。",
+                "不需要内核符号表，运行时读 profile.json。这一条是 GPL-2.0-only 的第三方二进制，" +
+                "不随 APK 分发，需要自行导入链路包（包内入口名为 exploit，profile.json 随包带上）。",
             measuredOnDevice = true,
         ),
         TempRootEntry(

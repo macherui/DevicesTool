@@ -8,7 +8,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 | 项 | 值 |
 |---|---|
 | 包名 | `com.machrui.devicestool` |
-| 版本 | 2.5（versionCode 10） |
+| 版本 | 2.13（versionCode 18） |
 | 系统 | minSdk 24（Android 7.0）· targetSdk 37（Android 17） |
 | 界面库 | MIUIX **0.9.5-rc04**（Compose Multiplatform 1.13.0 / Kotlin 2.5.0） |
 | 构建 | AGP 9.2.0 · Gradle 9.4.1 · JDK 17 · compileSdk 37.2 |
@@ -105,7 +105,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - 需要 root，写入后立即生效：开发者选项总开关、USB 调试、无线调试（`adb_wifi_enabled`）；
 - 每项都显示当前值，写入后回读确认；另有「重启 adbd」让改过的 USB 调试开关真正生效。
 
-### RAM/ROM 厂商识别（未发布）
+### RAM/ROM 厂商识别
 
 「功能 → 工具 → RAM/ROM 厂商」：只读探测本机内存（RAM）与闪存（ROM）的厂商节点，取不到就写明原因，**不编造**。
 
@@ -185,9 +185,10 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 - **多机型族注册表**：按 `uname -r` 做**完整串或后缀精确匹配**（预编译二进制是按内核 build 精确适配的，
   上游脚本 build 不符直接 `exit 32`），再核机型代号 / 4 KiB 页 / arm64；不匹配就显示具体原因并**禁用按钮**，
   页面同时列出「当前设备 / 内核 / 匹配到哪一族 / 期望 vs 实际」；
-- **只内置一条链路**：OnePlus PYB110（6.18.21）的 `tools/realcred/exp`（2,299,064 字节，静态 aarch64）
-  + 它的 `profile.json`（3,420 字节），合计约 2.3 MB；另外两族（prague / xring，合计约 5 MB 预编译二进制）
-  改为**外部链路包导入**，避免 APK 涨到 25 MB+；
+- **三族链路全部改为导入（v2.13）**：APK 里**不再内置任何链路二进制**。pyb110（OnePlus PYB110 / 6.18.21）的
+  `tools/realcred/exp`（2,299,064 字节，静态 aarch64，**GPL-2.0-only**）+ 它的 `profile.json`（3,420 字节）
+  已从 `assets/temproot/pyb110-61821/` 删除，与 prague / xring 一样改为**外部链路包导入**
+  （既避免 APK 涨到 25 MB+，也避免把 GPL-2.0-only 的二进制打进 GPL-3.0 的 APK，见 [NOTICE.md](NOTICE.md)）；
 - **链路包（`.dtpack`，本质是 zip）**：`OpenDocument` 选包 → 校验结构（必需 `pack.json` / `exploit`，
   `exploit` 必须是 ELF64·AArch64，包 ≤ 64 MB）→ 解到 `filesDir/temproot/packs/<family>/`
   （目录 `chmod 700`、可执行文件 `chmod 755`）→ 清单记进 SharedPreferences
@@ -203,7 +204,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 | 族 | 机型（`ro.product.device`） | 内核 `uname -r` | 入口 | 链路来源 |
 |---|---|---|---|---|
-| `pyb110` | OnePlus PYB110 | `6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k`（完整串） | shell（uid 2000） | **内置**（`assets/temproot/pyb110-61821`） |
+| `pyb110` | OnePlus PYB110 | `6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k`（完整串） | shell（uid 2000） | **导入链路包**（RealCred · 包内 `exploit` + `profile.json`） |
 | `vermeer` | Redmi K70 `vermeer` | `5.15.178-android13-8-00021-g6f2f96be86b9-ab13729987`（完整串） | shell | 上游只有源码，本应用不提供 |
 | `pd2505` | iQOO 15 `PD2505` | `6.12.58-android16-6-gdf8d34cadbf7-abogki584560711-4k`（完整串） | shell | 上游只有源码，本应用不提供 |
 | `prague` | REDMI K90 Max `prague`（2604FRK1EC）/ REDMI K Pad 2 `yili`（26048RP6AC） | 后缀 `-abogki536749445-4k` | shell | **导入链路包**（JANUS-KSU） |
@@ -214,7 +215,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 
 - **执行力与限制**：三条链路的入口**全部**在 **shell 域（uid 2000）**，普通应用进程没有 `/dev/uhid` / tracefs
   授权，应用内执行通常会停在「需要 shell 域」；页面会写清这条限制，并把失败卡在哪一步讲明白；
-- **链路包自己生成**：`scripts/build_temproot_pack.sh --family prague|xring [--variant kernelsu|sukisu|ksunext|7kimisu|nova]`
+- **链路包自己生成**：`scripts/build_temproot_pack.sh --family pyb110|prague|xring [--variant kernelsu|sukisu|ksunext|7kimisu|nova]`
   从本地解压的上游仓库打包（**只生成包，不内置到 APK**）。包来自应用外部，
   **导入前后都请自行校验来源**，见 [SECURITY.md](SECURITY.md)。
 
@@ -226,20 +227,6 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
   都没有则提示安装 / 授权 Shizuku，或勾选兜底走应用内（几乎必然失败）。实现见
   `temproot/TempRootChannel.kt`（`ExecutionChannel.Root` / `RootShellCommand` / `RootShellHost` /
   `TempRootRootLayout`）与 `TempRootChannelPolicy.decide(rootAvailable = …)`；
-- **可行性结论：能不能「不装 Shizuku APK 却拿到 shell 能力」**：解包 `assets/shizuku/shizuku-v13.6.0.apk` 后确认
-  它**没有** `assets/shizuku_server` / `assets/start.sh` / `starter.jar`：服务端就是 APK 自己 `classes.dex` 里的
-  `rikka.shizuku.server.ShizukuService`，启动器是原生库 `lib/<abi>/libshizuku.so`（arm64 16,680 字节，
-  armeabi-v7a 11,716，x86 13,876，x86_64 16,384），它 `exec` 的是
-  `/system/bin/app_process -Djava.class.path=<manager.apk> -Dshizuku.library.path=<dir> /system/bin
-  --nice-name=shizuku_server rikka.shizuku.server.ShizukuService`（字符串证据来自 `libshizuku.so`；
-  同一套 `app_process` 逻辑的 shell 版样例是包内 `assets/rish`，882 字节）。
-  而**授权只能由 manager 包给出**：server 内置 `ConfigManager` 做权限判定（配置落在
-  `/data/user_de/0/<server uid>/shizuku.json`），确认回调 `dispatchPermissionConfirmationResult`
-  只认 `moe.shizuku.privileged.api`（`moe.shizuku.manager.permission.MANAGER`），权限请求走
-  `moe.shizuku.privileged.api.intent.action.REQUEST_PERMISSION` 广播 + `RequestPermissionActivity`。
-  不装 manager 包就没有任何组件能替我们「确认授权」，我们的应用作为唯一客户端也永远拿不到
-  `checkPermission == GRANTED`，`newProcess` 一律被拒 —— **在不改写 server 的前提下，这条路做不到**。
-  已经 root 的设备则完全绕开这件事：`su -c` 直接就是 uid 0（比 shell 更高），用它跑链路即可，这就是上面的 Root 通道；
 - **执行通道（Shizuku，v2.6 内追加）**：三族链路入口都在 shell 域（uid 2000），应用进程没有 `/dev/uhid` /
   tracefs 授权，所以页面新增「执行通道」卡：装了 Shizuku 并授权后，链路二进制由 Shizuku **以 shell 身份**执行；
   未授权时「开始」禁用（可勾选「仍然尝试应用内执行（几乎必然失败）」强行尝试）。
@@ -255,7 +242,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
   相关文案与单测**全部删除**。**Shizuku 通道本身保留**：设备上已经装了 Shizuku 并授权，通道卡照旧
   检测并走它的 binder，只是本应用不再提供安装动作；没装时页面只给一句提示，不再引导到内置安装包。
 
-### 无线调试（v2.8 未发布，免装 Shizuku）
+### 无线调试（v2.8，免装 Shizuku）
 
 「临时 Root」的执行通道卡里多了第三个选项：**无线调试（免装 Shizuku）**。思路与官方 Shizuku 的「无线调试」
 完全相同 —— 内置一个 adb 客户端，用 `adb pair`（TLS + SPAKE2）配对，再用 `adb connect` 连本机 adbd，
@@ -293,7 +280,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 | 配对协议怎么实现？ | TLS 1.3 客户端认证（自签证书）→ 口令 = 6 位配对码 ‖ `exporter("adb-label\0", 64B)` → SPAKE2（curve25519）→ HKDF-SHA256 → AES-128-GCM 加密的 PeerInfo 交换。SPAKE2/AEAD 在 native `libadb.so` 里，TLS exporter 来自平台 conscrypt 的隐藏 API |
 | 配对后怎么开 shell？ | `A_CNXN host::` → 设备回 `A_STLS` → 本端回 `A_STLS` 并在**同一连接**上做 TLS 握手（客户端证书 = adb 公钥）→ 设备回 `A_CNXN`（横幅带 `features`）→ `A_OPEN "shell,v2,raw:<cmd>"`，按 `STDOUT/STDERR/EXIT` 分包读回退出码 |
 | 非 root、非 Shizuku 的普通应用真的可行吗？ | **可行**，前提是 Android 11+。应用只需要 `INTERNET`（连 127.0.0.1）；adbd 的 shell 服务对"已认证的主机"一视同仁，不看对端是不是本机应用；SELinux 不需要额外授权（进程是 adbd fork 出来的 shell 域）。真正的限制有三个：① 必须 Android 11+（TLS exporter + 无线调试都是 11 起）；② pairing 端口只在配对弹窗打开时存在（所以要抢时间或先开弹窗）；③ 依赖一个未公开 API（`Conscrypt#exportKeyingMaterial`），未来 Android 版本可能变更 |
-| 体积代价 | `libadb.so` 四个 ABI 合计 **401,452 B**（arm64 90,792 / armv7 62,624 / x86 109,948 / x86_64 138,088）；新增 Kotlin 代码 3,144 行（另有 892 行单测）、无新增第三方依赖（自签证书用自写 DER，省掉 BouncyCastle 的约 8 MB）；`conscrypt-stub.jar` 1,294 B 只在编译期存在 |
+| 体积代价 | `libadb.so` 只留 arm64-v8a / armeabi-v7a 两个 ABI，合计 **153,416 B**（arm64 90,792 / armv7 62,624；x86 109,948 + x86_64 138,088 = 248,036 B 已从仓库删除，`abiFilters` 本来就不打包它们）；新增 Kotlin 代码 3,144 行（另有 892 行单测）、无新增第三方依赖（自签证书用自写 DER，省掉 BouncyCastle 的约 8 MB）；`conscrypt-stub.jar` 1,294 B 只在编译期存在 |
 
 **边界与取舍**（详见 [SECURITY.md](SECURITY.md)）：配对码不落盘、日志脱敏；host/port 只在内存；
 真正拨号永远是 `127.0.0.1`（数据不出设备）；adb 私钥用 AndroidKeyStore 加密后持久化（否则每次都要重新配对）。
@@ -343,7 +330,7 @@ Android 设备工具集：**分区刷写/备份 / AnyKernel3 内核刷入 / USB�
 | Gradle | **9.4.1** | 用仓库自带的 `gradlew`（wrapper），勿依赖系统 Gradle |
 | AGP | **9.2.0** | 见 `gradle/libs.versions.toml` |
 | Kotlin | 2.5.0 | 外部 KGP（`android.builtInKotlin=false`）；rc04 依赖 kotlin-stdlib 2.5.0 |
-| MIUIX | **0.9.5-rc04** | `miuix-ui` / `preference` / `icons-symbol` / `blur` / `material` / `glass` / `squircle`（rc03 起 `miuix-icons` 与 `miuix-glass-icons` 已移除，图标统一走 `miuix-icons-symbol`） |
+| MIUIX | **0.9.5-rc04** | `miuix-ui` / `preference` / `icons-symbol` / `blur` / `material` / `glass`（rc03 起 `miuix-icons` 与 `miuix-glass-icons` 已移除，图标统一走 `miuix-icons-symbol`） |
 | 测试 JDK | **21+**（默认 25） | 单元测试与截图测试需要：MIUIX 字节码目标是 Java 21，JDK 17 加载不了 |
 | Rust（可选） | stable + 3 个 Android target | 只有要重新交叉编译 `rustflash` 时才需要 |
 
@@ -385,8 +372,8 @@ APK 文件名由 `app/build.gradle.kts` 的 `androidComponents.onVariants` 固�
 
 | 变体 | 路径 |
 |---|---|
-| release | `app/build/outputs/apk/release/DevicesTool-2.3-release.apk` |
-| debug | `app/build/outputs/apk/debug/DevicesTool-2.3-debug.apk` |
+| release | `app/build/outputs/apk/release/DevicesTool-2.13-release.apk` |
+| debug | `app/build/outputs/apk/debug/DevicesTool-2.13-debug.apk` |
 
 ### 可选：构建 Rust 刷写引擎
 
@@ -434,10 +421,11 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 |---|---|---|
 | [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) | MIUIX 组件与玻璃材质（`miuix-glass` / `miuix-material`） | Apache-2.0 |
 | [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（`backdrop`） | 液态玻璃背景采样 | Apache-2.0 |
-| [YuKongA/Updater-KMP](https://github.com/YuKongA/Updater-KMP) | **协议参考**（ROM 查询 / 登录 / 更新链路），未引入其代码 | 以上游仓库为准 |
-| [zyl6932/HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) | OS4 玻璃界面范式与页面结构 | 见上游仓库 |
-| [ColdP/HyperChanger](https://github.com/ColdP/HyperChanger) | 转场与背景动效参考 | Apache-2.0 |
-| [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) | 开发者选项 / 系统属性读写思路参考 | 见上游仓库 |
+| [YuKongA/Updater-KMP](https://github.com/YuKongA/Updater-KMP) | **源码移植来源**：`romquery/` 下 8 个文件逐段移植（ROM 查询 / 登录 / 更新链路 / 机型库），见下方「第三方代码来源」 | **上游许可证未核实，以其仓库为准** |
+| [zyl6932/HyperMusicCover](https://github.com/zyl6932/HyperMusicCover) | **源码移植来源**：`ui/welcome/WelcomeScreen.kt`（欢迎页版式）；另：OS4 玻璃界面范式与页面结构参考 | **上游许可证未核实，以其仓库为准** |
+| [ColdP/HyperChanger](https://github.com/ColdP/HyperChanger) | **源码移植来源**：`ui/util/SeamlessNavigation.kt`、`ui/util/MomentumPredictiveBack.kt` | **AGPL-3.0-or-later**（文件头原文；全文见 `LICENSES/AGPL-3.0.txt`） |
+| [ReChronoRain/HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) | **源码移植来源**：`ui/welcome/GlowPainter.kt`、`res/drawable/welcome_next.xml`、`res/drawable/welcome_next_arrow.xml`；另：开发者选项 / 系统属性读写思路参考 | **AGPL-3.0**（文件头原文；全文见 `LICENSES/AGPL-3.0.txt`） |
+| [HuanCheng65/Oolong](https://github.com/HuanCheng65/Oolong) | **源码移植来源**：`ui/welcome/Condense.kt`（凝聚动画）；`WelcomeScreen.kt` 的入场时序也来自其 landing 页 | **GPL-3.0**（文件头原文） |
 | [HyperNavBar](https://github.com/HyperNavBar/HyperNavBar) | OS2/OS3 背景碎形效果（经 HyperMusicCover 适配） | Apache-2.0 |
 | [tiann/KernelSU](https://github.com/tiann/KernelSU) | MIUIX 交互实践（日志跟随、非打断式重启入口） | GPL-3.0 |
 | [libxzr/HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher) | 刷写流程与分区处理参考 | GPL-3.0 |
@@ -445,26 +433,37 @@ bash build_rust.sh        # 交叉编译 arm64-v8a / armeabi-v7a / x86_64 → ap
 | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | **二进制来源**：`jniLibs/*/libadb.so` 从官方 v13.6.0 APK 原样提取；**v2.8 起不再内置该 APK**（见下） | Apache-2.0 |
 | [hmascs/KSuRoot](https://github.com/hmascs/KSuRoot/) | **二进制来源（v2.10）**：`assets/temproot/payloads/libksu_*.so`，118 个 / 16,319,724 B，字节未修改，逐条 sha256 见 `assets/temproot/payloads.json`；上游 `LICENSES/Apache-2.0.txt` 全文转载为 `LICENSES/KSuRoot-Apache-2.0.txt` | Apache-2.0 |
 
-> 以上只做**思路参考**（协议行为、交互范式、包格式），本仓库不包含它们的源码。
-> 唯一例外是**二进制**：`jniLibs/*/libadb.so` 从 Shizuku manager v13.6.0 的官方 APK 里原样提取
+> **本仓库确实包含上表若干项目的源码级衍生代码**（逐文件清单见下一节）：HyperNavBar / MIUIX（Apache-2.0）、
+> HyperCeiler（**AGPL-3.0**）、HyperChanger（**AGPL-3.0-or-later**）、Oolong（**GPL-3.0**）、HyperMusicCover 与
+> Updater-KMP（上游许可证未核实，以其仓库为准）。KernelSU / HorizonKernelFlasher / AnyKernel3 等条目才是纯思路参考，
+> 本仓库不含其源码。
+> **二进制**：`jniLibs/*/libadb.so` 从 Shizuku manager v13.6.0 的官方 APK 里原样提取
 > （Apache-2.0，未修改，sha256 见 [SECURITY.md](SECURITY.md)）。**该 APK 本身在 v2.8 已从仓库删除**
 > —— 不再内置安装器，只保留提取出来的 native 库。
-> 例外：`app/src/main/java/com/machrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
+> `app/src/main/java/com/machrui/devicestool/ui/component/miuix/effect/` 下的 OS2/OS3 背景碎形
 > 效果衍生自 HyperNavBar 与 MIUIX（均为 Apache-2.0），经 HyperMusicCover 适配；这些文件头部保留
 > 原协议的 Apache-2.0 声明（`SPDX-License-Identifier: Apache-2.0`）。
-> ROM 查询 / 登录链路的协议行为参考 Updater-KMP：该仓库未发布 Maven 坐标，本工程没有把它作为依赖，
-> 对应实现（`com.machrui.devicestool.romquery` / `updater`）基于公开协议用 `HttpURLConnection` +
-> `org.json` 重写；其许可以上游仓库为准（本次整理环境无外网，未能离线核对它的 LICENSE 文件）。
+> **Updater-KMP**：`romquery/` 下 8 个文件（RomApi / RomCrypto / RomDeviceInfo / RomDevices / RomLoginApi /
+> RomOtaMeta / RomPassport / RomXms）的注释写明「逐段移植 / 逐条来自 YuKongA/Updater-KMP」，属于**移植 / 衍生代码**，
+> 不是「只参考思路」。该仓库未发布 Maven 坐标，本工程没有把它作为依赖；**其许可证本次未能核实，以其仓库为准**。
 
 ## 第三方代码来源（精确清单）
 
-本仓库中**确实包含衍生代码**的只有下面三处，其余致谢项均为纯思路参考、不含其源码：
+本仓库中**确实包含衍生代码**的逐文件清单如下；许可证一栏以**文件头原文**为准，不按目录笼统归类：
 
-| 目录 | 来源 | 说明 |
-|---|---|---|
-| `app/src/main/.../ui/component/miuix/effect/` | HyperNavBar → HyperMusicCover → 本项目 | OS2/OS3 背景碎形着色器（AGSL），文件头保留 `SPDX-License-Identifier: Apache-2.0` |
-| `app/src/main/.../ui/welcome/` + `res/raw/glow.glsl` | HyperMusicCover | 欢迎页流动光效与凝聚动画，按 Apache-2.0 兼容方式移植 |
-| `app/src/main/.../ui/util/SeamlessNavigation.kt`、`MomentumPredictiveBack.kt` | HyperChanger | 一镜到底转场与动量预测性返回，逐段移植后按本项目结构改写 |
+| 文件 | 来源 | 许可证（文件头原文） | 说明 |
+|---|---|---|---|
+| `ui/component/miuix/effect/`（7 个文件） | HyperNavBar → HyperMusicCover → 本项目 | **Apache-2.0**（`SPDX-License-Identifier: Apache-2.0`） | OS2/OS3 背景碎形着色器（AGSL） |
+| `ui/welcome/GlowPainter.kt` | ReChronoRain/HyperCeiler（`library/provision/.../renderengine/GlowPainter.java`） | **AGPL-3.0** | 欢迎页流动光效；文件头写明「Values are the original ones」，改动仅包名与 `R` 导入 |
+| `res/raw/glow.glsl` | 文件自身无许可证头；由 `GlowPainter.kt` 读取 | 随 `GlowPainter.kt`（AGPL-3.0）一并移植 | 着色器源码本体，上游出处文件内未注明 |
+| `res/drawable/welcome_next.xml` | HyperCeiler（`library/provision/.../drawable/provision_next_lite.xml`） | **AGPL-3.0** | 文件头写明 **Unchanged**；欢迎页圆形入口按钮 |
+| `res/drawable/welcome_next_arrow.xml` | HyperCeiler | **AGPL-3.0** | 文件头保留完整 AGPL 声明（Copyright (C) 2023-2026 HyperCeiler Contributions） |
+| `ui/welcome/Condense.kt` | HuanCheng65/Oolong（`app/src/main/java/oolong/client/ui/widgets/compose/Condense.kt`） | **GPL-3.0** | 凝聚（入场）动画；改动见文件头 |
+| `ui/welcome/WelcomeScreen.kt` | zyl6932/HyperMusicCover（`app/src/main/java/com/os4/musiccover/ui/welcome/WelcomeScreen.kt`） | 上游许可证未核实，以其仓库为准 | 文件头原文：网格来自 HyperCeiler provision 页、入场时序来自 Oolong landing 页 |
+| `ui/screen/OobeScreen.kt` | 本项目自有（包一层主题底色 + 接 `WelcomeScreen`） | GPL-3.0（本项目） | 文件头注明动效来源为 HyperCeiler provision 页与 Oolong landing 页 |
+| `ui/util/SeamlessNavigation.kt` | ColdP/HyperChanger 1.2.2（`SharedViewTransitions.kt` + `SeamlessCard.kt`） | **AGPL-3.0-or-later** | 一镜到底转场，逐段移植后按本项目结构改写 |
+| `ui/util/MomentumPredictiveBack.kt` | ColdP/HyperChanger（`btm.m.liquidglass.MomentumPredictiveBack`） | 文件头未写许可证；上游 HyperChanger 为 **AGPL-3.0-or-later** | 动量预测性返回 |
+| `romquery/RomApi.kt`、`RomCrypto.kt`、`RomDeviceInfo.kt`、`RomDevices.kt`、`RomLoginApi.kt`、`RomOtaMeta.kt`、`RomPassport.kt`、`RomXms.kt` | YuKongA/Updater-KMP | **上游许可证未核实，以其仓库为准** | 8 个文件的注释写明「逐段移植 / 逐条来自」上游 |
 | `app/src/main/assets/temproot/payloads/libksu_*.so` | KSuRoot（hmascs，Apache-2.0） | 118 个 ARM64 载荷（ET_DYN），**从上游 `assistant/src/main/jniLibs/arm64-v8a/` 原样复制、未修改**（复制时逐个核对 sha256，清单 `assets/temproot/payloads.json`）；只收 `libksu_*` 前缀，GhostKey / DirtyFrag 系一律不收 |
 | `app/src/main/jniLibs/*/libadb.so` | Shizuku（Rikka，Apache-2.0）/ AOSP `system/core/adb` | SPAKE2 配对所需的原生库，**从 Shizuku v13.6.0 官方 APK 里原样提取、未修改**（提取时逐字节核对 sha256，见 [SECURITY.md](SECURITY.md)；该 APK 自 v2.8 起不再随仓库分发）；Kotlin 侧的配对 / shell 通道按 AOSP adb 协议自行实现，不含 Shizuku 的 Kotlin 源码 |
 

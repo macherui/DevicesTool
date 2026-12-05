@@ -20,12 +20,6 @@ internal object WirelessAdbNative {
     @Volatile
     private var failure: Throwable? = null
 
-    /** 是否已经成功加载。 */
-    val isLoaded: Boolean get() = loaded
-
-    /** 加载失败的原因（没失败为 null）。 */
-    val loadFailure: Throwable? get() = failure
-
     /**
      * 确保 libadb.so 已加载。
      *

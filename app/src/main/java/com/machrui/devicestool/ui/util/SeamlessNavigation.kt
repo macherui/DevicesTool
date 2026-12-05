@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -291,8 +290,6 @@ class SeamlessNavigationState {
 
 @Composable
 fun rememberSeamlessNavigation(): SeamlessNavigationState = remember { SeamlessNavigationState() }
-
-val LocalSeamlessNavigation = compositionLocalOf<SeamlessNavigationState?> { null }
 
 /** 一行转场源：把 [modifier] 加到那一行上，点击时用 [onClick]（会先登记源）。 */
 class SeamlessRow(val modifier: Modifier, val onClick: () -> Unit)

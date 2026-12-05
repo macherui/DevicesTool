@@ -168,11 +168,6 @@ object PayloadBuiltin {
     /** 命令形态 → 调用方式（`LD_PRELOAD` = 共享对象；其余按可执行文件处理）。 */
     fun kindOf(command: String): PayloadKind =
         if (command.contains("LD_PRELOAD")) PayloadKind.PreloadSharedObject else PayloadKind.Executable
-
-    /** 文件名是否属于内置载荷（`libksu_*.so`）。 */
-    fun isBuiltinFileName(fileName: String): Boolean =
-        fileName.startsWith(PayloadName.PREFIX, ignoreCase = true) &&
-            fileName.endsWith(PayloadName.EXTENSION, ignoreCase = true)
 }
 
 /**

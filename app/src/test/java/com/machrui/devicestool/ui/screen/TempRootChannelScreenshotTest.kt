@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.machrui.devicestool.temproot.DeviceFacts
 import com.machrui.devicestool.temproot.ExecutionChannel
 import com.machrui.devicestool.temproot.ShizukuStatus
+import com.machrui.devicestool.temproot.TempRootPackManifest
 import com.machrui.devicestool.temproot.TempRootProfiles
 import com.machrui.devicestool.temproot.TempRootState
 import com.machrui.devicestool.ui.theme.DevicesToolTheme
@@ -47,7 +48,7 @@ class TempRootChannelScreenshotTest {
 
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
-    /** 命中内置 profile（OnePlus PYB110 / 6.18.21）：链路本身是「可运行」的。 */
+    /** 命中 pyb110 profile（OnePlus PYB110 / 6.18.21）：链路本身可运行（v2.13 起需导入链路包）。 */
     private val supportedFacts = DeviceFacts(
         kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
         buildId = "BP2A.250705.008",
@@ -55,6 +56,23 @@ class TempRootChannelScreenshotTest {
         boardPlatform = "sun",
         pageSize = 4096,
         abi = "arm64-v8a",
+    )
+
+    /** v2.13 起 pyb110 也是导入包：给一个已导入的包，门禁才只剩「通道」这一项。 */
+    private val pyb110Pack = TempRootPackManifest(
+        family = "pyb110",
+        label = "RealCred · OnePlus PYB110",
+        sizeBytes = 2_302_484L,
+        archiveBytes = 1_100_000L,
+        importedAt = 1_764_200_000_000L,
+        sha256 = "b".repeat(64),
+        devices = listOf("PYB110"),
+        kernelSuffix = "-ab16353812-4k",
+        pageSize = 4096,
+        abi = "arm64",
+        entry = "shell",
+        hasModule = false,
+        hasKsud = false,
     )
 
     /** v2.8：内置 Shizuku 安装器已删除，这里不再有「已装版本 / 安装提示」这类参数。 */
@@ -73,6 +91,7 @@ class TempRootChannelScreenshotTest {
                     TempRootPage(
                         facts = supportedFacts,
                         match = TempRootProfiles.match(supportedFacts),
+                        packs = listOf(pyb110Pack),
                         state = TempRootState.Idle,
                         logLines = listOf(
                             "[app] 通道=" + ExecutionChannel.Shizuku.logTag,

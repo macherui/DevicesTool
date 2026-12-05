@@ -20,6 +20,7 @@ import com.machrui.devicestool.adbwireless.WirelessAdbError
 import com.machrui.devicestool.adbwireless.WirelessAdbState
 import com.machrui.devicestool.temproot.DeviceFacts
 import com.machrui.devicestool.temproot.ShizukuStatus
+import com.machrui.devicestool.temproot.TempRootPackManifest
 import com.machrui.devicestool.temproot.TempRootProfiles
 import com.machrui.devicestool.temproot.TempRootState
 import com.machrui.devicestool.ui.theme.DevicesToolTheme
@@ -54,7 +55,7 @@ class WirelessAdbScreenshotTest {
 
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
-    /** 命中内置 profile（OnePlus PYB110 / 6.18.21）：链路本身可运行，门禁只剩通道这一项。 */
+    /** 命中 pyb110 profile（OnePlus PYB110 / 6.18.21）：链路本身可运行，门禁只剩通道这一项。 */
     private val supportedFacts = DeviceFacts(
         kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
         buildId = "BP2A.250705.008",
@@ -62,6 +63,23 @@ class WirelessAdbScreenshotTest {
         boardPlatform = "sun",
         pageSize = 4096,
         abi = "arm64-v8a",
+    )
+
+    /** v2.13 起 pyb110 也是导入包：给一个已导入的包，门禁才只剩「通道」这一项。 */
+    private val pyb110Pack = TempRootPackManifest(
+        family = "pyb110",
+        label = "RealCred · OnePlus PYB110",
+        sizeBytes = 2_302_484L,
+        archiveBytes = 1_100_000L,
+        importedAt = 1_764_200_000_000L,
+        sha256 = "b".repeat(64),
+        devices = listOf("PYB110"),
+        kernelSuffix = "-ab16353812-4k",
+        pageSize = 4096,
+        abi = "arm64",
+        entry = "shell",
+        hasModule = false,
+        hasKsud = false,
     )
 
     private val shellId = "uid=2000(shell) gid=2000(shell) groups=2000(shell) context=u:r:shell:s0"
@@ -79,6 +97,7 @@ class WirelessAdbScreenshotTest {
                     TempRootPage(
                         facts = supportedFacts,
                         match = TempRootProfiles.match(supportedFacts),
+                        packs = listOf(pyb110Pack),
                         state = TempRootState.Idle,
                         logLines = emptyList(),
                         confirmVisible = false,

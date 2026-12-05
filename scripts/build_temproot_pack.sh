@@ -2,11 +2,13 @@
 #
 # 生成「临时 Root」外部链路包（.dtpack）—— **只生成包，不内置到 APK**。
 #
-# 为什么需要它：三族预编译二进制全内置会让 APK 涨到 25 MB+，所以除已有的
-# pyb110-61821 内置包外，其余族一律以「链路包」的形式由用户自行导入（页面「临时 Root →
-# 链路包 → 导入」）。本脚本把上游仓库里那一堆文件挑出来，打成应用能校验的 zip。
+# 为什么需要它：三族预编译二进制（pyb110 约 2.3 MB、prague 约 2.6 MB、xring 约 2.5 MB）
+# 全内置会让 APK 涨到 25 MB+，而且 pyb110 的 `exp` 是 GPL-2.0-only（与本项目 GPL-3.0
+# 不兼容），所以三族一律以「链路包」的形式由用户自行导入（页面「临时 Root → 链路包 →
+# 导入」）。本脚本把上游仓库里那一堆文件挑出来，打成应用能校验的 zip。
 #
 # 用法：
+#   scripts/build_temproot_pack.sh --family pyb110                # RealCred（exp + profile.json）
 #   scripts/build_temproot_pack.sh --family prague                # 默认 kernelsu 变体
 #   scripts/build_temproot_pack.sh --family xring --variant sukisu
 #   scripts/build_temproot_pack.sh --family prague --out /tmp/packs
@@ -14,7 +16,7 @@
 #   scripts/build_temproot_pack.sh --list                          # 列出可打包的族
 #
 # 产物：<out>/temproot-<family>-<variant>.dtpack（内含 pack.json / exploit / ksu.ko /
-# ksud / SHA256SUMS），以及同一目录下的 .sha256 校验文件。
+# ksud / profile.json / SHA256SUMS），以及同一目录下的 .sha256 校验文件。
 #
 # 三份上游工程的默认位置（本地解压，**不入 git**，见 .gitignore 的 _re/）：
 #   _re/cve/CVE-2026-99491-main            —— 原始仓库（pyb110 / vermeer / pd2505）
@@ -48,16 +50,17 @@ usage() {
 
 list_families() {
   cat <<'TABLE'
-可打包的族（其余族要么已内置，要么上游只有源码）：
+可打包的族（v2.13 起没有任何一族内置在 APK 里，三族全部走导入）：
+  pyb110   OnePlus PYB110                                          内核后缀 -ab16353812-4k
   prague   REDMI K90 Max(2604FRK1EC) / REDMI K Pad 2(26048RP6AC)   内核后缀 -abogki536749445-4k
   xring    玄戒 O1：violin(25053RP5CC) / jinghu / dijun            内核后缀 -abogki553682993-4k
 
 不可打包（脚本会直接拒绝并说明原因）：
-  pyb110   已内置在 APK 的 assets/temproot/pyb110-61821，且 realcred 还需要 profile.json
   vermeer  上游只有源码（src/exp.c，需 NDK 自编），没有预编译二进制
   pd2505   上游只有源码与探针（tools/w61258/*），没有可直接执行的链路
 
-KSU 变体：kernelsu（默认）/ sukisu / ksunext / 7kimisu / nova
+KSU 变体（仅 prague / xring）：kernelsu（默认）/ sukisu / ksunext / 7kimisu / nova
+pyb110 是 RealCred 链路，没有 KSU 变体（包内是 exploit + profile.json）。
 TABLE
 }
 
@@ -79,10 +82,22 @@ done
 
 [ -n "$FAMILY" ] || { usage; die "缺少 --family"; }
 
+PROFILE_SRC=""
+
 # —— 族 → 上游文件（路径与文件名全部写死，来自仓库 README / 目录结构）——
 case "$FAMILY" in
   pyb110)
-    die "pyb110 已内置在 APK（assets/temproot/pyb110-61821），不需要链路包；且 RealCred 链路还需要 profile.json，不在链路包格式内。"
+    # v2.13 起 pyb110 的 exp（GPL-2.0-only）不再随 APK 内置，改为导入包：
+    # 入口与 profile.json 都来自原始仓库的 tools/realcred/。
+    REPO="${REPO_OVERRIDE:-$DEFAULT_CVE1}"
+    EXPLOIT_SRC="tools/realcred/exp"
+    PROFILE_SRC="tools/realcred/pyb110-61821-cve99491-profile.json"
+    MODULE_SRC=""
+    KSUD_SRC=""
+    DEVICES='"PYB110"'
+    KERNEL_SUFFIX="-ab16353812-4k"
+    LABEL="RealCred · OnePlus PYB110"
+    VARIANT="realcred"
     ;;
   vermeer|pd2505)
     die "$FAMILY 在上游仓库里只有源码（没有预编译 ELF），本应用不提供该链路，无法打包。"
@@ -129,6 +144,8 @@ KSUD_PATH=""
 # 注意：不能写成 `[ -n "$X" ] && VAR=...`——在 set -e 下，条件为假会让整条命令返回 1 直接退出。
 if [ -n "$MODULE_SRC" ]; then MODULE_PATH="$REPO/$MODULE_SRC"; fi
 if [ -n "$KSUD_SRC" ]; then KSUD_PATH="$REPO/$KSUD_SRC"; fi
+PROFILE_PATH=""
+if [ -n "$PROFILE_SRC" ]; then PROFILE_PATH="$REPO/$PROFILE_SRC"; fi
 
 [ -f "$EXPLOIT_PATH" ] || die "找不到入口二进制：$EXPLOIT_PATH"
 # ELF64 / AArch64 的基本检查（与 App 侧 TempRootPack.checkElf 同一条判据）
@@ -143,17 +160,29 @@ cp "$EXPLOIT_PATH" "$STAGE/exploit"
 chmod 0644 "$STAGE/exploit"
 HAS_MODULE=0
 HAS_KSUD=0
-if [ -n "$MODULE_PATH" ] && [ -f "$MODULE_PATH" ]; then
-  cp "$MODULE_PATH" "$STAGE/ksu.ko"
-  HAS_MODULE=1
-else
-  echo "提示：这个变体没有 $MODULE_SRC，包内不放 ksu.ko（页面会提示「需自备 .ko」）" >&2
+HAS_PROFILE=0
+if [ -n "$MODULE_SRC" ]; then
+  if [ -f "$MODULE_PATH" ]; then
+    cp "$MODULE_PATH" "$STAGE/ksu.ko"
+    HAS_MODULE=1
+  else
+    echo "提示：这个变体没有 $MODULE_SRC，包内不放 ksu.ko（页面会提示「需自备 .ko」）" >&2
+  fi
 fi
-if [ -n "$KSUD_PATH" ] && [ -f "$KSUD_PATH" ]; then
-  cp "$KSUD_PATH" "$STAGE/ksud"
-  HAS_KSUD=1
-else
-  echo "提示：这个变体没有对应的 ksud（页面会提示「需自备 ksud」）" >&2
+if [ -n "$KSUD_SRC" ]; then
+  if [ -f "$KSUD_PATH" ]; then
+    cp "$KSUD_PATH" "$STAGE/ksud"
+    HAS_KSUD=1
+  else
+    echo "提示：这个变体没有对应的 ksud（页面会提示「需自备 ksud」）" >&2
+  fi
+fi
+# RealCred（pyb110）运行时必须读 profile.json：缺了直接拒绝，不打一个跑不起来的包。
+if [ -n "$PROFILE_SRC" ]; then
+  [ -f "$PROFILE_PATH" ] || die "找不到 profile.json：$PROFILE_PATH"
+  cp "$PROFILE_PATH" "$STAGE/profile.json"
+  chmod 0644 "$STAGE/profile.json"
+  HAS_PROFILE=1
 fi
 
 # —— pack.json（字段与 TemRootPackSpec 一一对应）——
@@ -165,6 +194,7 @@ JSON
 SUM_FILES="pack.json exploit"
 if [ "$HAS_MODULE" = "1" ]; then SUM_FILES="$SUM_FILES ksu.ko"; fi
 if [ "$HAS_KSUD" = "1" ]; then SUM_FILES="$SUM_FILES ksud"; fi
+if [ "$HAS_PROFILE" = "1" ]; then SUM_FILES="$SUM_FILES profile.json"; fi
 : > "$STAGE/SHA256SUMS"
 (
   cd "$STAGE"
@@ -243,6 +273,7 @@ echo "  族      $FAMILY（机型 $DEVICES，内核后缀 $KERNEL_SUFFIX，入�
 echo "  内容    $(cd "$STAGE" && ls | tr '\n' ' ')"
 echo "  ksu.ko  $([ "$HAS_MODULE" = "1" ] && echo 有 || echo 无)"
 echo "  ksud    $([ "$HAS_KSUD" = "1" ] && echo 有 || echo 无)"
+echo "  profile $([ "$HAS_PROFILE" = "1" ] && echo 有 || echo 无)"
 echo
 echo "下一步：把 .dtpack 拷到手机，在「功能 → 临时 Root → 链路包 → 导入链路包」里选它。"
 echo "注意：包来自外部，导入前后都请自行校验来源（本脚本只打包上游文件，不做任何签名）。"

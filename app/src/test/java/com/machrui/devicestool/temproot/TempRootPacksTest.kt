@@ -128,11 +128,29 @@ class TempRootPacksTest {
     // ------------------------------------------------------------------ 能否直接跑
 
     @Test
-    fun readinessForBuiltinFamily() {
+    fun readinessForPyb110NeedsImportedPack() {
+        // v2.13 起 pyb110 也不再内置：没有导入包时与 prague / xring 一样是「需导入」。
         val readiness = TempRootPacks.readiness(pyb110, emptyList())
+        assertTrue(readiness is TempRootReadiness.NeedsPack)
+        assertEquals(pyb110.id, (readiness as TempRootReadiness.NeedsPack).entry.id)
+        assertFalse(readiness.isReady)
+    }
+
+    @Test
+    fun readinessForPyb110WithImportedPack() {
+        val imported = manifest(
+            family = "pyb110",
+            label = "RealCred · OnePlus PYB110",
+            kernelSuffix = "-ab16353812-4k",
+            hasModule = false,
+            hasKsud = false,
+        )
+        val readiness = TempRootPacks.readiness(pyb110, listOf(imported))
         assertTrue(readiness is TempRootReadiness.Ready)
-        assertEquals(TempRootChainSource.Builtin, (readiness as TempRootReadiness.Ready).source)
-        assertTrue(readiness.isReady)
+        val ready = readiness as TempRootReadiness.Ready
+        assertEquals(TempRootChainSource.Imported(imported), ready.source)
+        assertTrue(ready.isReady)
+        assertFalse("RealCred 不需要 ksu.ko / ksud，缺了不该提示「需自备」", imported.missingKsuFiles)
     }
 
     @Test
@@ -172,6 +190,57 @@ class TempRootPacksTest {
         assertFalse(manifest().missingKsuFiles)
         assertTrue(manifest(hasKsud = false).missingKsuFiles)
         assertTrue(manifest(hasModule = false).missingKsuFiles)
+        // RealCred（pyb110）两个都不需要：不提示「需自备」。
+        assertFalse(
+            manifest(family = "pyb110", kernelSuffix = "-ab16353812-4k", hasModule = false, hasKsud = false)
+                .missingKsuFiles,
+        )
+    }
+
+    @Test
+    fun verifyRejectsPyb110PackWithoutProfileJson() {
+        val packRoot = stagedPack(family = "pyb110", module = false, ksud = false)
+        // sha256 必须先对上：否则复核会先卡在 ChecksumMismatch，到不了「缺 profile.json」那一步。
+        val sha = TempRootPack.sha256(File(File(packRoot, "pyb110"), "exploit"))
+        val outcome = TempRootPackVerify.verify(
+            entry = pyb110,
+            manifest = manifest(
+                family = "pyb110",
+                sha256 = sha,
+                kernelSuffix = "-ab16353812-4k",
+                hasModule = false,
+                hasKsud = false,
+            ),
+            packRoot = packRoot,
+            kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
+        )
+        assertEquals(
+            TempRootPackIssue.ExtraMissing,
+            (outcome as TempRootPackVerify.Outcome.Rejected).issue,
+        )
+    }
+
+    @Test
+    fun verifyAcceptsPyb110PackWithProfileJson() {
+        val packRoot = stagedPack(family = "pyb110", module = false, ksud = false)
+        File(File(packRoot, "pyb110"), "profile.json").writeText("{}")
+        val sha = TempRootPack.sha256(File(File(packRoot, "pyb110"), "exploit"))
+        val outcome = TempRootPackVerify.verify(
+            entry = pyb110,
+            manifest = manifest(
+                family = "pyb110",
+                sha256 = sha,
+                kernelSuffix = "-ab16353812-4k",
+                hasModule = false,
+                hasKsud = false,
+            ),
+            packRoot = packRoot,
+            kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
+        )
+        assertTrue("应当通过，实际 " + outcome, outcome is TempRootPackVerify.Outcome.Ok)
+        val ok = outcome as TempRootPackVerify.Outcome.Ok
+        assertEquals("exploit", ok.exploit.name)
+        assertEquals(listOf("profile.json"), ok.extras.map { it.name })
     }
 
     // ------------------------------------------------------------------ 运行前复核

@@ -204,12 +204,6 @@ object TempRootPackChmod {
         nativeChmod(TempRootPackFormat.EXEC_MODE, file)
     }
 
-    /** 普通文件 600。 */
-    fun regular(file: File) {
-        runCatching { file.setReadable(true, true); file.setWritable(true, true) }
-        nativeChmod(TempRootPackFormat.FILE_MODE, file)
-    }
-
     private fun nativeChmod(mode: String, file: File) {
         runCatching {
             val p = ProcessBuilder("chmod", mode, file.absolutePath)

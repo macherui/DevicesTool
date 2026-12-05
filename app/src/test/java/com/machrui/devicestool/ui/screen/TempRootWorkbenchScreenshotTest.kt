@@ -53,7 +53,7 @@ class TempRootWorkbenchScreenshotTest {
 
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
-    /** 命中内置 profile（PYB110），同时是载荷库里 google/pixel7 的那条。 */
+    /** 命中 pyb110 profile（PYB110），同时是载荷库里 google/pixel7 的那条。 */
     private val supportedFacts = DeviceFacts(
         kernelRelease = "6.6.57-android16-6-gdf8d34cadbf7-abogki584560711-4k",
         buildId = "BP2A.250705.008",

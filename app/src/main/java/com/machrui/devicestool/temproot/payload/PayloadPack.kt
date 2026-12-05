@@ -112,9 +112,6 @@ data class PayloadPackSpec(
 
     /** 文件名 → 声明的 sha256（无声明返回 null）。 */
     fun checksumOf(file: String): String? = checksums[file]
-
-    /** 清单里的文件名。 */
-    val fileNames: List<String> get() = items.map { it.file }
 }
 
 /** [PayloadPack.inspect] 的结果。 */

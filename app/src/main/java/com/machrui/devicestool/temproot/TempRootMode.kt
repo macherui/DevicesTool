@@ -44,12 +44,6 @@ enum class TempRootMode(
     ExternalPayload("payload", "外部载荷包"),
     ;
 
-    /** 是否需要设备已有 root。 */
-    val needsRoot: Boolean get() = this == Root
-
-    /** 是否与「无线调试」有关。 */
-    val needsWireless: Boolean get() = this == Wireless
-
     /** 是否依赖 Shizuku。 */
     val needsShizuku: Boolean get() = this == Shizuku
 

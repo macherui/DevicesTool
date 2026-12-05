@@ -10,8 +10,9 @@ import java.util.zip.ZipFile
 /**
  * **外部链路包**（`.dtpack` / `.zip`）的格式定义、结构校验与解包。
  *
- * 为什么要外部导入：三族预编译二进制（prague 约 2.6 MB、xring 约 2.5 MB）全内置会让 APK 涨到
- * 25 MB+，所以除已有的 `pyb110-61821` 内置包外，其余族一律走「导入」。
+ * 为什么要外部导入：三族预编译二进制（pyb110 约 2.3 MB、prague 约 2.6 MB、xring 约 2.5 MB）
+ * 全内置会让 APK 涨到 25 MB+，而且 pyb110 的 `exp` 是 GPL-2.0-only（与本项目 GPL-3.0 不兼容），
+ * 所以三族一律走「导入」，APK 里不再内置任何链路二进制。
  *
  * 包内结构（**扁平**，不允许子目录）：
  *
@@ -22,6 +23,7 @@ import java.util.zip.ZipFile
  * exploit      必需  ELF64 / AArch64 可执行文件
  * ksu.ko       可选  内核模块（缺省时页面提示「需自备 ksud / .ko」）
  * ksud         可选  ksud 二进制
+ * profile.json 可选  RealCred 链路（pyb110）的运行时配置；该族声明要它，缺了运行前复核直接拒绝
  * SHA256SUMS   可选  存在则逐条校验（`<sha256>  <文件名>`，与 sha256sum 一致）
  * ```
  *
@@ -52,6 +54,9 @@ object TempRootPackFormat {
     /** 校验和文件名（可缺省，存在则校验）。 */
     const val SUMS: String = "SHA256SUMS"
 
+    /** RealCred 链路的运行时配置（可缺省；pyb110 声明要它）。 */
+    const val PROFILE: String = "profile.json"
+
     /** 推荐扩展名。 */
     const val EXTENSION: String = "dtpack"
 
@@ -71,7 +76,7 @@ object TempRootPackFormat {
     const val MAX_ENTRIES: Int = 16
 
     /** 包内允许的文件名（白名单，其余一律拒绝）。 */
-    val allowed: Set<String> = setOf(MANIFEST, EXPLOIT, MODULE, KSUD, SUMS)
+    val allowed: Set<String> = setOf(MANIFEST, EXPLOIT, MODULE, KSUD, SUMS, PROFILE)
 
     /** 需要可执行位（755）的文件。 */
     val executables: Set<String> = setOf(EXPLOIT, KSUD)
@@ -120,6 +125,9 @@ enum class TempRootPackIssue(
 
     /** 缺 exploit。 */
     ExploitMissing("包内缺少 exploit"),
+
+    /** 缺该链路声明需要的附加文件（如 RealCred 的 profile.json）。 */
+    ExtraMissing("包内缺少链路需要的附加文件"),
 
     /** exploit 不是 ELF。 */
     ExploitNotElf("exploit 不是 ELF 文件"),
@@ -546,6 +554,7 @@ object TempRootPack {
                 TempRootPackFormat.EXPLOIT,
                 TempRootPackFormat.MODULE,
                 TempRootPackFormat.KSUD,
+                TempRootPackFormat.PROFILE,
                 TempRootPackFormat.SUMS,
             )
             for (name in names) {

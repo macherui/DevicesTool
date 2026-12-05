@@ -59,15 +59,6 @@ internal class MomentumBackState {
         private set
     private var hasGestureEvent = false
 
-    /**
-     * 退场方向：手势从左侧起手为 +1（内容向右让开），其余情况 -1。
-     *
-     * 返回键 / 硬件返回可能以「空事件流」提交，这时不能沿用上一次手势的边缘，
-     * 否则退场会朝着上一次的方向滑。
-     */
-    val exitDirection: Int
-        get() = if (isSwiping && hasGestureEvent && swipeEdge == BackEventCompat.EDGE_LEFT) 1 else -1
-
     internal fun reset() {
         progress = 0f
         gestureProgress = 0f

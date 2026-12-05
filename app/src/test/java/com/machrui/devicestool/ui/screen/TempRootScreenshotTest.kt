@@ -47,7 +47,7 @@ class TempRootScreenshotTest {
 
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
-    /** 命中内置 profile（OnePlus PYB110 / 6.18.21）：支持。 */
+    /** 命中 pyb110 profile（OnePlus PYB110 / 6.18.21）：支持（v2.13 起需要导入链路包）。 */
     private val supportedFacts = DeviceFacts(
         kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",
         buildId = "BP2A.250705.008",
@@ -94,6 +94,8 @@ class TempRootScreenshotTest {
                         logLines = logLines,
                         confirmVisible = confirmVisible,
                         onStartClick = onStart,
+                        // v2.13 起 pyb110 也要导入链路包：给一个已导入的包，门禁才只剩「通道」这一项
+                        packs = listOf(pyb110Pack),
                         onConfirmStart = {},
                         onDismissConfirm = {},
                         onCopyLog = {},
@@ -205,6 +207,16 @@ class TempRootScreenshotTest {
         hasKsud = false,
     )
 
+    /** v2.13 起 pyb110 也是导入包：给一个已导入的包，门禁才只剩「通道」这一项。 */
+    private val pyb110Pack = manifest(
+        family = "pyb110",
+        label = "RealCred · OnePlus PYB110",
+        sizeBytes = 2_302_484L,
+        importedAt = 1_764_200_000_000L,
+        kernelSuffix = "-ab16353812-4k",
+        hasKsud = false,
+    )
+
     private fun setPackPage(
         facts: DeviceFacts,
         packs: List<TempRootPackManifest>,
@@ -239,24 +251,26 @@ class TempRootScreenshotTest {
         composeRule.waitForIdle()
     }
 
-    /** 90：内置包就绪（PYB110 命中内置族，按钮可用）。 */
+    /** 90：PYB110 命中但没导入链路包（v2.13 起不再内置），按钮禁用并提示需导入。 */
     @Test
-    fun builtinPackReadyScreenshot() {
+    fun needsImportedPackScreenshot() {
         setPackPage(
             facts = supportedFacts,
             packs = emptyList(),
-            selected = TempRootChainSource.Builtin,
+            selected = null,
             logLines = listOf(
                 "[app] ==== 检查设备兼容性 ====",
                 "[app] profile 复核通过：pyb110-61821（OnePlus PYB110 · Android 17 · 6.18.21）",
-                "[app] 链路：pyb110 / pyb110-61821 · 来源=内置包（APK assets）",
+                "[app] 链路包未导入：pyb110 需要先导入 .dtpack",
             ),
         )
         // 视口只有 891dp 高：先滚到「链路包」卡，让它与下面的「操作」卡一起进画面
         composeRule.onNodeWithText("Import chain pack (.dtpack)…").performScrollTo()
-        composeRule.onNodeWithText("Built-in pack (APK assets)").assertExists()
-        composeRule.onNodeWithText("Start (needs confirmation)").assertIsEnabled()
-        capture("90-temproot-builtin-pack-ready")
+        composeRule.onNodeWithText("No packs imported yet.").assertExists()
+        composeRule.onNodeWithText("This family runs from an imported chain pack — import one first.")
+            .assertExists()
+        composeRule.onNodeWithText("Start (needs confirmation)").assertIsNotEnabled()
+        capture("90-temproot-needs-imported-pack")
     }
 
     /** 91：已导入两个包（prague 在使用、xring 备用；当前设备是 prague）。 */

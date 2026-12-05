@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- 仅在 XML 层需要的基础颜色，主题色由 MiuixTheme 动态生成。 -->
-    <color name="miuix_primary">#FF3482FF</color>
-</resources>

@@ -898,7 +898,6 @@ fun TempRootPage(
                     onWirelessDisconnect = onWirelessDisconnect,
                 )
                 PackGroup(
-                    entry = entry,
                     packs = packs,
                     selected = selected,
                     packNotice = packNotice,
@@ -1457,7 +1456,6 @@ private const val PAYLOAD_ROWS_VISIBLE: Int = 8
 /** 链路包：内置包 / 已导入包 + 导入按钮。 */
 @Composable
 private fun PackGroup(
-    entry: TempRootEntry?,
     packs: List<TempRootPackManifest>,
     selected: TempRootChainSource?,
     packNotice: String?,
@@ -1468,14 +1466,6 @@ private fun PackGroup(
     SectionGroup(title = stringResource(R.string.temproot_section_packs)) {
         CardNote(text = stringResource(R.string.temproot_pack_hint))
         Column(Modifier.fillMaxWidth().padding(SettingsRowPadding)) {
-            if (entry != null && entry.isBuiltin) {
-                PackRow(
-                    title = stringResource(R.string.temproot_pack_builtin_title),
-                    meta = stringResource(R.string.temproot_pack_builtin_summary),
-                    inUse = selected == TempRootChainSource.Builtin,
-                    onUse = { onSelectSource(TempRootChainSource.Builtin) },
-                )
-            }
             if (packs.isEmpty()) {
                 Text(
                     text = stringResource(R.string.temproot_pack_none),
@@ -2198,6 +2188,8 @@ private fun packIssueText(issue: TempRootPackIssue): Int = when (issue) {
     TempRootPackIssue.ExploitNotElf,
     TempRootPackIssue.ExploitNotElf64,
     TempRootPackIssue.ExploitNotAarch64,
+    // 包内缺该链路声明要的附加文件（RealCred 的 profile.json）：与「缺入口」同一类文案。
+    TempRootPackIssue.ExtraMissing,
     -> R.string.temproot_issue_exploit
 
     TempRootPackIssue.PathTraversal,

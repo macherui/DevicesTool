@@ -1,16 +1,16 @@
-# MIUIX 0.9.4 → 0.9.5-beta02 迁移记录
+# MIUIX 0.9.4 → 0.9.5-rc04 迁移记录
 
 > 上游仓库：<https://github.com/compose-miuix-ui/miuix>
-> 目标版本：`v0.9.5-beta02`（2026-11-20 发布）
+> 目标版本：`v0.9.5-rc04`
 > 本文记录**这次升级改了哪些地方、为什么改、还有哪些新能力可以继续用**。
 
 ## 一、版本矩阵
 
 | 组件 | 迁移前 | 迁移后 | 说明 |
 |---|---|---|---|
-| MIUIX | 0.9.4 | **0.9.5-beta02** | `miuix = "0.9.5-beta02"` |
-| Compose Multiplatform | 1.12 系 | **1.13.0-rc01** | 由 MIUIX 传递依赖锁定；0.9.5 用了 `computedStateOf` / `CapturedAnimatedVisibility` 等 1.13 API |
-| Kotlin | 2.4.20 | **2.4.21** | MIUIX 0.9.5-beta02 的 `kotlin-stdlib` 为 2.4.21 |
+| MIUIX | 0.9.4 | **0.9.5-rc04** | `miuix = "0.9.5-rc04"` |
+| Compose Multiplatform | 1.12 系 | **1.13.0** | 由 MIUIX 传递依赖锁定；0.9.5 用了 `computedStateOf` / `CapturedAnimatedVisibility` 等 1.13 API |
+| Kotlin | 2.4.20 | **2.5.0** | MIUIX 0.9.5-rc04 的 `kotlin-stdlib` 为 2.5.0 |
 | androidx.compose（仅测试） | 1.12.0 | **1.13.0** | 截图测试的 `ui-test-junit4` / `ui-test-manifest` |
 | compileSdk | 37.0 | **37.2** | Compose 1.13 要求依赖方编译版本 ≥ 37.1，故 `compileSdkMinor = 2` |
 
@@ -32,7 +32,6 @@ miuix-glass    = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android"
 |---|---|---|
 | `blur.RuntimeShader`、`blur.asBrush` | `material.RuntimeShader`、`material.asBrush` | `ui/component/miuix/effect/BgEffectPainter.kt` |
 | `shader.isRuntimeShaderSupported` | `material.isRuntimeShaderSupported` | `ui/component/miuix/effect/BgEffectBackground.kt` |
-| `blur.isRuntimeShaderSupported` | `material.isRuntimeShaderSupported` | `ui/component/liquid/Lens.kt` |
 | `shader.isRenderEffectSupported` | `material.isRenderEffectSupported` | `ui/util/BlurExt.kt` |
 
 > `isRenderEffectSupported()`（API 31+，RenderEffect 链）与 `isRuntimeShaderSupported()`（API 33+，AGSL）
@@ -44,8 +43,6 @@ miuix-glass    = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android"
 `Modifier.drawBackdrop(..., highlight = { ... })` 的参数也一并移除，改为
 `miuix-material` 的 `EdgeStroke` + `Modifier.edgeStroke(shape, stroke, alpha)`。
 
-`ui/component/FloatingBottomBar.kt` 的迁移是逐项对位替换：
-
 | 旧 API | 新 API |
 |---|---|
 | `Highlight(width, alpha, style)` | `EdgeStroke(width, bevel, color, primary, secondary, peak)` |
@@ -53,14 +50,12 @@ miuix-glass    = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android"
 | `LightSource(LightPosition(x, y, z), color, intensity)` | `EdgeLightSource(x, y, z, color, intensity)` |
 | `drawBackdrop(highlight = { h.copy(alpha = a) })` | `.drawBackdrop(...).edgeStroke(shape, stroke, alpha = a)` |
 
-重力方向光（`rememberGravityRotatedHighlight`）保留原逻辑，改为返回 `EdgeStroke`：旋转的是
-`EdgeStroke.primary` 的 x/y，`LIGHT_REF_X/Y = 0.5/0.7` 与上游 `EdgeStroke` 光参考点一致。
+（原先的悬浮底栏实现已随本次清理删除，上表只作为 API 对照保留。）
 
 ### 3. `Backdrop.drawBackdrop` 的 `downscaleFactor` 由 `Int` 改为 `Float`
 
-自定义 `Backdrop` 实现需要跟着改签名（`ui/component/liquid/CombinedBackdrop.kt`）。
-`BackdropEffectScope.downscaleFactor` 同步变为 `Float`，`Lens.kt` 里的
-`downscaleFactor.coerceAtLeast(1).toFloat()` 简化为 `coerceAtLeast(1f)`。
+自定义 `Backdrop` 实现需要跟着改签名；`BackdropEffectScope.downscaleFactor` 同步变为 `Float`。
+本项目当前没有自定义 `Backdrop` 实现（`ui/component/liquid/` 已不存在），因此无代码改动。
 
 ### 4. `ScrollBar` 重构（本项目未受影响）
 

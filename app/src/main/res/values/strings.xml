@@ -39,11 +39,8 @@
     <string name="status_working">Root access granted</string>
     <string name="status_no_root">No root</string>
     <string name="status_version">Version: %1$s</string>
-    <string name="status_engine_rust">Rust engine</string>
-    <string name="status_engine_dd">dd fallback</string>
 
     <!-- Settings -->
-    <string name="section_theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
@@ -76,13 +73,10 @@
     <string name="settings_background_scrim_summary">How strongly the theme colour covers the image. Lower means more of the picture shows through.</string>
     <string name="settings_background_scrim_warning">A very transparent background may make text hard to read</string>
 
-    <string name="section_interface">Interface</string>
     <string name="blur_toggle">Blur</string>
     <string name="blur_summary">Blur the top and bottom bars</string>
     <string name="seamless_animation_toggle">Seamless page animation</string>
     <string name="seamless_animation_summary">Grow a feature page out of the card you tapped, and shrink it back into that card when it closes, instead of sliding it in.</string>
-    <string name="floating_bar">Floating bottom bar</string>
-    <string name="floating_bar_summary">Use an Apple-style floating bottom bar</string>
     <string name="ui_scale">Interface scale</string>
     <string name="ui_scale_summary">Adjust the global display scale</string>
     <string name="predictive_back_toggle">Predictive back animation</string>
@@ -173,7 +167,6 @@
     <string name="status_no_root_summary">Terminal and ROM query work without root. Flashing needs root and an unlocked bootloader.</string>
     <string name="flash_blocked_no_root">Flashing needs root: grant root to Devices Tool first. Terminal and ROM query keep working without it.</string>
     <string name="flash_blocked_bootloader_locked">Bootloader is locked — flashing a partition is refused. Unlock it in developer options / fastboot, then retry.</string>
-    <string name="flash_blocked_bootloader_unknown">Bootloader lock state could not be read. Flashing continues, but it will fail if the bootloader is actually locked.</string>
     <string name="terminal_no_root_hint">No root: commands run as the app user. Grant root to run them through su.</string>
     <string name="terminal_root_hint">Root granted: commands run through su.</string>
     <string name="root_exit_confirm">Exit</string>
@@ -182,8 +175,6 @@
     <string name="reboot_recovery">Reboot to Recovery</string>
     <string name="reboot_bootloader">Reboot to Bootloader</string>
     <string name="reboot_edl">Reboot to EDL (9008)</string>
-    <string name="fastboot_entry">USB flashing (C-to-C)</string>
-    <string name="fastboot_entry_summary">Flash another device over a C-to-C cable</string>
     <string name="tab_fastboot">USB Flash</string>
     <string name="fastboot_not_xiaomi_title">Unsupported device</string>
     <string name="fastboot_not_xiaomi_desc">USB flashing is only available on Xiaomi / Redmi / POCO devices.</string>
@@ -208,7 +199,6 @@
     <string name="fastboot_script_section">Flash script</string>
     <string name="fastboot_script_subtitle">Pick a .sh script and run it through the root shell; output is echoed line by line.</string>
     <string name="fastboot_script_none">No script selected</string>
-    <string name="fastboot_script_pick">Tap to pick a .sh script</string>
     <string name="fastboot_script_run">Run script</string>
     <string name="fastboot_script_running">Running…</string>
     <string name="fastboot_script_run_generated">Run the generated script</string>
@@ -218,7 +208,6 @@
     <string name="fastboot_gen_section">Generate flash script</string>
     <string name="fastboot_gen_subtitle">Scan a folder for *.img, match them against the target partition table and write flashing.sh.</string>
     <string name="fastboot_gen_dir_none">No folder selected</string>
-    <string name="fastboot_gen_pick_dir">Tap to pick a folder with *.img</string>
     <string name="fastboot_gen_dir_count">%1$d image(s) can be written</string>
     <string name="fastboot_gen_dir_empty">No .img in this folder yet</string>
     <string name="fastboot_gen_skip_mi">Skip mi_ images</string>
@@ -226,7 +215,6 @@
     <string name="fastboot_gen_erase_data">Erase data</string>
     <string name="fastboot_gen_erase_data_summary">Format userdata after flashing (mkfs.ext4, or fastboot -w)</string>
     <string name="fastboot_gen_slot">Switch slot</string>
-    <string name="fastboot_gen_slot_summary">Write the _a / _b partitions and mark the chosen slot active</string>
     <string name="fastboot_gen_slot_none">No</string>
     <string name="fastboot_gen_slot_a">Slot a</string>
     <string name="fastboot_gen_slot_b">Slot b</string>
@@ -235,14 +223,12 @@
     <string name="fastboot_gen_action">Generate flash script</string>
     <string name="fastboot_gen_generating">Generating…</string>
     <string name="fastboot_gen_done">Saved to %1$s</string>
-    <string name="fastboot_gen_empty">No matching .img: file names must be &lt;partition&gt;.img</string>
     <string name="fastboot_script_log_title">Script log</string>
     <string name="fastboot_script_log_empty">No output yet</string>
     <string name="fastboot_script_log_clear">Clear</string>
 
     <!-- Partition tab -->
     <string name="partition_field_label">Target partition</string>
-    <string name="partition_picker_title">Select partition</string>
     <string name="partition_picker_loading">Reading partition list…</string>
     <string name="partition_picker_none">Select a partition</string>
     <string name="partition_picker_empty">Could not read the partition list. Tap Reload to try again.</string>
@@ -307,9 +293,6 @@
     <string name="action_confirm_flash">Confirm</string>
 
     <!-- AK3 kernel tab -->
-    <string name="kernel_boot_title">Flash kernel (boot)</string>
-    <string name="kernel_ak3_hint">An AnyKernel3 .zip is accepted here as well: it is unpacked and anykernel.sh is executed as root (needs busybox, which Magisk / KernelSU ship with).</string>
-    <string name="kernel_dtbo_title">Flash Device Tree (dtbo)</string>
     <string name="ak3_page_title">AnyKernel3 kernel</string>
     <string name="ak3_section_package">Kernel package</string>
     <string name="ak3_pick_title">Choose an AnyKernel3 .zip</string>
@@ -346,7 +329,6 @@
     <string name="snack_backup_folder_unsupported">No file manager available — the backup path was copied instead</string>
 
     <!-- Errors -->
-    <string name="error_no_root">Root permission was not granted</string>
     <string name="error_image_open_failed">Could not read the selected image</string>
     <string name="error_flash_failed">Flashing failed</string>
     <string name="error_verify_failed">Verification failed: the partition does not match the image</string>
@@ -360,39 +342,11 @@
     <string name="about_section_license">Licence</string>
     <string name="about_section_credits">Credits</string>
     <string name="about_title">About Devices Tool</string>
-    <string name="action_ok">OK</string>
     <string name="action_back">Back</string>
 
     <!-- OOBE: first-launch onboarding (HyperCeiler Provision-style flow) -->
-    <string name="oobe_headline_welcome">Welcome to</string>
-    <string name="oobe_welcome_subtitle">A step-by-step guide to get your device ready for flashing. Everything can be changed later in Settings.</string>
-    <string name="oobe_terms_title">Terms &amp; Statements</string>
-    <string name="oobe_terms_agree">I have read and agree to the statements above</string>
-    <string name="oobe_terms_agree_next">Agree &amp; Continue</string>
-    <string name="oobe_term_agreement">User Agreement</string>
-    <string name="oobe_term_agreement_desc">By flashing partition images with Devices Tool you acknowledge the risks of modifying your device and agree to comply with applicable laws and regulations.</string>
-    <string name="oobe_term_disclaimer">Disclaimer</string>
-    <string name="oobe_term_disclaimer_desc">Flashing may brick your device or cause data loss. Make sure the image matches your device exactly and back up important data first.</string>
-    <string name="oobe_term_privacy">Privacy</string>
-    <string name="oobe_term_privacy_desc">Devices Tool collects and uploads nothing. All checks and flashing operations run locally on your device.</string>
-    <string name="oobe_settings_title">Basic Settings</string>
-    <string name="oobe_permission_title">Permissions</string>
-    <string name="oobe_permission_hint">These checks run locally only and nothing is uploaded. Root can be granted later and is detected automatically.</string>
-    <string name="oobe_check_root">Root access</string>
-    <string name="oobe_check_root_ok">Granted</string>
-    <string name="oobe_check_root_wait">Checking…</string>
-    <string name="oobe_check_root_fail">Not detected</string>
-    <string name="oobe_theme_hint">Light, dark, or follow the system. Change any time in Settings.</string>
-    <string name="oobe_complete_title">Setup complete!</string>
-    <string name="oobe_complete_subtitle">All set. Enjoy!</string>
-    <string name="oobe_btn_continue">Continue</string>
-    <string name="oobe_back">Back</string>
-    <string name="oobe_btn_start">Get started</string>
 
     <!-- 检查更新（GitHub Releases） -->
-    <string name="check_update">Check for updates</string>
-    <string name="check_update_summary">Version %1$s</string>
-    <string name="update_checking">Checking for updates…</string>
     <string name="update_available_title">Update available</string>
     <string name="update_version_summary">Version %1$s</string>
     <string name="update_notes_empty">This release has no changelog.</string>
@@ -405,7 +359,6 @@
     <string name="update_latest_title">Up to date</string>
     <string name="update_latest_message">You are already on the latest version (%1$s).</string>
     <string name="update_failed_title">Update check failed</string>
-    <string name="update_no_apk">This release has no APK attached. Open the Releases page and download it manually.</string>
     <string name="update_permission_title">Permission needed</string>
     <string name="update_permission_message">Allow Devices Tool to install unknown apps in system settings, then tap "Download &amp; install" again.</string>
     <string name="update_no_installer">No app on this device can install APKs.</string>
@@ -591,10 +544,7 @@
     <string name="temproot_match_supported">Supported</string>
     <string name="temproot_match_unsupported">Not supported</string>
     <string name="temproot_reason_empty_kernel">Cannot read the kernel release (uname -r is empty)</string>
-    <string name="temproot_reason_unknown_kernel">This kernel build is not in the built-in profile table</string>
     <string name="temproot_reason_device_mismatch">Kernel matched, but the model does not</string>
-    <string name="temproot_reason_platform_mismatch">Kernel matched, but the platform does not</string>
-    <string name="temproot_reason_no_binary">Kernel matched, but this app ships no binary for it (the repository has source only, it needs an NDK build)</string>
     <string name="temproot_reason_page_size">Page size is not 4 KiB, the chain does not apply</string>
     <string name="temproot_reason_abi">Not an arm64 device, the chain does not apply</string>
     <string name="temproot_unsupported_hint">This device is not supported, so the button stays disabled — the binary would refuse to run on an unknown release anyway. Do not try to bypass this with --force.</string>
@@ -642,8 +592,6 @@
     <string name="temproot_devices">devices</string>
     <string name="temproot_section_packs">Chain packs</string>
     <string name="temproot_pack_hint">Packs come from outside the app: verify the source yourself before importing. Importing only stores and validates files — nothing is executed.</string>
-    <string name="temproot_pack_builtin_title">Built-in pack (APK assets)</string>
-    <string name="temproot_pack_builtin_summary">OnePlus PYB110 · 6.18.21 · exp + profile.json</string>
     <string name="temproot_pack_none">No packs imported yet.</string>
     <string name="temproot_pack_import">Import chain pack (.dtpack)…</string>
     <string name="temproot_pack_delete">Delete</string>
@@ -695,7 +643,6 @@
     <string name="temproot_channel_root_hint">Root detected (su available): the chain runs as uid 0, so no Shizuku is needed — and the binary can stay in the app private directory (root ignores permission bits).</string>
     <string name="temproot_shizuku_optional">Shizuku (optional when not rooted)</string>
     <string name="temproot_channel_allow_inapp">Still try in-app execution (almost certainly fails)</string>
-    <string name="temproot_channel_gate">Neither root nor an authorized Shizuku is available. Install and authorize Shizuku — or tick the box above to try the app process anyway (the chain needs root or the shell domain, so it will fail).</string>
     <string name="temproot_fail_root_unavailable">Root is no longer available (su missing or denied)</string>
     <string name="temproot_fail_shizuku">Shizuku is not available (not installed / not running / not authorized), so the binary cannot run as shell</string>
 
@@ -788,7 +735,6 @@
     <string name="temproot_prereq_system">System version</string>
     <string name="temproot_prereq_abi">ABI</string>
     <string name="temproot_prereq_page">Page size</string>
-    <string name="temproot_prereq_tool">Required</string>
     <string name="temproot_prereq_ok">OK</string>
     <string name="temproot_prereq_fail">Missing</string>
     <string name="temproot_tool_su">su (root grant)</string>
@@ -797,7 +743,6 @@
     <string name="temproot_tool_payload">Matching payload</string>
     <string name="temproot_tool_identity">Execution identity</string>
     <string name="temproot_risk_summary_short">Hits a kernel bug · owned devices only · temporary, gone after reboot.</string>
-    <string name="temproot_risk_expand">Show details</string>
     <string name="temproot_risk_collapse">Hide details</string>
     <string name="temproot_payload_section">Payload library</string>
     <string name="temproot_payload_hint">The library ships 118 KSuRoot payloads (Apache-2.0, sha256 pinned in the manifest) and also scans whatever you import. Matching uses the model code, uname -r and the ABI; loading follows the reference tool (LD_PRELOAD on a system binary, or exec for ET_EXEC). Origin and license responsibility for imported packs stay with you.</string>
@@ -831,7 +776,6 @@
     <string name="temproot_confirm_payload_risk_1">It is a shared object launched through LD_PRELOAD on /system/bin/id, exactly like the reference implementation.</string>
     <string name="temproot_confirm_payload_risk_2">It runs with root or shell privileges and may crash, panic or reboot the device.</string>
     <string name="temproot_confirm_payload_risk_3">This app does not vet or sign payloads. The bundled ones come from KSuRoot (Apache-2.0); anything you import is yours to trust.</string>
-    <string name="temproot_log_section_shared">Log</string>
 
     <!-- v2.10：内置 KSuRoot 载荷（Apache-2.0）+ 工作台视觉重构 -->
     <string name="temproot_payload_builtin_count">Built-in %1$d</string>

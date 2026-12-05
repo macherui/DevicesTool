@@ -46,12 +46,14 @@ class TempRootProfileTest {
     // ---------------------------------------------------------------- 六个机型
 
     @Test
-    fun pyb110MatchesBuiltinFamily() {
+    fun pyb110MatchesImportPackFamily() {
         val hit = supported(facts(pyb110Kernel, "PYB110"))
         assertEquals("pyb110-61821", hit.entry.id)
         assertEquals(TempRootFamily.Pyb110, hit.entry.family)
-        assertEquals(TempRootPackaging.Builtin, hit.entry.packaging)
-        assertEquals("exp", hit.entry.exploit)
+        // v2.13 起 pyb110 的 exp（GPL-2.0-only）不再随 APK 内置，改为导入链路包
+        assertEquals(TempRootPackaging.ExternalPack, hit.entry.packaging)
+        assertTrue("pyb110 也需要导入链路包", hit.entry.needsPack)
+        assertEquals(TempRootPackFormat.EXPLOIT, hit.entry.exploit)
         assertEquals(listOf("--mode=real_cred"), hit.entry.arguments)
         assertTrue(hit.entry.extras.contains("profile.json"))
         assertTrue("机型号也核对上了", hit.deviceConfirmed)
@@ -232,8 +234,8 @@ class TempRootProfileTest {
             ),
             TempRootProfiles.kernelDisplays,
         )
-        assertEquals(1, TempRootProfiles.all.count { it.packaging == TempRootPackaging.Builtin })
-        assertEquals(2, TempRootProfiles.all.count { it.packaging == TempRootPackaging.ExternalPack })
+        assertEquals(0, TempRootProfiles.all.count { it.packaging == TempRootPackaging.Builtin })
+        assertEquals(3, TempRootProfiles.all.count { it.packaging == TempRootPackaging.ExternalPack })
         assertEquals(2, TempRootProfiles.all.count { it.packaging == TempRootPackaging.SourceOnly })
         assertEquals("pyb110-61821", TempRootProfiles.byId("pyb110-61821")?.id)
         assertNull(TempRootProfiles.byId("nope"))
@@ -252,8 +254,13 @@ class TempRootProfileTest {
             }
             if (entry.needsPack) {
                 assertEquals(TempRootPackFormat.EXPLOIT, entry.exploit)
-                assertTrue(entry.binaries.contains(TempRootPackFormat.MODULE))
-                assertTrue(entry.binaries.contains(TempRootPackFormat.KSUD))
+                // 只有 KSU 系链路要 ksu.ko + ksud；RealCred（pyb110）要的是 profile.json。
+                if (entry.module != null || entry.ksud != null) {
+                    assertTrue(entry.binaries.contains(TempRootPackFormat.MODULE))
+                    assertTrue(entry.binaries.contains(TempRootPackFormat.KSUD))
+                } else {
+                    assertTrue(entry.binaries.contains("profile.json"))
+                }
             }
         }
     }

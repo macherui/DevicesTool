@@ -24,7 +24,14 @@ import java.nio.file.Files
  */
 class TempRootRootChannelTest {
 
-    private val profile = TempRootProfiles.byId("pyb110-61821")!!
+    /**
+     * 注册表里已经没有内置族了（v2.13 起 pyb110 也改成导入包），但这一组用例要验证的正是
+     * 「内置导出 + root 通道执行」这条路径，所以在这里自己造一个内置 entry（入口名仍是 `exp`）。
+     */
+    private val profile = TempRootProfiles.byId("pyb110-61821")!!.copy(
+        exploit = "exp",
+        packaging = TempRootPackaging.Builtin,
+    )
 
     private val facts = DeviceFacts(
         kernelRelease = "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k",

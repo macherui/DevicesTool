@@ -22,40 +22,12 @@ import androidx.compose.ui.unit.sp
 import com.machrui.devicestool.R
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Lock
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-/**
- * 启动时 root 权限检测中的加载界面。
- *
- * 自己铺一层主题底色：整页除了转圈没有别的东西，不铺底就会露出窗口底色
- * （浅色主题下是一片纯白，看起来像「白屏」）。
- */
-@Composable
-fun RootCheckingScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CircularProgressIndicator()
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = stringResource(R.string.root_checking),
-                color = MiuixTheme.colorScheme.onBackground,
-            )
-        }
-    }
-}
 
 /**
  * 未获取 root 权限时的引导界面：说明为什么进不去，并给出唯一的出口（退出应用）。
@@ -75,17 +47,6 @@ fun RootExitScreen() {
             kotlin.system.exitProcess(0)
         },
     )
-}
-
-/**
- * 未获取 root 提示内容。
- *
- * 保留这个名字是因为它曾经是「弹窗版」的入口；现在它和 [RootExitScreen] 画同一份内容，
- * 不经过 Miuix 弹窗，因此不会因为弹窗宿主缺失而什么都看不到。
- */
-@Composable
-fun RootExitDialog(onExit: () -> Unit) {
-    RootExitContent(onExit = onExit)
 }
 
 /** 「需要 root」整页内容：锁图标 + 标题 + 说明 + 退出按钮，居中在主题底色上。 */

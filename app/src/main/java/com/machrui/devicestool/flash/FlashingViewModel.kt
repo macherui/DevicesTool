@@ -126,10 +126,6 @@ class FlashingViewModel(private val repository: FlasherRepository) : ViewModel()
     private val _ak3Failure = MutableStateFlow<Ak3Failure?>(null)
     val ak3Failure: StateFlow<Ak3Failure?> = _ak3Failure.asStateFlow()
 
-    fun clearAk3Failure() {
-        _ak3Failure.value = null
-    }
-
     // ———— 分区备份 ————
 
     private val _backupState = MutableStateFlow(BackupUiState())

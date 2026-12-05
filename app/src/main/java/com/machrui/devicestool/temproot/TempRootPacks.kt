@@ -51,8 +51,18 @@ data class TempRootPackManifest(
     /** 展示名：label 为空时回落到族的展示名。 */
     val displayName: String get() = label.ifBlank { familyEnum?.label ?: family }
 
-    /** 是否缺少 ksud / .ko（页面提示「需自备」）。 */
-    val missingKsuFiles: Boolean get() = !hasModule || !hasKsud
+    /**
+     * 是否缺少 ksud / .ko（页面提示「需自备」）。
+     *
+     * 只有注册表里声明要 module / ksud 的族才谈得上「缺」：RealCred（pyb110）两个都不需要，
+     * 缺了也不能提示「需自备」。
+     */
+    val missingKsuFiles: Boolean
+        get() {
+            val entry = familyEnum?.let { TempRootProfiles.byFamily(it) }
+            val needsKsuFiles = entry == null || entry.module != null || entry.ksud != null
+            return needsKsuFiles && (!hasModule || !hasKsud)
+        }
 }
 
 /** 清单存储抽象（生产 = SharedPreferences；单测 = [TempRootMemoryPackStore]）。 */
@@ -267,6 +277,8 @@ object TempRootPackVerify {
             val exploit: File,
             val module: File?,
             val ksud: File?,
+            /** 该链路声明要一并使用的附加文件（如 RealCred 的 profile.json）。 */
+            val extras: List<File> = emptyList(),
         ) : Outcome
 
         /** 不通过：[issue] 是分类，[detail] 是具体到文件 / 字段的说明。 */
@@ -324,6 +336,16 @@ object TempRootPackVerify {
         }
         val module = entry.module?.let { File(dir, it) }?.takeIf { it.isFile }
         val ksud = entry.ksud?.let { File(dir, it) }?.takeIf { it.isFile }
-        return Outcome.Ok(dir = dir, exploit = exploit, module = module, ksud = ksud)
+        // 这条链路声明要一并使用的附加文件（如 RealCred 的 profile.json）：缺一个就拒绝，
+        // 否则要等到二进制跑起来才发现读不到配置。
+        val extras = mutableListOf<File>()
+        for (name in entry.extras) {
+            val file = File(dir, name)
+            if (!file.isFile) {
+                return Outcome.Rejected(TempRootPackIssue.ExtraMissing, name)
+            }
+            extras += file
+        }
+        return Outcome.Ok(dir = dir, exploit = exploit, module = module, ksud = ksud, extras = extras)
     }
 }

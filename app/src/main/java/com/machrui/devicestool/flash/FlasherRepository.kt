@@ -193,9 +193,6 @@ class FlasherRepository(
 
     // ———— 分区备份（新增） ————
 
-    /** 读分区字节数；读不到返回 0（UI 据此用不定长进度条）。 */
-    fun backupPartitionSize(partition: String): Long = partitionBackup.partitionSize(partition)
-
     /**
      * 备份选中的分区为一个 zip（阻塞，须在 IO 线程调用）。
      *

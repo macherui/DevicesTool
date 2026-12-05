@@ -91,6 +91,12 @@ object TempRootCommandBuilder {
         val argv = mutableListOf<String>()
         argv += exploit.absolutePath
         argv += entry.arguments
+        // 需要 profile.json 的链路（realcred）：与内置路径同一条规则，显式给 --profile + --workdir，
+        // 不让二进制去猜 /data/local/tmp（包目录才是它写得到的）。包内缺这个文件时复核已经拒绝。
+        if (entry.extras.contains("profile.json")) {
+            argv += "--profile=" + File(dir, "profile.json").absolutePath
+            argv += "--workdir=" + dir.absolutePath
+        }
         val env = LinkedHashMap<String, String>()
         if (module != null) env["KSU_MODULE"] = module.absolutePath
         if (ksud != null) env["KSUD_SRC"] = ksud.absolutePath
@@ -551,7 +557,9 @@ class TempRootRunner(
                         " · exploit sha256=" + manifest.sha256.take(12) +
                         " · 目录 " + verified.dir.absolutePath,
                 )
-                if (verified.module == null && verified.ksud == null) {
+                if ((entry.module != null || entry.ksud != null) &&
+                    verified.module == null && verified.ksud == null
+                ) {
                     log("提示：包内没有 ksu.ko / ksud，需自备（否则最后一步会失败）")
                 }
                 TempRootPreparation.Ok(
